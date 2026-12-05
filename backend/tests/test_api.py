@@ -25,3 +25,14 @@ def test_api_flow():
         assert cmp_["items"][0]["id"] == sid
         r = c.post("/api/report", json={"analysis": a})
         assert r.status_code == 200 and "Bear call spread" in r.text
+
+
+def test_static_builder_needs_no_market_data():
+    with TestClient(app) as c:
+        legs = [{"expiry": "2030-01-01", "strike": 25500, "right": "P", "lots": -1, "entry_price": 100},
+                {"expiry": "2030-01-01", "strike": 26500, "right": "C", "lots": -1, "entry_price": 100}]
+        a = c.post("/api/strategy/analyze", json={"legs": legs, "reference_spot": 26000, "lot_size": 65}).json()
+        assert a["name"] == "Short strangle" and a["naked"] and a["pricing_label"].startswith("INDICATIVE")
+        # 200 points of credit, minus costs -> breakeven slightly inside 25,300
+        assert 25300 < a["breakevens"][0]["level"] < 25320
+        assert a["hedges"]["suggestions"], "naked strangle should get a hedge suggestion"

@@ -13,10 +13,11 @@ interface Props {
   reference: number;
   range?: [number, number] | null;
   compact?: boolean;
+  lotSize?: number;            // static builder: lot size typed by the user
 }
 
 /** Interactive ±15% payoff explorer. Every number comes from the backend payoff engine. */
-export default function Explorer({ legs, reference, range, compact }: Props) {
+export default function Explorer({ legs, reference, range, compact, lotSize }: Props) {
   const [center, setCenter] = useState(reference);
   const [movePct, setMovePct] = useState(0);         // slider, relative to `center`
   const [zoom, setZoom] = useState<number>(15);
@@ -39,13 +40,13 @@ export default function Explorer({ legs, reference, range, compact }: Props) {
     let cancel = false;
     setLoading(true);
     const t = setTimeout(() => {
-      api.curve({ legs, reference_spot: reference, center, window_pct: 15, step_pct: 0.25, include_mtm: true, mtm_days_forward: mtmDays })
+      api.curve({ legs, reference_spot: reference, center, window_pct: 15, step_pct: 0.25, include_mtm: true, mtm_days_forward: mtmDays, lot_size: lotSize })
         .then((c) => { if (!cancel) { setCurve(c); setErr(null); } })
         .catch((e) => !cancel && setErr(String(e.message ?? e)))
         .finally(() => !cancel && setLoading(false));
     }, 120);
     return () => { cancel = true; clearTimeout(t); };
-  }, [legsKey, reference, center, mtmDays]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [legsKey, reference, center, mtmDays, lotSize]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const level = center * (1 + movePct / 100);
   const fromRef = (level / reference - 1) * 100;
@@ -97,24 +98,24 @@ export default function Explorer({ legs, reference, range, compact }: Props) {
       {/* readout */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-lg bg-[var(--surface-2)] p-3">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--ink-2)]">NIFTY at expiry</div>
+          <div className="text-xs font-medium uppercase tracking-wide text-[var(--ink-2)]">NIFTY at expiry</div>
           <div className="num text-xl font-semibold">{lvl(level)}</div>
           <div className="num text-xs text-[var(--ink-2)]">{pct(fromRef)} from spot {lvl(reference)}</div>
         </div>
         <div className="rounded-lg bg-[var(--surface-2)] p-3">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--ink-2)]">P&amp;L at expiry (after costs)</div>
+          <div className="text-xs font-medium uppercase tracking-wide text-[var(--ink-2)]">P&amp;L at expiry (after costs)</div>
           <div className={`num text-xl font-semibold ${expAt !== null && expAt < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>
             {expAt === null ? "—" : `${expAt < 0 ? "▼" : "▲"} ${inr(expAt, { sign: true })}`}
           </div>
           <div className="text-xs text-[var(--ink-2)]">{curve?.expiry_exact ? "Exact settlement value" : "Model value (mixed expiries)"}</div>
         </div>
         <div className="rounded-lg bg-[var(--surface-2)] p-3">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--ink-2)]">If it happened {mtmDays ? `in ${mtmDays}d` : "today"}</div>
+          <div className="text-xs font-medium uppercase tracking-wide text-[var(--ink-2)]">If it happened {mtmDays ? `in ${mtmDays}d` : "today"}</div>
           <div className="num text-xl font-semibold">{mtmAt === null ? "—" : inr(mtmAt, { sign: true })}</div>
           <div className="text-xs text-[var(--ink-2)]">Estimated MTM · Black-Scholes</div>
         </div>
         <div className="rounded-lg bg-[var(--surface-2)] p-3">
-          <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--ink-2)]">Max profit / max loss</div>
+          <div className="text-xs font-medium uppercase tracking-wide text-[var(--ink-2)]">Max profit / max loss</div>
           <div className="num text-sm font-semibold">
             <span className="text-[var(--good-ink)]">{curve?.max_profit_unlimited ? "Unlimited" : inr(curve?.max_profit)}</span>
             {" / "}
@@ -183,7 +184,7 @@ export default function Explorer({ legs, reference, range, compact }: Props) {
             </label>
           )}
         </div>
-        <p className="text-[11px] text-[var(--ink-2)]">Keyboard: ← / → move 0.25% (Shift = 1%), Home resets. Solid line = expiry P&amp;L after all costs. Dashed line = estimated mark-to-market before expiry (model, not exact).</p>
+        <p className="text-xs text-[var(--ink-2)]">Keyboard: ← / → move 0.25% (Shift = 1%), Home resets. Solid line = expiry P&amp;L after all costs. Dashed line = estimated mark-to-market before expiry (model, not exact).</p>
       </div>
 
       {/* leg contributions */}

@@ -38,7 +38,8 @@ from pydantic import BaseModel, Field
 from scipy.optimize import Bounds, LinearConstraint, milp
 
 from app.core.models import CostConfig, Leg, OptionChain, PriceBasis
-from app.engine.analysis import analyze, shape_signature, signature
+from app.engine.analysis import analyze, legs_from_analysis, shape_signature, signature
+from app.engine.hedge import suggest_hedges
 from app.engine.costs import execution_price
 from app.engine.payoff import PayoffEngine, StrategyError, intrinsic, validate_legs
 
@@ -342,6 +343,17 @@ def optimize(chains: dict[date, OptionChain], spot: float, req: OptimizeRequest,
             add(legs, source, t)
 
     ranked = rank(list(candidates.values()), req)
+    book = {(e, q.strike, q.right): q for e, ch in chains.items() for q in ch.quotes}
+
+    def quote(expiry, strike, right):
+        q = book.get((expiry, strike, right))
+        return execution_price(+1, q.bid, q.ask, q.ltp, req.costs.slippage_per_unit) if q else None
+
+    for s in ranked["slots"]:
+        c = s["strategy"]
+        if c:
+            c["hedges"] = suggest_hedges(legs_from_analysis(c), lot_size, req.costs, spot, req.down_pct, req.up_pct,
+                                         quote, req.max_lots_per_strike)
     ranked["notes"] = notes
     ranked["stats"] = {"candidates_validated": len(candidates), "milp_solves": solves,
                        "expiries_searched": [str(e) for e in expiries], "seconds": round(_time.time() - t0, 2)}

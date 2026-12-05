@@ -88,7 +88,7 @@ export default function Connect() {
         </div>
       </Card>
 
-      <Card title="Costs & charges" right={costs && <span className="text-[11px] text-[var(--ink-2)]">rates effective {costs.rates_effective_date}, verified {costs.rates_verified_on}</span>}>
+      <Card title="Costs & charges" right={costs && <span className="text-xs text-[var(--ink-2)]">rates effective {costs.rates_effective_date}, verified {costs.rates_verified_on}</span>}>
         {costs && (
           <div className="flex flex-col gap-3">
             <div className="grid grid-cols-2 gap-2">
@@ -105,7 +105,7 @@ export default function Connect() {
               <Field label="SEBI fee"><NumberInput suffix="%" step={0.0001} value={+(costs.sebi_rate * 100).toFixed(5)} onChange={(v) => setC("sebi_rate", (v ?? 0) / 100)} /></Field>
               <Field label="GST"><NumberInput suffix="%" value={+(costs.gst_rate * 100).toFixed(2)} onChange={(v) => setC("gst_rate", (v ?? 0) / 100)} /></Field>
             </div>
-            <p className="text-[11px] text-[var(--ink-2)]">Brokerage is charged per order (one order per strike / instrument), not per lot. “Square off” charges the closing brokerage on every leg even if it expires worthless (conservative). Defaults: STT 0.15% on sell premium (from 1 Apr 2026), NSE 0.03503%, SEBI ₹10/crore, stamp 0.003% on buys, GST 18%.</p>
+            <p className="text-xs text-[var(--ink-2)]">Brokerage is charged per order (one order per strike / instrument), not per lot. “Square off” charges the closing brokerage on every leg even if it expires worthless (conservative). Defaults: STT 0.15% on sell premium (from 1 Apr 2026), NSE 0.03503%, SEBI ₹10/crore, stamp 0.003% on buys, GST 18%.</p>
             <div><Button kind="primary" onClick={() => costs && api.saveCosts(costs).then(() => setMsg("Cost settings saved"))}>Save cost settings</Button></div>
           </div>
         )}

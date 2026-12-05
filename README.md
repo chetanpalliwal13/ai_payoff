@@ -12,7 +12,8 @@ places orders.
 | Page | What you get |
 |---|---|
 | **Plan** | Tell it your range (e.g. −2% to +2%), minimum profit (₹10,000), capital and lot limits (3 per strike). A mixed-integer optimizer searches every strike, CE/PE, buy/sell and lot size across the nearest expiries and returns up to **five genuinely different, validated strategies**, ranked: best defined-risk, most capital-efficient, best balanced, closest alternative, and naked (only ever #5, clearly marked HIGH RISK). Each comes with a plain-English summary, orders table, costs, margin estimate and stress test. |
-| **Build** | Option chain (bid/ask/LTP/IV/OI). Click a bid to sell, an ask to buy. Quick-start templates. Lot limit enforced as you click. Live re-evaluation. |
+| **Static builder** | Type strikes, lots and premiums yourself (or fill Black-Scholes estimates) and get the full analysis, payoff chart and hedge ideas with no market connection. |
+| **Live builder** | Option chain (bid/ask/LTP/IV/OI). Click a bid to sell, an ask to buy. Quick-start templates. Lot limit enforced as you click. Live re-evaluation. |
 | **Explorer** (in every strategy) | ±15% payoff chart and slider with exact NIFTY level and %, 0.25% steps, quick points, direct level entry, zoom, recentre at the edge (original spot kept), reset, leg-by-leg contributions, expiry P&L vs. estimated MTM. |
 | **History** | 10 years of NIFTY daily bars from IBKR (or your CSV) → weekly / expiry-week move distributions, percentiles (50–99), exceedance frequencies, MFE/MAE, rolling 1/3/5/10-year stats, volatility regime and suggested ranges per risk profile. |
 | **Saved & compare** | Save strategies, overlay up to 3 payoffs, compare metrics, export an HTML report. |
@@ -49,7 +50,7 @@ cd frontend && npm install && npm run dev                        # http://127.0.
 
 ### Tests
 ```bash
-cd backend && pytest -q      # 18 tests: hand-calculated payoffs, costs, limits, optimizer, history, API
+cd backend && pytest -q      # 20 tests: hand-calculated payoffs, costs, limits, optimizer, history, API
 cd frontend && npm test      # interpolation exactness
 ```
 

@@ -47,7 +47,7 @@ const STATUS_STYLE: Record<string, { label: string; dot: string; hint: string }>
 export function DataBadge({ status, className = "" }: { status: DataStatus | string | null | undefined; className?: string }) {
   const s = STATUS_STYLE[status ?? "UNAVAILABLE"] ?? { label: String(status), dot: "var(--ink-2)", hint: "" };
   return (
-    <span title={s.hint} className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] px-2 py-0.5 text-[11px] font-semibold tracking-wide ${className}`}>
+    <span title={s.hint} className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] px-2 py-0.5 text-xs font-semibold tracking-wide ${className}`}>
       <span className="inline-block h-2 w-2 rounded-full" style={{ background: s.dot }} aria-hidden />
       {s.label}
     </span>
@@ -62,7 +62,7 @@ export function Pill({ children, tone = "neutral", title }: { children: ReactNod
     warn: "border-[var(--warn)] text-[var(--warn-ink)]",
     accent: "border-[var(--accent)] text-[var(--accent)] bg-[var(--accent-soft)]",
   };
-  return <span title={title} className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold ${tones[tone]}`}>{children}</span>;
+  return <span title={title} className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-semibold ${tones[tone]}`}>{children}</span>;
 }
 
 export function Field({ label, hint, children, className = "" }: { label: string; hint?: string; children: ReactNode; className?: string }) {
@@ -70,7 +70,7 @@ export function Field({ label, hint, children, className = "" }: { label: string
     <label className={`flex flex-col gap-1 text-xs ${className}`}>
       <span className="font-medium text-[var(--ink-2)]">{label}</span>
       {children}
-      {hint && <span className="text-[11px] text-[var(--ink-2)]">{hint}</span>}
+      {hint && <span className="text-xs text-[var(--ink-2)]">{hint}</span>}
     </label>
   );
 }
@@ -136,9 +136,9 @@ export function Stat({ label, value, sub, tone }: { label: string; value: ReactN
   const color = tone === "good" ? "text-[var(--good-ink)]" : tone === "bad" ? "text-[var(--bad-ink)]" : "";
   return (
     <div className="min-w-0">
-      <div className="text-[11px] font-medium uppercase tracking-wide text-[var(--ink-2)]">{label}</div>
+      <div className="text-xs font-medium uppercase tracking-wide text-[var(--ink-2)]">{label}</div>
       <div className={`num text-base font-semibold ${color}`}>{value}</div>
-      {sub && <div className="text-[11px] text-[var(--ink-2)]">{sub}</div>}
+      {sub && <div className="text-xs text-[var(--ink-2)]">{sub}</div>}
     </div>
   );
 }

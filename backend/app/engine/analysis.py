@@ -184,3 +184,11 @@ def analyze(eng: PayoffEngine, ref_spot: float, down_pct: float, up_pct: float,
                                   "move happened today (Black-Scholes, current IV and IV +5 pts).",
         }
     return out
+
+
+def legs_from_analysis(a: dict) -> list[Leg]:
+    from app.core.models import PriceBasis
+    return [Leg(expiry=l["expiry"], strike=l["strike"], right=l["right"],
+                lots=l["lots"] if l["side"] == "BUY" else -l["lots"], entry_price=l["entry_price"],
+                price_basis=PriceBasis(l["price_basis"]), iv=l.get("iv"), quote_bid=l.get("bid"),
+                quote_ask=l.get("ask"), quote_ltp=l.get("ltp")) for l in a["legs"]]

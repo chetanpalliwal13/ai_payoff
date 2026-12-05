@@ -8,11 +8,13 @@ import Connect from "./pages/Connect";
 import History from "./pages/History";
 import Plan from "./pages/Plan";
 import Saved from "./pages/Saved";
+import StaticBuilder from "./pages/StaticBuilder";
 
-type Page = "plan" | "build" | "history" | "saved" | "connect";
+type Page = "plan" | "build" | "static" | "history" | "saved" | "connect";
 const PAGES: { id: Page; label: string; hint: string }[] = [
   { id: "plan", label: "Plan", hint: "Tell us your view; get 5 validated strategies" },
-  { id: "build", label: "Build", hint: "Option chain + manual strategy builder" },
+  { id: "build", label: "Live builder", hint: "Option chain + strategy builder with live prices" },
+  { id: "static", label: "Static builder", hint: "Type strikes and premiums yourself; no live data needed" },
   { id: "history", label: "History", hint: "How far NIFTY really moves in a week" },
   { id: "saved", label: "Saved & compare", hint: "Saved strategies, compare payoffs" },
   { id: "connect", label: "Connect", hint: "IBKR TWS connection, costs, audit" },
@@ -90,11 +92,12 @@ export default function App() {
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5">
           {page === "plan" && <Plan />}
           {page === "build" && <Builder />}
+          {page === "static" && <StaticBuilder />}
           {page === "history" && <History />}
           {page === "saved" && <Saved />}
           {page === "connect" && <Connect />}
         </main>
-        <footer className="border-t border-[var(--line)] px-4 py-3 text-center text-[11px] text-[var(--ink-2)]">
+        <footer className="border-t border-[var(--line)] px-4 py-3 text-center text-xs text-[var(--ink-2)]">
           Decision support only. QuantDrift never places orders. Options can lose more than the premium; payoffs, costs and margins are estimates; verify with your broker. Historical coverage is not a probability of profit.
         </footer>
       </div>

@@ -24,6 +24,7 @@ from app.core.models import CostConfig, Leg, PriceBasis
 from app.db.models import AuditLog, HistoricalBar, SavedStrategy
 from app.db.session import SessionLocal, init_db
 from app.engine.analysis import analyze
+from app.engine.hedge import suggest_hedges
 from app.engine.costs import execution_price
 from app.engine.optimizer import RISK_PROFILES, OptimizeRequest, optimize
 from app.engine.payoff import IST, PayoffEngine, StrategyError, validate_legs
@@ -220,6 +221,41 @@ async def strategy_evaluate(body: EvaluateIn):
     a = analyze(eng, ref, body.down_pct, body.up_pct, body.target_profit, body.stress_points, st.value)
     a["notes"] = notes
     a["priced_legs"] = [l.model_dump(mode="json") for l in legs]
+    svc = service()
+
+    def quote(expiry, strike, right):
+        hit = svc._cache.get(expiry)
+        q = next((x for x in hit[0].quotes if x.strike == strike and x.right == right), None) if hit else None
+        return execution_price(+1, q.bid, q.ask, q.ltp, costs.slippage_per_unit) if q else None
+
+    a["hedges"] = suggest_hedges(legs, svc.lot_size, costs, ref, body.down_pct, body.up_pct, quote,
+                                 body.max_lots_per_strike or 3)
+    return a
+
+
+class StaticIn(BaseModel):
+    """Static builder: every leg carries the premium you typed. No market data is used."""
+    legs: list[Leg]
+    reference_spot: float = Field(gt=0)
+    lot_size: int = Field(65, ge=1)
+    down_pct: float = -2.0
+    up_pct: float = 2.0
+    target_profit: float | None = None
+    max_lots_per_strike: int | None = None
+    stress_points: list[float] = Field(default_factory=list)
+    costs: CostConfig | None = None
+
+
+@app.post("/api/strategy/analyze", dependencies=[api])
+async def strategy_analyze_static(body: StaticIn):
+    costs = body.costs or get_costs()
+    legs = [l.model_copy(update={"price_basis": PriceBasis.MANUAL}) for l in body.legs]
+    validate_legs(legs, body.max_lots_per_strike)
+    eng = PayoffEngine(legs, body.lot_size, costs, body.reference_spot, settings.risk_free_rate)
+    a = analyze(eng, body.reference_spot, body.down_pct, body.up_pct, body.target_profit, body.stress_points, "MANUAL")
+    a["priced_legs"] = [l.model_dump(mode="json") for l in legs]
+    a["hedges"] = suggest_hedges(legs, body.lot_size, costs, body.reference_spot, body.down_pct, body.up_pct, None,
+                                 body.max_lots_per_strike or 3)
     return a
 
 
@@ -231,12 +267,13 @@ class CurveIn(BaseModel):
     step_pct: float = Field(0.25, gt=0, le=5)
     include_mtm: bool = True
     mtm_days_forward: float = 0.0
+    lot_size: int | None = None
     costs: CostConfig | None = None
 
 
 @app.post("/api/payoff/curve", dependencies=[api])
 async def payoff_curve(body: CurveIn):
-    eng = PayoffEngine(body.legs, service().lot_size, body.costs or get_costs(), body.reference_spot,
+    eng = PayoffEngine(body.legs, body.lot_size or service().lot_size, body.costs or get_costs(), body.reference_spot,
                        settings.risk_free_rate)
     at = datetime.now(IST) + timedelta(days=body.mtm_days_forward)
     c = eng.curve(body.center or body.reference_spot, body.window_pct, body.step_pct, body.include_mtm, at)

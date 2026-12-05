@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { api, type HistoryReport, type OptimizeRequest, type OptimizeResult } from "../api";
 import { useApp } from "../App";
-import { StrategyCard, StrategyDetail } from "../components/Strategy";
+import { StrategySection } from "../components/Strategy";
 import { Button, Card, DataBadge, ErrorNote, Field, NumberInput, Segmented, Spinner, Toggle } from "../components/ui";
 import { daysTo, fmtDate, inr, lvl, pct } from "../lib/format";
 
@@ -28,7 +28,7 @@ function RangeStrip({ spot, down, up }: { spot: number | null; down: number; up:
         <div className="absolute inset-y-1 rounded bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]" style={{ left: pos(down), width: `calc(${pos(up)} - ${pos(down)})` }} />
         <div className="absolute inset-y-0 w-px bg-[var(--ink-2)]" style={{ left: pos(0) }} />
       </div>
-      <div className="num mt-1 flex justify-between text-[11px] text-[var(--ink-2)]">
+      <div className="num mt-1 flex justify-between text-xs text-[var(--ink-2)]">
         <span>{lvl(spot * (1 + down / 100))} ({pct(down)})</span>
         <span>spot {lvl(spot)}</span>
         <span>{lvl(spot * (1 + up / 100))} ({pct(up)})</span>
@@ -45,7 +45,6 @@ export default function Plan() {
   const [chosen, setChosen] = useState<string[] | null>(null);
   const [hist, setHist] = useState<HistoryReport | null>(null);
   const [res, setRes] = useState<OptimizeResult | null>(null);
-  const [sel, setSel] = useState(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [advanced, setAdvanced] = useState(false);
@@ -73,7 +72,6 @@ export default function Plan() {
     try {
       const r = await api.optimize({ ...req, expiries: chosen && chosen.length ? chosen : null });
       setRes(r);
-      setSel(r.slots.findIndex((s) => s.strategy) >= 0 ? r.slots.findIndex((s) => s.strategy) : 0);
     } catch (e) {
       setErr(String((e as Error).message));
     } finally {
@@ -88,7 +86,6 @@ export default function Plan() {
     </span>
   ) : <span>No history loaded yet: ranges are defaults. <button className="underline" onClick={() => go("history")}>Load history</button></span>;
 
-  const selected = res?.slots[sel]?.strategy ?? null;
 
   return (
     <div className="grid gap-5 lg:grid-cols-[360px_1fr]">
@@ -112,7 +109,7 @@ export default function Plan() {
                 <Field label="Up to"><NumberInput value={req.up_pct} step={0.25} min={0} suffix="%" onChange={(v) => { set("up_pct", Math.max(0, v ?? 0)); setProfile("custom"); }} /></Field>
               </div>
               <RangeStrip spot={status?.spot ?? null} down={req.down_pct} up={req.up_pct} />
-              <p className="mt-1 text-[11px] text-[var(--ink-2)]">{histNote}</p>
+              <p className="mt-1 text-xs text-[var(--ink-2)]">{histNote}</p>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
@@ -204,23 +201,43 @@ export default function Plan() {
                 <span className="num">spot {lvl(res.reference_spot)} · {res.stats.candidates_validated} candidates validated · {res.stats.seconds}s</span>
               </span>
             </div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
-              {res.slots.map((s, i) => <StrategyCard key={s.rank} slot={s} selected={i === sel} onSelect={() => setSel(i)} />)}
-            </div>
+            {/* jump bar */}
+            <nav className="card sticky top-[64px] z-10 flex flex-wrap items-center gap-2 p-2" aria-label="Strategies">
+              {res.slots.map((s) => (
+                <a key={s.rank} href={`#strategy-${s.rank}`}
+                  onClick={(e) => { e.preventDefault(); document.getElementById(`strategy-${s.rank}`)?.scrollIntoView({ behavior: "smooth" }); }}
+                  className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm transition hover:bg-[var(--surface-2)] ${s.strategy ? "" : "opacity-50"}`}>
+                  <span className={`flex h-6 w-6 items-center justify-center rounded-lg text-xs font-bold text-white ${s.rank === 5 ? "bg-[var(--bad)]" : "brand-gradient"}`}>{s.rank}</span>
+                  <span className="font-medium">{s.strategy?.name ?? "—"}</span>
+                  {s.strategy && <span className={`num ${s.strategy.min_profit_in_range >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>{inr(s.strategy.min_profit_in_range)}</span>}
+                </a>
+              ))}
+            </nav>
             {res.notes.length > 0 && (
-              <details className="text-xs text-[var(--ink-2)]"><summary className="cursor-pointer">Data notes ({res.notes.length})</summary><ul className="mt-1 list-disc pl-5">{res.notes.map((n, i) => <li key={i}>{n}</li>)}</ul></details>
+              <details className="text-sm text-[var(--ink-2)]"><summary className="cursor-pointer">Data notes ({res.notes.length})</summary><ul className="mt-1 list-disc pl-5">{res.notes.map((n, i) => <li key={i}>{n}</li>)}</ul></details>
             )}
-            {selected && (
-              <StrategyDetail
-                key={sel}
-                a={selected}
-                onOpenInBuilder={() => {
-                  setBuilderLegs(selected.legs.map((l) => ({ expiry: l.expiry, strike: l.strike, right: l.right, lots: l.side === "BUY" ? l.lots : -l.lots })));
-                  go("build");
-                }}
-              />
+            {res.slots.map((s) =>
+              s.strategy ? (
+                <StrategySection
+                  key={s.rank} id={`strategy-${s.rank}`} a={s.strategy} rank={s.rank} title={s.title} flag={s.flag}
+                  onEdit={() => {
+                    setBuilderLegs(s.strategy!.legs.map((l) => ({ expiry: l.expiry, strike: l.strike, right: l.right, lots: l.side === "BUY" ? l.lots : -l.lots })));
+                    go("build");
+                  }}
+                  onApplyHedge={(h) => {
+                    setBuilderLegs([...s.strategy!.legs.map((l) => ({ expiry: l.expiry, strike: l.strike, right: l.right, lots: l.side === "BUY" ? l.lots : -l.lots })),
+                      { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }]);
+                    go("build");
+                  }}
+                />
+              ) : (
+                <section key={s.rank} id={`strategy-${s.rank}`} className="card flex items-center gap-4 border-dashed px-6 py-5 scroll-mt-24">
+                  <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface-2)] text-xl font-bold text-[var(--ink-2)]">#{s.rank}</div>
+                  <div><div className="font-semibold">{s.title}</div><div className="text-sm text-[var(--ink-2)]">{s.empty_reason}</div></div>
+                </section>
+              ),
             )}
-            <p className="text-[11px] text-[var(--ink-2)]">Target {inr(req.target_profit)} minimum profit after costs. {res.disclaimer}</p>
+            <p className="text-xs text-[var(--ink-2)]">Target {inr(req.target_profit)} minimum profit after costs. {res.disclaimer}</p>
           </>
         )}
       </section>

@@ -1,0 +1,155 @@
+import { useEffect, useMemo, useState } from "react";
+import { api, type Analysis, type Right } from "../api";
+import { useApp } from "../App";
+import { StrategySection } from "../components/Strategy";
+import { Button, Card, ErrorNote, Field, NumberInput, Spinner } from "../components/ui";
+import { bsPrice } from "../lib/bs";
+import { daysTo } from "../lib/format";
+
+interface Row { id: number; side: "BUY" | "SELL"; right: Right; strike: number; lots: number; premium: number | null }
+
+function nextTuesday(): string {
+  const d = new Date();
+  const add = (2 - d.getDay() + 7) % 7 || 7;
+  d.setDate(d.getDate() + add);
+  return d.toISOString().slice(0, 10);
+}
+
+const TEMPLATES: Record<string, [number, Right, "BUY" | "SELL"][]> = {
+  "Iron condor": [[-8, "P", "BUY"], [-5, "P", "SELL"], [5, "C", "SELL"], [8, "C", "BUY"]],
+  "Iron butterfly": [[-6, "P", "BUY"], [0, "P", "SELL"], [0, "C", "SELL"], [6, "C", "BUY"]],
+  "Bull put spread": [[-5, "P", "SELL"], [-8, "P", "BUY"]],
+  "Bear call spread": [[5, "C", "SELL"], [8, "C", "BUY"]],
+  "Bull call spread": [[0, "C", "BUY"], [4, "C", "SELL"]],
+  "Long straddle": [[0, "C", "BUY"], [0, "P", "BUY"]],
+  "Short strangle (naked)": [[-6, "P", "SELL"], [6, "C", "SELL"]],
+  "Call butterfly": [[-3, "C", "BUY"], [0, "C", "SELL"], [3, "C", "BUY"]],
+};
+
+let nextId = 1;
+
+/** Static strategy builder: type strikes and premiums yourself. Works with no market connection. */
+export default function StaticBuilder() {
+  const { status } = useApp();
+  const [spot, setSpot] = useState<number>(Math.round(status?.spot ?? 26000));
+  const [expiry, setExpiry] = useState(nextTuesday());
+  const [lot, setLot] = useState(65);
+  const [step, setStep] = useState(50);
+  const [iv, setIv] = useState(13);
+  const [down, setDown] = useState(-2);
+  const [up, setUp] = useState(2);
+  const [target, setTarget] = useState<number | null>(null);
+  const [maxLots, setMaxLots] = useState(3);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [a, setA] = useState<Analysis | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  const atm = Math.round(spot / step) * step;
+  const T = Math.max(daysTo(expiry), 0.01) / 365;
+  const model = (k: number, r: Right) => Math.max(0.05, Math.round(bsPrice(spot, k, T, 0.065, iv / 100, r) * 20) / 20);
+
+  const update = (id: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
+  const addRow = () => setRows((rs) => [...rs, { id: nextId++, side: "SELL", right: "C", strike: atm, lots: 1, premium: null }]);
+  const template = (name: string) => setRows(TEMPLATES[name].map(([o, r, side]) => ({ id: nextId++, side, right: r, strike: atm + o * step, lots: 1, premium: null })));
+  const fillModel = (onlyEmpty: boolean) => setRows((rs) => rs.map((r) => (onlyEmpty && r.premium !== null ? r : { ...r, premium: model(r.strike, r.right) })));
+
+  const ready = rows.length > 0 && rows.every((r) => r.premium !== null && r.premium >= 0 && r.lots > 0 && r.strike > 0);
+  const dupes = useMemo(() => {
+    const seen = new Set<string>();
+    return rows.some((r) => { const k = `${r.strike}${r.right}`; if (seen.has(k)) return true; seen.add(k); return false; });
+  }, [rows]);
+
+  useEffect(() => {
+    if (!ready || dupes) { setA(null); return; }
+    let cancel = false;
+    setBusy(true);
+    const t = setTimeout(() => {
+      api.analyzeStatic({
+        legs: rows.map((r) => ({ expiry, strike: r.strike, right: r.right, lots: r.side === "BUY" ? r.lots : -r.lots, entry_price: r.premium, iv: iv / 100 })),
+        reference_spot: spot, lot_size: lot, down_pct: down, up_pct: up, target_profit: target, max_lots_per_strike: maxLots,
+      }).then((x) => { if (!cancel) { setA(x); setErr(null); } })
+        .catch((e) => !cancel && setErr(String(e.message)))
+        .finally(() => !cancel && setBusy(false));
+    }, 350);
+    return () => { cancel = true; clearTimeout(t); };
+  }, [JSON.stringify(rows), spot, expiry, lot, down, up, target, maxLots, iv]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return (
+    <div className="flex flex-col gap-5">
+      <Card title="Static strategy builder" right={<span className="text-sm text-[var(--ink-2)]">No live data needed: type the premiums you see in any app</span>}>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+          <Field label="NIFTY spot"><NumberInput value={spot} step={step} onChange={(v) => setSpot(v ?? 0)} /></Field>
+          <Field label="Expiry"><input type="date" className="num px-2 py-1.5 text-sm" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></Field>
+          <Field label="Lot size"><NumberInput value={lot} onChange={(v) => setLot(Math.max(1, v ?? 1))} /></Field>
+          <Field label="Strike step"><NumberInput value={step} onChange={(v) => setStep(Math.max(1, v ?? 50))} /></Field>
+          <Field label="Range down"><NumberInput value={down} step={0.25} suffix="%" onChange={(v) => setDown(Math.min(0, v ?? 0))} /></Field>
+          <Field label="Range up"><NumberInput value={up} step={0.25} suffix="%" onChange={(v) => setUp(Math.max(0, v ?? 0))} /></Field>
+          <Field label="Target profit"><NumberInput value={target} prefix="₹" step={1000} allowEmpty onChange={setTarget} /></Field>
+          <Field label="Max lots / strike"><NumberInput value={maxLots} onChange={(v) => setMaxLots(Math.max(1, v ?? 1))} /></Field>
+        </div>
+
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          <span className="text-sm text-[var(--ink-2)]">Start from:</span>
+          {Object.keys(TEMPLATES).map((t) => (
+            <button key={t} onClick={() => template(t)} className="rounded-xl border border-[var(--line)] px-3 py-1 text-sm hover:bg-[var(--surface-2)]">{t}</button>
+          ))}
+        </div>
+
+        <div className="mt-4 overflow-x-auto">
+          <table className="num w-full text-sm">
+            <thead>
+              <tr className="text-left text-xs text-[var(--ink-2)]"><th className="py-1">Buy / Sell</th><th>Type</th><th>Strike</th><th>Lots</th><th>Premium (₹ per unit)</th><th>Model estimate</th><th /></tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.id} className="border-t border-[var(--line)]">
+                  <td className="py-2 pr-2">
+                    <button onClick={() => update(r.id, { side: r.side === "BUY" ? "SELL" : "BUY" })}
+                      className={`w-16 rounded-lg px-2 py-1 text-sm font-bold ${r.side === "BUY" ? "brand-gradient text-white" : "bg-[var(--ink)] text-[var(--surface)]"}`}>{r.side}</button>
+                  </td>
+                  <td className="pr-2">
+                    <select className="px-2 py-1 text-sm" value={r.right} onChange={(e) => update(r.id, { right: e.target.value as Right })}>
+                      <option value="C">CE (call)</option><option value="P">PE (put)</option>
+                    </select>
+                  </td>
+                  <td className="pr-2">
+                    <div className="flex items-center gap-1">
+                      <button className="rounded-lg border border-[var(--line)] px-2" onClick={() => update(r.id, { strike: r.strike - step, premium: null })}>−</button>
+                      <input className="num w-24 px-2 py-1 text-sm" value={r.strike} onChange={(e) => update(r.id, { strike: Number(e.target.value) || 0 })} />
+                      <button className="rounded-lg border border-[var(--line)] px-2" onClick={() => update(r.id, { strike: r.strike + step, premium: null })}>+</button>
+                    </div>
+                  </td>
+                  <td className="pr-2"><input type="number" min={1} max={maxLots} className="num w-16 px-2 py-1 text-sm" value={r.lots} onChange={(e) => update(r.id, { lots: Math.min(maxLots, Math.max(1, Number(e.target.value) || 1)) })} /></td>
+                  <td className="pr-2"><input type="number" step={0.05} min={0} placeholder="enter" className={`num w-28 px-2 py-1 text-sm ${r.premium === null ? "border-[var(--warn)]" : ""}`} value={r.premium ?? ""} onChange={(e) => update(r.id, { premium: e.target.value === "" ? null : Number(e.target.value) })} /></td>
+                  <td className="pr-2 text-[var(--ink-2)]">
+                    <button className="underline" title="Use the Black-Scholes estimate" onClick={() => update(r.id, { premium: model(r.strike, r.right) })}>₹{model(r.strike, r.right).toFixed(2)}</button>
+                  </td>
+                  <td className="text-right"><button aria-label="Remove leg" className="text-[var(--ink-2)] hover:text-[var(--bad-ink)]" onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}>✕</button></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <Button onClick={addRow}>+ Add leg</Button>
+          <Button onClick={() => fillModel(true)} disabled={!rows.length}>Fill empty premiums with model</Button>
+          <label className="flex items-center gap-2 text-sm text-[var(--ink-2)]">IV for estimates <NumberInput className="w-24" value={iv} suffix="%" onChange={(v) => setIv(v ?? 13)} /></label>
+          {rows.length > 0 && <Button kind="ghost" onClick={() => setRows([])}>Clear</Button>}
+          {busy && <Spinner />}
+        </div>
+        <p className="mt-2 text-sm text-[var(--ink-2)]">Premium = the price per unit you expect to get (sell) or pay (buy). Model estimates use Black-Scholes with the IV above; they are not market prices. Each strike + type can appear once.</p>
+        {dupes && <div className="mt-2"><ErrorNote>The same strike and type appears twice. Combine them into one leg.</ErrorNote></div>}
+        {err && <div className="mt-2"><ErrorNote>{err}</ErrorNote></div>}
+        {!ready && rows.length > 0 && !dupes && <p className="mt-2 text-sm text-[var(--warn-ink)]">Enter a premium for every leg to see the payoff.</p>}
+      </Card>
+
+      {a && (
+        <StrategySection
+          a={a} title="Your static strategy" lotSize={lot}
+          onApplyHedge={(h) => setRows((rs) => [...rs, { id: nextId++, side: "BUY", right: h.right, strike: h.strike, lots: h.lots, premium: h.price }])}
+        />
+      )}
+    </div>
+  );
+}

@@ -1,54 +1,8 @@
 import { useState } from "react";
-import { api, toPricedLegs, type Analysis, type Slot } from "../api";
+import { api, toPricedLegs, type Analysis } from "../api";
 import { inr, lvl, pct } from "../lib/format";
 import Explorer from "./Explorer";
-import { Button, Card, DataBadge, Pill, Stat } from "./ui";
-
-export function StrategyCard({ slot, selected, onSelect }: { slot: Slot; selected: boolean; onSelect: () => void }) {
-  const s = slot.strategy;
-  const naked = slot.rank === 5;
-  if (!s) {
-    return (
-      <div className="card flex flex-col gap-2 border-dashed p-4 opacity-80">
-        <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink-2)]"><span className="num">#{slot.rank}</span>{slot.title}</div>
-        <p className="text-sm text-[var(--ink-2)]">{slot.empty_reason}</p>
-      </div>
-    );
-  }
-  return (
-    <button
-      onClick={onSelect}
-      className={`card flex flex-col gap-3 p-4 text-left transition hover:shadow-md ${selected ? "ring-2 ring-[var(--accent)]" : ""} ${naked ? "border-2 border-[var(--bad)]" : ""}`}
-      aria-pressed={selected}
-    >
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-[var(--ink-2)]"><span className="num">#{slot.rank}</span>{slot.title}</div>
-          <div className="mt-0.5 text-base font-semibold">{s.name}</div>
-          <div className="num text-xs text-[var(--ink-2)]">{s.legs.length} legs · {s.expiries.join(", ")}</div>
-        </div>
-        <div className="flex flex-col items-end gap-1">
-          {naked ? <Pill tone="bad">⚠ HIGH RISK</Pill> : <Pill tone="neutral">Defined risk</Pill>}
-          {slot.flag === "TARGET_NOT_MET" && <Pill tone="warn">✕ Target not met</Pill>}
-          {!s.executable && <Pill tone="warn" title={s.pricing_label}>Indicative</Pill>}
-        </div>
-      </div>
-      <div className="grid grid-cols-3 gap-2">
-        <Stat label="Min profit in range" value={inr(s.min_profit_in_range)} tone={s.min_profit_in_range >= 0 ? "good" : "bad"} />
-        <Stat label="Max loss" value={s.max_loss_unlimited ? "Unlimited" : inr(s.max_loss)} tone="bad" />
-        <Stat label="Margin (est.)" value={inr(s.margin.estimate)} sub={s.return_on_margin !== null ? `${(s.return_on_margin * 100).toFixed(1)}% on margin` : undefined} />
-      </div>
-      <p className="text-xs leading-relaxed text-[var(--ink-2)]">{s.summary}</p>
-      <div className="flex flex-wrap gap-1">
-        {s.legs.map((l, i) => (
-          <span key={i} className={`num rounded px-1.5 py-0.5 text-[11px] font-medium ${l.side === "BUY" ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--surface-2)]"}`}>
-            {l.side === "BUY" ? "B" : "S"} {l.lots}× {l.strike} {l.right}E
-          </span>
-        ))}
-      </div>
-    </button>
-  );
-}
+import { Button, DataBadge, Pill, Stat } from "./ui";
 
 export function NakedWarning({ a }: { a: Analysis }) {
   if (!a.naked || !a.naked_safety) return null;
@@ -95,7 +49,7 @@ export function LegTable({ a }: { a: Analysis }) {
                 <td>{l.lots}</td><td>{l.quantity}</td>
                 <td>{l.bid?.toFixed(2) ?? "—"}</td><td>{l.ask?.toFixed(2) ?? "—"}</td>
                 <td className="font-medium">{l.entry_price.toFixed(2)}</td>
-                <td><span className={`text-[11px] ${l.price_basis === "BID_ASK" ? "" : "text-[var(--warn-ink)]"}`}>{l.price_basis === "BID_ASK" ? (l.side === "BUY" ? "ask+slip" : "bid−slip") : l.price_basis}</span></td>
+                <td><span className={`text-xs ${l.price_basis === "BID_ASK" ? "" : "text-[var(--warn-ink)]"}`}>{l.price_basis === "BID_ASK" ? (l.side === "BUY" ? "ask+slip" : "bid−slip") : l.price_basis}</span></td>
                 <td className={`text-right ${l.premium_cashflow < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{inr(l.premium_cashflow, { sign: true })}</td>
               </tr>
             ))}
@@ -127,7 +81,7 @@ export function CostPanel({ a }: { a: Analysis }) {
           <tr className="border-t border-[var(--line)]"><td className="py-1 text-[var(--ink-2)]">Slippage (inside prices)</td><td className="text-right">{inr(c.slippage_total)}</td></tr>
         </tbody>
       </table>
-      <p className="text-[11px] text-[var(--ink-2)]">Closing charges shown if NIFTY settles at {lvl(a.reference_spot)}; the payoff chart recomputes them at every price. {c.note}</p>
+      <p className="text-xs text-[var(--ink-2)]">Closing charges shown if NIFTY settles at {lvl(a.reference_spot)}; the payoff chart recomputes them at every price. {c.note}</p>
       <div className="mt-1 rounded-lg bg-[var(--surface-2)] p-2 text-xs">
         <div className="font-medium">Margin estimate: {inr(a.margin.estimate)}</div>
         <div className="text-[var(--ink-2)]">{a.margin.method} {a.margin.label}.</div>
@@ -158,9 +112,67 @@ export function StressTable({ a }: { a: Analysis }) {
   );
 }
 
-export function StrategyDetail({ a, onOpenInBuilder }: { a: Analysis; onOpenInBuilder?: () => void }) {
+export interface HedgeLeg { expiry: string; strike: number; right: "C" | "P"; lots: number; price: number; price_basis: string }
+
+export function HedgePanel({ a, onApply }: { a: Analysis; onApply?: (leg: HedgeLeg) => void }) {
+  const h = a.hedges;
+  if (!h) return null;
+  return (
+    <div className="flex flex-col gap-3">
+      {h.suggestions.length === 0 && h.no_hedge_reason && <p className="text-sm text-[var(--ink-2)]">✓ {h.no_hedge_reason}</p>}
+      <div className="grid gap-3 md:grid-cols-2">
+        {h.suggestions.map((s, i) => (
+          <div key={i} className="rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-4">
+            <div className="flex items-start justify-between gap-2">
+              <div>
+                <div className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-2)]">{s.side === "upside" ? "▲ If NIFTY rallies" : "▼ If NIFTY falls"}</div>
+                <div className="mt-0.5 font-semibold">{s.title}</div>
+                <div className="num text-sm text-[var(--ink-2)]">@ ₹{s.add_leg.price.toFixed(2)} · cost {inr(s.hedge_cost)} · {s.pricing}</div>
+              </div>
+              {onApply && <Button onClick={() => onApply(s.add_leg)}>Add hedge</Button>}
+            </div>
+            <table className="num mt-3 w-full text-sm">
+              <thead><tr className="text-left text-xs text-[var(--ink-2)]"><th /><th>Before</th><th>After hedge</th></tr></thead>
+              <tbody>
+                <tr className="border-t border-[var(--line)]"><td className="py-1 text-[var(--ink-2)]">Worst loss within ±{h.band_pct}% ({s.side})</td><td className="text-[var(--bad-ink)]">{inr(s.worst_before)}</td><td className="font-semibold">{inr(s.worst_after)}</td></tr>
+                <tr className="border-t border-[var(--line)]"><td className="py-1 text-[var(--ink-2)]">Min profit in your range</td><td>{inr(s.before.min_profit_in_range)}</td><td className={s.after.min_profit_in_range < 0 ? "text-[var(--bad-ink)]" : ""}>{inr(s.after.min_profit_in_range)}</td></tr>
+                <tr className="border-t border-[var(--line)]"><td className="py-1 text-[var(--ink-2)]">Max loss at expiry</td><td>{s.before.max_loss_unlimited ? "Unlimited" : inr(s.before.max_loss)}</td><td className="font-semibold">{s.after.max_loss_unlimited ? "Unlimited" : inr(s.after.max_loss)}</td></tr>
+              </tbody>
+            </table>
+            <p className="mt-2 text-xs text-[var(--ink-2)]">
+              Cuts the {s.side} loss by {inr(s.stress_loss_reduced_by)}
+              {s.min_profit_given_up >= 0 ? ` for ${inr(s.min_profit_given_up)} of range profit.` : ` and also raises the minimum profit in your range by ${inr(-s.min_profit_given_up)}.`}
+              {s.before.min_profit_in_range >= 0 && s.after.min_profit_in_range < 0 && " Note: with this hedge part of your range shows a loss."}
+            </p>
+          </div>
+        ))}
+      </div>
+      <ul className="list-disc space-y-1 pl-5 text-sm text-[var(--ink-2)]">
+        {h.rules.map((r, i) => <li key={i}>{r}</li>)}
+      </ul>
+      <p className="text-xs text-[var(--ink-2)]">{h.note}</p>
+    </div>
+  );
+}
+
+function Section({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) {
+  return (
+    <div className="rounded-2xl border border-[var(--line)] p-4">
+      <div className="mb-3 flex items-center justify-between gap-2"><h4 className="font-semibold">{title}</h4>{right}</div>
+      {children}
+    </div>
+  );
+}
+
+/** One strategy, fully explained: name, summary, key numbers, payoff explorer, orders, costs, hedges, stress. */
+export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, lotSize, id }: {
+  a: Analysis; rank?: number; title?: string; flag?: string | null; onEdit?: () => void;
+  onApplyHedge?: (leg: HedgeLeg) => void; lotSize?: number; id?: string;
+}) {
   const [saved, setSaved] = useState<string | null>(null);
+  const [showStress, setShowStress] = useState(a.naked);
   const legs = toPricedLegs(a);
+  const naked = a.naked;
   const save = async () => {
     const name = prompt("Name this strategy", `${a.name} ${new Date().toLocaleDateString("en-IN")}`);
     if (!name) return;
@@ -174,35 +186,80 @@ export function StrategyDetail({ a, onOpenInBuilder }: { a: Analysis; onOpenInBu
     link.href = url; link.download = `quantdrift-${a.name.replace(/\s+/g, "-").toLowerCase()}.html`; link.click();
     URL.revokeObjectURL(url);
   };
+  const be = a.breakevens.map((b) => `${lvl(b.level)} (${pct(b.pct)})`).join(" · ") || "none";
   return (
-    <div className="flex flex-col gap-4">
-      <Card
-        title={<span className="flex flex-wrap items-center gap-2">{a.name}{a.naked ? <Pill tone="bad">⚠ HIGH RISK</Pill> : <Pill>Defined risk</Pill>}<DataBadge status={a.data_status?.split("/")[0]} /><span className="text-xs font-normal text-[var(--ink-2)]">{a.pricing_label}</span></span>}
-        right={
-          <div className="flex flex-wrap gap-2">
-            {saved && <span className="self-center text-xs text-[var(--good-ink)]">{saved}</span>}
-            <Button onClick={save}>Save</Button>
-            <Button onClick={exportReport}>Export report</Button>
-            {onOpenInBuilder && <Button onClick={onOpenInBuilder}>Edit in builder</Button>}
-          </div>
-        }
-      >
-        <p className="mb-3 text-sm">{a.summary}</p>
+    <article id={id} className={`card fade-in scroll-mt-24 overflow-hidden ${naked ? "border-2 border-[var(--bad)]" : ""}`}>
+      {/* header */}
+      <header className={`flex flex-wrap items-center gap-4 px-6 py-5 ${naked ? "bg-[var(--bad-fill)]" : "hero-bg"}`}>
+        {rank !== undefined && (
+          <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-2xl font-bold text-white shadow-md ${naked ? "bg-[var(--bad)]" : "brand-gradient"}`}>#{rank}</div>
+        )}
+        <div className="min-w-0 flex-1">
+          {title && <div className="text-sm font-semibold uppercase tracking-wide text-[var(--ink-2)]">{title}</div>}
+          <h2 className="text-2xl font-semibold tracking-tight">{a.name}</h2>
+          <div className="num text-sm text-[var(--ink-2)]">{a.legs.length} legs · expiry {a.expiries.join(", ")} · spot {lvl(a.reference_spot)}</div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          {naked ? <Pill tone="bad">⚠ HIGH RISK · uncovered</Pill> : <Pill tone="neutral">Defined risk</Pill>}
+          {a.target !== null && (a.meets_target ? <Pill tone="good">✓ Meets target</Pill> : <Pill tone="warn">✕ Target not met</Pill>)}
+          {flag === "TARGET_NOT_MET" && !a.target && <Pill tone="warn">✕ Target not met</Pill>}
+          <DataBadge status={a.data_status?.split("/")[0]} />
+          {!a.executable && <Pill tone="warn" title={a.pricing_label}>Indicative</Pill>}
+        </div>
+      </header>
+
+      <div className="flex flex-col gap-5 px-6 py-5">
+        <p className="text-base leading-relaxed">{a.summary}</p>
+
+        {/* key numbers */}
+        <div className="grid grid-cols-2 gap-4 rounded-2xl bg-[var(--surface-2)] p-4 sm:grid-cols-4 xl:grid-cols-8">
+          <Stat label="Min profit in range" value={inr(a.min_profit_in_range)} tone={a.min_profit_in_range >= 0 ? "good" : "bad"} />
+          <Stat label="Max profit" value={a.max_profit_unlimited ? "Unlimited" : inr(a.max_profit)} tone="good" />
+          <Stat label="Max loss" value={a.max_loss_unlimited ? "Unlimited" : inr(a.max_loss)} tone="bad" />
+          <Stat label={a.net_premium >= 0 ? "Net credit" : "Net debit"} value={inr(Math.abs(a.net_premium))} />
+          <Stat label="Margin (est.)" value={inr(a.margin.estimate)} />
+          <Stat label="Return on margin" value={a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`} />
+          <Stat label="Orders / lots" value={`${a.costs.orders} / ${a.costs.lots}`} />
+          <Stat label="Reward : risk" value={a.reward_risk === null ? "—" : `1 : ${(1 / a.reward_risk).toFixed(2)}`} />
+        </div>
+        <div className="num text-sm"><span className="text-[var(--ink-2)]">Breakevens at expiry:</span> <b>{be}</b></div>
+
+        {naked && <NakedWarning a={a} />}
+
+        {/* chart + orders */}
+        <Explorer legs={legs} reference={a.reference_spot} range={[a.range.low, a.range.high]} lotSize={lotSize} />
+        <div className="grid gap-4 xl:grid-cols-5">
+          <div className="xl:col-span-3"><Section title="Orders to place (manually)"><LegTable a={a} /></Section></div>
+          <div className="xl:col-span-2"><Section title="Costs & margin"><CostPanel a={a} /></Section></div>
+        </div>
+
+        {a.hedges && (
+          <Section title="Hedge suggestions: how to reduce losses">
+            <HedgePanel a={a} onApply={onApplyHedge} />
+          </Section>
+        )}
+
+        <Section title="Stress test" right={<Button kind="ghost" onClick={() => setShowStress((v) => !v)}>{showStress ? "Hide" : "Show"}</Button>}>
+          {showStress ? <StressTable a={a} /> : <p className="text-sm text-[var(--ink-2)]">P&amp;L at −15% … +15% at expiry and if it happened today. Net delta {a.greeks.delta_units} units · theta {inr(a.greeks.theta_per_day)}/day.</p>}
+        </Section>
+
         {a.validation && (
-          <p className="mb-3 text-[11px] text-[var(--ink-2)]">
-            Validated: minimum P&amp;L over the range checked at both ends and at every strike inside it ({a.range_check.points_checked?.length ?? "—"} points). Optimizer {inr(a.validation.optimizer_min_profit)} vs. engine {inr(a.validation.engine_min_profit)} {a.validation.consistent ? "✓ consistent" : "✕ mismatch"}.
+          <p className="text-xs text-[var(--ink-2)]">
+            Validated: profit checked at both ends of the range and at every strike inside it. Optimizer {inr(a.validation.optimizer_min_profit)} vs. engine {inr(a.validation.engine_min_profit)} {a.validation.consistent ? "✓ consistent" : "✕ mismatch"}.
           </p>
         )}
-        <Explorer legs={legs} reference={a.reference_spot} range={[a.range.low, a.range.high]} />
-      </Card>
-      <NakedWarning a={a} />
-      <div className="grid gap-4 2xl:grid-cols-5">
-        <Card title="Orders" className="2xl:col-span-3"><LegTable a={a} /></Card>
-        <Card title="Costs & margin" className="2xl:col-span-2"><CostPanel a={a} /></Card>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button onClick={save}>Save</Button>
+          <Button onClick={exportReport}>Export report</Button>
+          {onEdit && <Button onClick={onEdit}>Edit in builder</Button>}
+          {saved && <span className="text-sm text-[var(--good-ink)]">{saved}</span>}
+        </div>
       </div>
-      <Card title="Stress test" right={<span className="text-xs text-[var(--ink-2)]">Net delta {a.greeks.delta_units} units · theta {inr(a.greeks.theta_per_day)}/day ({a.greeks.label})</span>}>
-        <StressTable a={a} />
-      </Card>
-    </div>
+    </article>
   );
+}
+
+/** Backwards-compatible single-strategy view. */
+export function StrategyDetail({ a, onOpenInBuilder, onApplyHedge, lotSize }: { a: Analysis; onOpenInBuilder?: () => void; onApplyHedge?: (leg: HedgeLeg) => void; lotSize?: number }) {
+  return <StrategySection a={a} onEdit={onOpenInBuilder} onApplyHedge={onApplyHedge} lotSize={lotSize} />;
 }

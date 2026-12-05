@@ -23,8 +23,8 @@ function Histogram({ data }: { data: HistoryReport["histogram"] }) {
           </div>
         )}
       </div>
-      <div className="num mt-1 flex justify-between text-[11px] text-[var(--ink-2)]"><span>≤ −8%</span><span>0%</span><span>≥ +8%</span></div>
-      <div className="mt-1 flex gap-4 text-[11px] text-[var(--ink-2)]">
+      <div className="num mt-1 flex justify-between text-xs text-[var(--ink-2)]"><span>≤ −8%</span><span>0%</span><span>≥ +8%</span></div>
+      <div className="mt-1 flex gap-4 text-xs text-[var(--ink-2)]">
         <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm" style={{ background: "var(--series-2)" }} /> Down weeks</span>
         <span className="flex items-center gap-1"><span className="inline-block h-2 w-3 rounded-sm" style={{ background: "var(--series-1)" }} /> Up weeks</span>
       </div>
@@ -90,7 +90,7 @@ export default function History() {
                   ))}
                 </tbody>
               </table>
-              <p className="mt-2 text-[11px] text-[var(--ink-2)]">Coverage = share of past weeks whose close-to-close move stayed in the range. It is <b>not</b> a probability of profit; markets change and the past does not repeat exactly.</p>
+              <p className="mt-2 text-xs text-[var(--ink-2)]">Coverage = share of past weeks whose close-to-close move stayed in the range. It is <b>not</b> a probability of profit; markets change and the past does not repeat exactly.</p>
             </Card>
             <Card title="Volatility regime">
               <div className="grid grid-cols-2 gap-3">

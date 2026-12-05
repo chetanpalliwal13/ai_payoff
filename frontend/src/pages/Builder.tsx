@@ -103,7 +103,7 @@ export default function Builder() {
       <td key="bid" className={`px-0.5 ${bg}`}>{bidBtn}</td>,
       <td key="ask" className={`px-0.5 ${bg}`}>{askBtn}</td>,
     ];
-    const tag = pos ? <span className={`ml-1 rounded px-1 text-[10px] font-bold ${pos.lots > 0 ? "bg-[var(--accent)] text-white" : "bg-[var(--ink)] text-[var(--surface)]"}`}>{pos.lots > 0 ? "B" : "S"}{Math.abs(pos.lots)}</span> : null;
+    const tag = pos ? <span className={`ml-1 rounded px-1 text-xs font-bold ${pos.lots > 0 ? "bg-[var(--accent)] text-white" : "bg-[var(--ink)] text-[var(--surface)]"}`}>{pos.lots > 0 ? "B" : "S"}{Math.abs(pos.lots)}</span> : null;
     return { cells: r === "C" ? cols : [...cols].reverse(), tag };
   };
 
@@ -123,7 +123,7 @@ export default function Builder() {
             ))}
           </div>
           {chainError && <ErrorNote>{chainError}</ErrorNote>}
-          {chain?.notes.map((n, i) => <p key={i} className="mb-1 text-[11px] text-[var(--ink-2)]">{n}</p>)}
+          {chain?.notes.map((n, i) => <p key={i} className="mb-1 text-xs text-[var(--ink-2)]">{n}</p>)}
           <p className="mb-2 text-xs text-[var(--ink-2)]">Click a <b>bid</b> to sell 1 lot, an <b>ask</b> to buy 1 lot. Click again to add lots (max {maxLots} per strike), or the opposite side to reduce.</p>
           <div className="max-h-[560px] overflow-auto rounded-lg border border-[var(--line)]">
             <table className="w-full text-xs">
@@ -199,7 +199,7 @@ export default function Builder() {
             </p>
           )}
         </Card>
-        {analysis && <StrategyDetail a={analysis} />}
+        {analysis && <StrategyDetail a={analysis} onApplyHedge={(h) => setLegs((ls) => [...ls, { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }])} />}
       </div>
     </div>
   );

@@ -74,7 +74,7 @@ export default function Saved() {
               })}
             </tbody>
           </table>
-          <p className="mt-1 text-[11px] text-[var(--ink-2)]">Values are as saved (prices at save time). The chart is recomputed by the payoff engine from the saved legs.</p>
+          <p className="mt-1 text-xs text-[var(--ink-2)]">Values are as saved (prices at save time). The chart is recomputed by the payoff engine from the saved legs.</p>
         </Card>
       )}
       {open && <StrategyDetail a={open} />}

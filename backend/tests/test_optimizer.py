@@ -79,3 +79,16 @@ def test_strike_scope_limit(chains):
             for l in c["legs"]:
                 per[(l["expiry"], l["strike"])] = per.get((l["expiry"], l["strike"]), 0) + l["lots"]
             assert max(per.values()) <= 3
+
+
+def test_hedges_are_engine_verified(result):
+    for s in result["slots"]:
+        c = s["strategy"]
+        if not c:
+            continue
+        h = c["hedges"]
+        assert h["rules"]
+        for sug in h["suggestions"]:
+            assert sug["add_leg"]["lots"] <= 3
+            assert sug["worst_after"] > sug["worst_before"]          # loss really reduced
+            assert sug["stress_loss_reduced_by"] >= 1.2 * max(sug["min_profit_given_up"], 1.0)

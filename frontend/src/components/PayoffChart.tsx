@@ -25,7 +25,7 @@ interface Props {
   label?: string;
 }
 
-const M = { l: 64, r: 16, t: 18, b: 42 };
+const M = { l: 72, r: 16, t: 20, b: 48 };
 
 function niceTicks(lo: number, hi: number, n: number): number[] {
   const span = hi - lo;
@@ -136,14 +136,14 @@ export default function PayoffChart({ series, reference, range, breakevens = [],
         {yt.map((v) => (
           <g key={`y${v}`}>
             <line x1={M.l} x2={w - M.r} y1={sy(v)} y2={sy(v)} stroke="var(--grid)" />
-            <text x={M.l - 8} y={sy(v)} dy="0.32em" textAnchor="end" fontSize="11" fill="var(--ink-2)" className="num">{inrShort(v)}</text>
+            <text x={M.l - 8} y={sy(v)} dy="0.32em" textAnchor="end" fontSize="13" fill="var(--ink-2)" className="num">{inrShort(v)}</text>
           </g>
         ))}
         {xt.map((v) => (
           <g key={`x${v}`}>
             <line x1={sx(v)} x2={sx(v)} y1={M.t} y2={M.t + ih} stroke="var(--grid)" />
-            <text x={sx(v)} y={M.t + ih + 15} textAnchor="middle" fontSize="11" fill="var(--ink-2)" className="num">{lvl(v)}</text>
-            <text x={sx(v)} y={M.t + ih + 29} textAnchor="middle" fontSize="10" fill="var(--ink-2)" className="num">{pct((v / reference - 1) * 100, 1)}</text>
+            <text x={sx(v)} y={M.t + ih + 17} textAnchor="middle" fontSize="13" fill="var(--ink-2)" className="num">{lvl(v)}</text>
+            <text x={sx(v)} y={M.t + ih + 34} textAnchor="middle" fontSize="12" fill="var(--ink-2)" className="num">{pct((v / reference - 1) * 100, 1)}</text>
           </g>
         ))}
 
@@ -151,15 +151,15 @@ export default function PayoffChart({ series, reference, range, breakevens = [],
         {range && (
           <g>
             <rect x={sx(Math.max(range[0], x0))} width={Math.max(0, sx(Math.min(range[1], x1)) - sx(Math.max(range[0], x0)))} y={M.t} height={ih} fill="var(--accent-soft)" opacity={0.55} />
-            {inView(range[0]) && <text x={sx(range[0]) + 4} y={M.t + 11} fontSize="10" fill="var(--accent)">Your range</text>}
+            {inView(range[0]) && <text x={sx(range[0]) + 4} y={M.t + 11} fontSize="12" fill="var(--accent)">Your range</text>}
           </g>
         )}
 
         {/* profit & loss zones (label + fill; never colour alone) */}
         <path d={zones.pos} fill="var(--good-fill)" />
         <path d={zones.neg} fill="var(--bad-fill)" />
-        <text x={w - M.r - 6} y={M.t + 12} textAnchor="end" fontSize="10" fill="var(--good-ink)">▲ Profit zone</text>
-        <text x={w - M.r - 6} y={M.t + ih - 6} textAnchor="end" fontSize="10" fill="var(--bad-ink)">▼ Loss zone</text>
+        <text x={w - M.r - 6} y={M.t + 12} textAnchor="end" fontSize="12" fill="var(--good-ink)">▲ Profit zone</text>
+        <text x={w - M.r - 6} y={M.t + ih - 6} textAnchor="end" fontSize="12" fill="var(--bad-ink)">▼ Loss zone</text>
 
         {/* zero line + axis */}
         {yDomain[0] < 0 && yDomain[1] > 0 && <line x1={M.l} x2={w - M.r} y1={sy(0)} y2={sy(0)} stroke="var(--axis)" />}
@@ -168,7 +168,7 @@ export default function PayoffChart({ series, reference, range, breakevens = [],
         {inView(reference) && (
           <g>
             <line x1={sx(reference)} x2={sx(reference)} y1={M.t} y2={M.t + ih} stroke="var(--ink-2)" strokeDasharray="4 4" />
-            <text x={sx(reference) + 4} y={M.t + ih - 20} fontSize="10" fill="var(--ink-2)">Spot {lvl(reference)}</text>
+            <text x={sx(reference) + 4} y={M.t + ih - 20} fontSize="12" fill="var(--ink-2)">Spot {lvl(reference)}</text>
           </g>
         )}
 
@@ -182,7 +182,7 @@ export default function PayoffChart({ series, reference, range, breakevens = [],
         {breakevens.filter(inView).map((b) => (
           <g key={`be${b}`}>
             <circle cx={sx(b)} cy={sy(0)} r={4} fill="var(--surface)" stroke="var(--ink)" strokeWidth={1.5} />
-            <text x={sx(b)} y={sy(0) - 8} textAnchor="middle" fontSize="10" fill="var(--ink)" className="num">BE {lvl(b)}</text>
+            <text x={sx(b)} y={sy(0) - 8} textAnchor="middle" fontSize="12" fill="var(--ink)" className="num">BE {lvl(b)}</text>
           </g>
         ))}
 

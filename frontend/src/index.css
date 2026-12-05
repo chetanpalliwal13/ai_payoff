@@ -56,7 +56,8 @@
 }
 
 @layer base {
-html, body, #root { height: 100%; }
+html { font-size: 112.5%; }  /* 18px base: easier to read */
+  html, body, #root { height: 100%; }
 body {
   margin: 0;
   background: var(--page);

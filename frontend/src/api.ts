@@ -76,6 +76,21 @@ export interface Analysis {
   };
   validation?: { engine_min_profit: number; optimizer_min_profit: number | null; consistent: boolean };
   source?: string; balanced_score?: number; notes?: string[]; priced_legs?: PricedLeg[];
+  hedges?: Hedges;
+}
+
+export interface HedgeMetrics {
+  min_profit_in_range: number; worst_in_stress_band: number; worst_downside: number; worst_upside: number;
+  pnl_down_band: number; pnl_up_band: number; max_loss: number | null; max_loss_unlimited: boolean;
+}
+export interface Hedges {
+  band_pct: number; before: HedgeMetrics; rules: string[]; note: string; no_hedge_reason: string | null;
+  suggestions: {
+    side: "upside" | "downside"; title: string; hedge_cost: number; stress_loss_reduced_by: number;
+    worst_before: number; worst_after: number; min_profit_given_up: number; still_meets_range_profit: boolean;
+    pricing: string; before: HedgeMetrics; after: HedgeMetrics;
+    add_leg: { expiry: string; strike: number; right: Right; lots: number; price: number; price_basis: string };
+  }[];
 }
 
 export interface Slot {
@@ -137,6 +152,7 @@ export const api = {
   chain: (expiry: string) => req<OptionChain>(`/api/market/chain?expiry=${expiry}`),
   record: () => post<{ path: string; chains: number; recorded_at: string }>("/api/market/record", {}),
   evaluate: (body: Record<string, unknown>) => post<Analysis>("/api/strategy/evaluate", body),
+  analyzeStatic: (body: Record<string, unknown>) => post<Analysis>("/api/strategy/analyze", body),
   curve: (body: Record<string, unknown>) => post<Curve>("/api/payoff/curve", body),
   optimize: (body: Partial<OptimizeRequest>) => post<OptimizeResult>("/api/optimize", body),
   strategies: () => req<SavedRow[]>("/api/strategies"),
