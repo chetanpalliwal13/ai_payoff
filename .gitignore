@@ -1,5 +1,5 @@
 node_modules/
-dist/
+
 __pycache__/
 *.db
 .env
@@ -7,3 +7,4 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 backend/data/
+.tools/

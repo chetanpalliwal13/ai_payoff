@@ -167,21 +167,32 @@ export default function Plan() {
       <section className="flex min-w-0 flex-col gap-4">
         {err && <ErrorNote>{err}</ErrorNote>}
         {!res && !busy && (
-          <Card>
-            <div className="flex flex-col gap-3 py-6 text-center">
-              <h1 className="text-2xl font-semibold tracking-tight">Tell QuantDrift where NIFTY is heading. Get strategies that are proven to pay across that whole range.</h1>
-              <p className="mx-auto max-w-2xl text-sm text-[var(--ink-2)]">
-                The optimizer searches every strike, CE/PE, buy/sell and lot size within your limits, prices each leg at the executable side of the book
-                (sell at bid, buy at ask, plus slippage), deducts every charge, and checks the profit at both ends of your range and at every strike in between.
-                You get up to five genuinely different strategies, ranked, with naked positions only ever at #5 and clearly marked.
+          <section className="card hero-bg fade-in overflow-hidden">
+            <div className="flex flex-col gap-5 px-6 py-10 sm:px-10">
+              <span className="w-fit rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--ink-2)]">NIFTY options · optimizer + exact payoff engine</span>
+              <h1 className="max-w-3xl text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
+                Tell us where NIFTY is heading. <span className="text-gradient">Get strategies proven to pay across that whole range.</span>
+              </h1>
+              <p className="max-w-2xl text-sm leading-relaxed text-[var(--ink-2)]">
+                QuantDrift searches every strike, CE/PE, buy/sell and lot size within your limits. It prices each leg at the executable side of the book
+                (sell at bid, buy at ask, plus slippage), deducts every charge, and checks the profit at both ends of your range and at every strike in
+                between. You get up to five genuinely different strategies. Naked positions only ever appear at #5, clearly marked.
               </p>
-              <div className="mx-auto grid max-w-3xl grid-cols-1 gap-3 pt-2 text-left text-sm sm:grid-cols-3">
-                <div className="rounded-lg bg-[var(--surface-2)] p-3"><b>1 · Your view</b><br /><span className="muted">Range, target profit, capital and lot limits on the left.</span></div>
-                <div className="rounded-lg bg-[var(--surface-2)] p-3"><b>2 · Five ranked ideas</b><br /><span className="muted">Each in plain English, with max loss and margin.</span></div>
-                <div className="rounded-lg bg-[var(--surface-2)] p-3"><b>3 · Explore ±15%</b><br /><span className="muted">Drag the slider to see P&amp;L at any NIFTY level.</span></div>
+              <div className="grid max-w-4xl grid-cols-1 gap-3 pt-2 sm:grid-cols-3">
+                {[
+                  ["1", "Your view", "Range, target profit, capital and lot limits on the left."],
+                  ["2", "Five ranked ideas", "Plain-English summary, max loss, margin and orders for each."],
+                  ["3", "Explore ±15%", "Drag the slider to see P&L at any NIFTY level, at expiry or today."],
+                ].map(([n, t, d]) => (
+                  <div key={n} className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-4 shadow-sm">
+                    <div className="brand-gradient mb-2 flex h-7 w-7 items-center justify-center rounded-lg text-sm font-semibold text-white">{n}</div>
+                    <div className="font-semibold">{t}</div>
+                    <div className="text-sm text-[var(--ink-2)]">{d}</div>
+                  </div>
+                ))}
               </div>
             </div>
-          </Card>
+          </section>
         )}
         {busy && <Card><div className="flex items-center gap-3 py-6"><Spinner /><span className="text-sm">Solving the optimisation for each expiry and validating every candidate with the payoff engine…</span></div></Card>}
         {res && (

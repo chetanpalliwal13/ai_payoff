@@ -50,15 +50,15 @@ export default function App() {
   return (
     <Ctx.Provider value={{ status, go, planRange, setPlanRange, builderLegs, setBuilderLegs }}>
       <div className="flex min-h-full flex-col">
-        <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur">
+        <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--surface)_80%,transparent)] backdrop-blur-xl">
           <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
             <a href="#plan" className="flex items-center gap-2 font-semibold tracking-tight" onClick={() => go("plan")}>
-              <img src="/favicon.svg" alt="" className="h-6 w-6" /> QuantDrift
+              <img src="/favicon.svg" alt="" className="h-7 w-7 rounded-lg shadow-sm" /> <span className="text-lg"><span className="text-gradient">Quant</span>Drift</span>
             </a>
             <nav className="flex flex-wrap gap-1" aria-label="Main">
               {PAGES.map((p) => (
                 <button key={p.id} title={p.hint} onClick={() => go(p.id)}
-                  className={`rounded-lg px-3 py-1.5 text-sm font-medium ${page === p.id ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
+                  className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${page === p.id ? "bg-[var(--accent-soft)] text-[var(--accent)] shadow-sm" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
                   {p.label}
                 </button>
               ))}

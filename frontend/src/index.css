@@ -4,7 +4,7 @@
 
 :root {
   color-scheme: light;
-  --page: #f6f7f9;
+  --page: #f4f6fa;
   --surface: #ffffff;
   --surface-2: #f1f3f6;
   --ink: #191919;
@@ -65,7 +65,24 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 .num { font-variant-numeric: tabular-nums; }
-.card { background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
+.card {
+    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
+    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 16px -6px rgba(16, 24, 40, 0.08);
+  }
+  [data-theme="dark"] .card { box-shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 8px 24px -12px rgba(0,0,0,0.6); }
+  .brand-gradient { background: linear-gradient(135deg, #1757ac 0%, #257de0 45%, #00b894 100%); }
+  .text-gradient {
+    background: linear-gradient(120deg, var(--accent) 0%, #00b894 100%);
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+  }
+  .hero-bg {
+    background:
+      radial-gradient(60% 80% at 10% 0%, rgba(37,125,224,0.14), transparent 60%),
+      radial-gradient(50% 70% at 100% 100%, rgba(0,184,148,0.12), transparent 60%),
+      var(--surface);
+  }
+  .fade-in { animation: fadeIn .35s ease-out both; }
+  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .muted { color: var(--ink-2); }
 .hairline { border-color: var(--line); }
 input[type="range"] { accent-color: var(--accent); }

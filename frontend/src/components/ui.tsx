@@ -3,7 +3,7 @@ import type { DataStatus } from "../api";
 
 export function Card({ children, className = "", title, right }: { children: ReactNode; className?: string; title?: ReactNode; right?: ReactNode }) {
   return (
-    <section className={`card ${className}`}>
+    <section className={`card fade-in ${className}`}>
       {(title || right) && (
         <header className="flex items-center justify-between gap-3 px-4 pt-3 pb-2">
           <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
@@ -19,9 +19,9 @@ export function Button({ children, onClick, kind = "default", disabled, title, c
   children: ReactNode; onClick?: () => void; kind?: "primary" | "default" | "ghost" | "danger"; disabled?: boolean;
   title?: string; className?: string; type?: "button" | "submit";
 }) {
-  const base = "inline-flex items-center justify-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed";
+  const base = "inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed";
   const styles: Record<string, string> = {
-    primary: "bg-[var(--accent)] text-white hover:brightness-110 dark:text-[#0b0b0b]",
+    primary: "brand-gradient text-white shadow-md shadow-blue-900/20 hover:brightness-110 hover:shadow-lg",
     default: "border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-2)]",
     ghost: "hover:bg-[var(--surface-2)]",
     danger: "border border-[var(--bad)] text-[var(--bad-ink)] hover:bg-[var(--bad-fill)]",

@@ -21,7 +21,9 @@ places orders.
 ## Quick start
 
 ### Option A: one command, no Docker (Windows)
-1. Install **Python 3.11+** and **Node.js 20+**.
+1. Nothing else to install first. If you have Python 3.11+ it is used; if you only have an older Python
+   (e.g. 3.8) the script downloads a private Python 3.12 into `.tools\` without touching your existing one
+   (the IBKR library needs Python 3.10+). Node.js is optional: a prebuilt web app is included.
 2. Unzip (right-click → **Extract All**; don't run it from inside the zip), then double-click `start-windows.bat`.
    The window stays open, shows each step, and explains any error (missing Python/Node, port in use).
 3. Your browser opens http://127.0.0.1:8000. It starts in **MOCK** mode (synthetic prices).
