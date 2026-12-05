@@ -22,7 +22,8 @@ places orders.
 
 ### Option A: one command, no Docker (Windows)
 1. Install **Python 3.11+** and **Node.js 20+**.
-2. Unzip, then double-click `start-windows.bat` (or run `.\start-windows.ps1` in PowerShell).
+2. Unzip (right-click → **Extract All**; don't run it from inside the zip), then double-click `start-windows.bat`.
+   The window stays open, shows each step, and explains any error (missing Python/Node, port in use).
 3. Your browser opens http://127.0.0.1:8000. It starts in **MOCK** mode (synthetic prices).
 4. Start TWS, enable the API ([docs/IBKR_SETUP.md](docs/IBKR_SETUP.md)), then **Connect → IBKR TWS → Connect**.
 
