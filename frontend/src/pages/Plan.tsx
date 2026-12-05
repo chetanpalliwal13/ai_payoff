@@ -38,7 +38,8 @@ function RangeStrip({ spot, down, up }: { spot: number | null; down: number; up:
 }
 
 export default function Plan() {
-  const { status, planRange, setPlanRange, setBuilderLegs, go } = useApp();
+  const { status, planRange, setPlanRange, mapToBuilder, go } = useApp();
+  const [comboSel, setComboSel] = useState<Record<number, number>>({});
   const [req, setReq] = useState<OptimizeRequest>(DEFAULT_REQ);
   const [profile, setProfile] = useState<Profile>("balanced");
   const [expiries, setExpiries] = useState<string[]>([]);
@@ -71,7 +72,7 @@ export default function Plan() {
     setBusy(true); setErr(null);
     try {
       const r = await api.optimize({ ...req, expiries: chosen && chosen.length ? chosen : null });
-      setRes(r);
+      setRes(r); setComboSel({});
     } catch (e) {
       setErr(String((e as Error).message));
     } finally {
@@ -90,9 +91,9 @@ export default function Plan() {
   return (
     <div className="grid gap-5 lg:grid-cols-[360px_1fr]">
       {/* ------------------------------------------------ configuration */}
-      <aside className="lg:sticky lg:top-20 lg:self-start">
-        <Card title="Your view" right={<DataBadge status={status?.status} />}>
-          <div className="flex flex-col gap-4">
+      <aside className="lg:sticky lg:top-[68px] lg:h-[calc(100vh-84px)]">
+        <Card className="flex h-full flex-col" bodyClassName="flex min-h-0 flex-1 flex-col" title="Your view" right={<DataBadge status={status?.status} />}>
+          <div className="flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto">
             <Field label="Risk profile">
               <Segmented value={profile} onChange={applyProfile} size="sm" options={[
                 { value: "conservative", label: "Conservative", title: "Wider range, defined risk only" },
@@ -216,27 +217,26 @@ export default function Plan() {
             {res.notes.length > 0 && (
               <details className="text-sm text-[var(--ink-2)]"><summary className="cursor-pointer">Data notes ({res.notes.length})</summary><ul className="mt-1 list-disc pl-5">{res.notes.map((n, i) => <li key={i}>{n}</li>)}</ul></details>
             )}
-            {res.slots.map((s) =>
-              s.strategy ? (
+            {res.slots.map((s) => {
+              if (!s.strategy) return null;
+              const list = [s.strategy, ...(s.strategy.combos ?? [])];
+              const idx = Math.min(comboSel[s.rank] ?? 0, list.length - 1);
+              const cur = list[idx];
+              const toLegs = (an: typeof cur) => an.legs.map((l) => ({ expiry: l.expiry, strike: l.strike, right: l.right, lots: l.side === "BUY" ? l.lots : -l.lots }));
+              return (
                 <StrategySection
-                  key={s.rank} id={`strategy-${s.rank}`} a={s.strategy} rank={s.rank} title={s.title} flag={s.flag}
-                  onEdit={() => {
-                    setBuilderLegs(s.strategy!.legs.map((l) => ({ expiry: l.expiry, strike: l.strike, right: l.right, lots: l.side === "BUY" ? l.lots : -l.lots })));
-                    go("build");
-                  }}
-                  onApplyHedge={(h) => {
-                    setBuilderLegs([...s.strategy!.legs.map((l) => ({ expiry: l.expiry, strike: l.strike, right: l.right, lots: l.side === "BUY" ? l.lots : -l.lots })),
-                      { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }]);
-                    go("build");
-                  }}
+                  key={s.rank} id={`strategy-${s.rank}`} a={cur} rank={s.rank} title={s.title} flag={s.flag}
+                  combos={list} comboIdx={idx} onCombo={(i) => setComboSel((c) => ({ ...c, [s.rank]: i }))}
+                  onEdit={() => mapToBuilder(toLegs(cur), "plan")}
+                  onApplyHedge={(h) => mapToBuilder([...toLegs(cur), { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }], "plan")}
+                  onMap={(add) => mapToBuilder([...toLegs(cur), ...add.map((n) => ({ expiry: n.expiry, strike: n.strike, right: n.right, lots: n.lots }))], "plan")}
                 />
-              ) : (
+              );
+            }).map((el, i) => el ?? (() => { const s = res.slots[i]; return (
                 <section key={s.rank} id={`strategy-${s.rank}`} className="card flex items-center gap-4 border-dashed px-6 py-5 scroll-mt-24">
                   <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--surface-2)] text-xl font-bold text-[var(--ink-2)]">#{s.rank}</div>
                   <div><div className="font-semibold">{s.title}</div><div className="text-sm text-[var(--ink-2)]">{s.empty_reason}</div></div>
-                </section>
-              ),
-            )}
+                </section>); })())}
             <p className="text-xs text-[var(--ink-2)]">Target {inr(req.target_profit)} minimum profit after costs. {res.disclaimer}</p>
           </>
         )}

@@ -147,6 +147,7 @@ export default function StaticBuilder() {
       {a && (
         <StrategySection
           a={a} title="Your static strategy" lotSize={lot}
+          onMap={(add) => setRows((rs) => [...rs, ...add.filter((n) => !rs.some((r) => r.strike === n.strike && r.right === n.right)).map((n) => ({ id: nextId++, side: (n.lots > 0 ? "BUY" : "SELL") as "BUY" | "SELL", right: n.right, strike: n.strike, lots: Math.abs(n.lots), premium: n.price }))])}
           onApplyHedge={(h) => setRows((rs) => [...rs, { id: nextId++, side: "BUY", right: h.right, strike: h.strike, lots: h.lots, premium: h.price }])}
         />
       )}

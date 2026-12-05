@@ -25,6 +25,7 @@ from app.db.models import AuditLog, HistoricalBar, SavedStrategy
 from app.db.session import SessionLocal, init_db
 from app.engine.analysis import analyze
 from app.engine.hedge import suggest_hedges
+from app.engine.repair import suggest_repairs
 from app.engine.costs import execution_price
 from app.engine.optimizer import RISK_PROFILES, OptimizeRequest, optimize
 from app.engine.payoff import IST, PayoffEngine, StrategyError, validate_legs
@@ -230,6 +231,15 @@ async def strategy_evaluate(body: EvaluateIn):
 
     a["hedges"] = suggest_hedges(legs, svc.lot_size, costs, ref, body.down_pct, body.up_pct, quote,
                                  body.max_lots_per_strike or 3)
+
+    def side_quote(expiry, strike, right, sign):
+        hit = svc._cache.get(expiry)
+        q = next((x for x in hit[0].quotes if x.strike == strike and x.right == right), None) if hit else None
+        return execution_price(sign, q.bid, q.ask, q.ltp, costs.slippage_per_unit) if q else None
+
+    a["repairs"] = suggest_repairs(legs, svc.lot_size, costs, ref, body.down_pct, body.up_pct, body.target_profit,
+                                   side_quote if svc._cache.get(min(l.expiry for l in legs)) else None,
+                                   body.max_lots_per_strike or 3)
     return a
 
 
@@ -256,6 +266,8 @@ async def strategy_analyze_static(body: StaticIn):
     a["priced_legs"] = [l.model_dump(mode="json") for l in legs]
     a["hedges"] = suggest_hedges(legs, body.lot_size, costs, body.reference_spot, body.down_pct, body.up_pct, None,
                                  body.max_lots_per_strike or 3)
+    a["repairs"] = suggest_repairs(legs, body.lot_size, costs, body.reference_spot, body.down_pct, body.up_pct,
+                                   body.target_profit, None, body.max_lots_per_strike or 3)
     return a
 
 

@@ -92,3 +92,27 @@ def test_hedges_are_engine_verified(result):
             assert sug["add_leg"]["lots"] <= 3
             assert sug["worst_after"] > sug["worst_before"]          # loss really reduced
             assert sug["stress_loss_reduced_by"] >= 1.2 * max(sug["min_profit_given_up"], 1.0)
+
+
+def test_repairs_and_combos(result):
+    from app.core.models import CostConfig  # noqa: F401
+    n_combo = 0
+    for s in result["slots"]:
+        c = s["strategy"]
+        if not c:
+            continue
+        r = c["repairs"]
+        assert len(c.get("combos") or []) <= 2          # at most 3 combos per strategy (itself + 2)
+        n_combo += len(c.get("combos") or [])
+        for ids in [r["max_loss"], *r["levels"].values()]:
+            assert len(ids) <= 5
+            for i in ids:
+                sg = r["pool"][i]
+                # the target is never sacrificed: range profit stays at (or above) min(target, current)
+                assert sg["after"]["min_profit_in_range"] >= r["floor"] - 1.0
+                assert 1 <= len(sg["add_legs"]) <= 2
+        for k, ids in r["levels"].items():
+            for i in ids:     # every suggestion actually improves that level
+                assert r["pool"][i]["after"]["levels"][k] > r["before"]["levels"][k]
+        for x in c.get("combos") or []:
+            assert x["name"] == c["name"] and x["meets_target"] == c["meets_target"]

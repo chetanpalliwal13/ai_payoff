@@ -40,6 +40,7 @@ from scipy.optimize import Bounds, LinearConstraint, milp
 from app.core.models import CostConfig, Leg, OptionChain, PriceBasis
 from app.engine.analysis import analyze, legs_from_analysis, shape_signature, signature
 from app.engine.hedge import suggest_hedges
+from app.engine.repair import suggest_repairs
 from app.engine.costs import execution_price
 from app.engine.payoff import PayoffEngine, StrategyError, intrinsic, validate_legs
 
@@ -349,11 +350,39 @@ def optimize(chains: dict[date, OptionChain], spot: float, req: OptimizeRequest,
         q = book.get((expiry, strike, right))
         return execution_price(+1, q.bid, q.ask, q.ltp, req.costs.slippage_per_unit) if q else None
 
+    def side_quote(expiry, strike, right, sign):
+        q = book.get((expiry, strike, right))
+        return execution_price(sign, q.bid, q.ask, q.ltp, req.costs.slippage_per_unit) if q else None
+
+    def decorate(c: dict) -> None:
+        lg = legs_from_analysis(c)
+        c["hedges"] = suggest_hedges(lg, lot_size, req.costs, spot, req.down_pct, req.up_pct, quote,
+                                     req.max_lots_per_strike)
+        c["repairs"] = suggest_repairs(lg, lot_size, req.costs, spot, req.down_pct, req.up_pct, req.target_profit,
+                                       side_quote, req.max_lots_per_strike,
+                                       max_debit=0.2 * (req.capital or 500000))
+
+    ok_all = [c for c in candidates.values() if "excluded" not in c]
     for s in ranked["slots"]:
         c = s["strategy"]
-        if c:
-            c["hedges"] = suggest_hedges(legs_from_analysis(c), lot_size, req.costs, spot, req.down_pct, req.up_pct,
-                                         quote, req.max_lots_per_strike)
+        if not c:
+            continue
+        # up to 2 more combos of the SAME strategy type that reach the target the same way (min 1 = itself)
+        same = [x for x in ok_all if x["name"] == c["name"] and x["naked"] == c["naked"]
+                and signature_of(x) != signature_of(c) and x["meets_target"] == c["meets_target"]]
+        same.sort(key=lambda x: (-(x["max_loss"] or -1e18), -x["min_profit_in_range"]))
+        alts, seen = [], {signature_of(q["strategy"]) for q in ranked["slots"] if q["strategy"]}
+        for x in same:
+            if len(alts) >= 2:
+                break
+            sg = signature_of(x)
+            if sg in seen:
+                continue
+            seen.add(sg)
+            alts.append(x)
+        for x in [c] + alts:
+            decorate(x)
+        c["combos"] = [dict(x, combos=None) for x in alts]
     ranked["notes"] = notes
     ranked["stats"] = {"candidates_validated": len(candidates), "milp_solves": solves,
                        "expiries_searched": [str(e) for e in expiries], "seconds": round(_time.time() - t0, 2)}

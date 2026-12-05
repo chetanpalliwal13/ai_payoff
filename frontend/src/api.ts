@@ -77,6 +77,8 @@ export interface Analysis {
   validation?: { engine_min_profit: number; optimizer_min_profit: number | null; consistent: boolean };
   source?: string; balanced_score?: number; notes?: string[]; priced_legs?: PricedLeg[];
   hedges?: Hedges;
+  repairs?: Repairs;
+  combos?: Analysis[];
 }
 
 export interface HedgeMetrics {
@@ -198,4 +200,12 @@ export function toPricedLegs(a: Analysis): PricedLeg[] {
     entry_price: l.entry_price, price_basis: l.price_basis, iv: l.iv,
     quote_bid: l.bid, quote_ask: l.ask, quote_ltp: l.ltp,
   }));
+}
+
+export interface RepairLeg { expiry: string; strike: number; right: "C" | "P"; lots: number; price: number; price_basis: string }
+export interface RepairState { min_profit_in_range: number; max_loss: number | null; max_loss_unlimited: boolean; levels: Record<string, number> }
+export interface RepairSuggestion { id: string; title: string; add_legs: RepairLeg[]; premium: number; after: RepairState; pricing: string }
+export interface Repairs {
+  floor: number; before: RepairState; pool: Record<string, RepairSuggestion>;
+  max_loss: string[]; levels: Record<string, string[]>; note: string;
 }

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { DataStatus } from "../api";
 
-export function Card({ children, className = "", title, right }: { children: ReactNode; className?: string; title?: ReactNode; right?: ReactNode }) {
+export function Card({ children, className = "", bodyClassName = "", title, right }: { children: ReactNode; className?: string; bodyClassName?: string; title?: ReactNode; right?: ReactNode }) {
   return (
     <section className={`card fade-in ${className}`}>
       {(title || right) && (
@@ -10,7 +10,7 @@ export function Card({ children, className = "", title, right }: { children: Rea
           {right}
         </header>
       )}
-      <div className={title || right ? "px-4 pb-4" : "p-4"}>{children}</div>
+      <div className={`${title || right ? "px-4 pb-4" : "p-4"} ${bodyClassName}`}>{children}</div>
     </section>
   );
 }

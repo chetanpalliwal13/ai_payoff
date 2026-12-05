@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { AdapterStatus, LegIn } from "./api";
 import { DataBadge } from "./components/ui";
 import { useMarket } from "./hooks/useMarket";
@@ -27,6 +27,10 @@ interface AppState {
   setPlanRange: (r: { down: number; up: number } | null) => void;
   builderLegs: LegIn[] | null;
   setBuilderLegs: (l: LegIn[] | null) => void;
+  /** page to return to from the builder (e.g. the results the legs were mapped from) */
+  backTo: Page | null;
+  mapToBuilder: (legs: LegIn[], from: Page) => void;
+  goBack: () => void;
 }
 const Ctx = createContext<AppState>(null as unknown as AppState);
 export const useApp = () => useContext(Ctx);
@@ -41,6 +45,8 @@ export default function App() {
   const [theme, setTheme] = useState<string>(() => localStorage.getItem("qd_theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
   const [planRange, setPlanRange] = useState<{ down: number; up: number } | null>(null);
   const [builderLegs, setBuilderLegs] = useState<LegIn[] | null>(null);
+  const [backTo, setBackTo] = useState<Page | null>(null);
+  const scrollAt = useRef(0);
   const { status, socketUp } = useMarket(null);
   const [, tick] = useState(0);
 
@@ -48,9 +54,17 @@ export default function App() {
   useEffect(() => { const f = () => setPage(readHash()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
   const go = (p: Page) => { location.hash = p; setPage(p); };
+  const mapToBuilder = (legs: LegIn[], from: Page) => {
+    scrollAt.current = window.scrollY; setBackTo(from); setBuilderLegs(legs); go("build"); window.scrollTo(0, 0);
+  };
+  const goBack = () => {
+    const to = backTo ?? "plan"; setBackTo(null); go(to);
+    const y = scrollAt.current;
+    setTimeout(() => window.scrollTo({ top: y }), 30);
+  };
 
   return (
-    <Ctx.Provider value={{ status, go, planRange, setPlanRange, builderLegs, setBuilderLegs }}>
+    <Ctx.Provider value={{ status, go, planRange, setPlanRange, builderLegs, setBuilderLegs, backTo, mapToBuilder, goBack }}>
       <div className="flex min-h-full flex-col">
         <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--surface)_80%,transparent)] backdrop-blur-xl">
           <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
@@ -90,7 +104,8 @@ export default function App() {
           )}
         </header>
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5">
-          {page === "plan" && <Plan />}
+          {/* kept mounted so results survive a trip to the builder and back */}
+          <div hidden={page !== "plan"}><Plan /></div>
           {page === "build" && <Builder />}
           {page === "static" && <StaticBuilder />}
           {page === "history" && <History />}

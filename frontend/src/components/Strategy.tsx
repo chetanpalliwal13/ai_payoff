@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { api, toPricedLegs, type Analysis } from "../api";
+import { api, toPricedLegs, type Analysis, type RepairLeg } from "../api";
 import { inr, lvl, pct } from "../lib/format";
 import Explorer from "./Explorer";
+import { MaxLossSugs, RepairList, useRowPopover } from "./Repairs";
 import { Button, DataBadge, Pill, Stat } from "./ui";
 
 export function NakedWarning({ a }: { a: Analysis }) {
@@ -90,24 +91,51 @@ export function CostPanel({ a }: { a: Analysis }) {
   );
 }
 
-export function StressTable({ a }: { a: Analysis }) {
+export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg[]) => void }) {
+  const pop = useRowPopover();
+  const r = a.repairs;
+  const open = pop.state ? a.stress.find((x) => String(x.pct) === pop.state!.key) : null;
   return (
-    <div className="overflow-x-auto">
-      <table className="num w-full text-sm">
-        <thead>
-          <tr className="text-left text-xs text-[var(--ink-2)]"><th className="py-1">Move</th><th>NIFTY</th><th className="text-right">At expiry</th><th className="text-right">If today (est.)</th><th className="text-right">Today, IV +5</th></tr>
-        </thead>
-        <tbody>
-          {a.stress.map((r) => (
-            <tr key={r.pct} className="border-t border-[var(--line)]">
-              <td className="py-1">{pct(r.pct, 0)}</td><td>{lvl(r.nifty)}</td>
-              {[r.expiry_pnl, r.mtm_now_pnl, r.mtm_now_iv_plus5].map((v, i) => (
-                <td key={i} className={`text-right ${v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{inr(v, { sign: true })}</td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="relative">
+      <div className="overflow-x-auto">
+        <table className="num w-full text-sm">
+          <thead>
+            <tr className="text-left text-xs text-[var(--ink-2)]"><th className="py-1">Move</th><th>NIFTY</th><th className="text-right">At expiry</th><th className="text-right">If today (est.)</th><th className="text-right">Today, IV +5</th><th className="pl-4 text-right">Reduce loss</th></tr>
+          </thead>
+          <tbody>
+            {a.stress.map((row) => {
+              const key = String(row.pct);
+              const n = r?.levels[key]?.length ?? 0;
+              const loss = row.expiry_pnl < 0;
+              return (
+                <tr key={row.pct} className={`border-t border-[var(--line)] ${loss && r ? "cursor-pointer hover:bg-[var(--surface-2)]" : ""} ${pop.state?.key === key ? "bg-[var(--surface-2)]" : ""}`}
+                  onMouseEnter={(e) => loss && r && pop.enter(key, e.currentTarget)} onMouseLeave={pop.leave}
+                  onClick={(e) => loss && r && pop.toggle(key, e.currentTarget)}>
+                  <td className="py-1.5">{pct(row.pct, 0)}</td><td>{lvl(row.nifty)}</td>
+                  {[row.expiry_pnl, row.mtm_now_pnl, row.mtm_now_iv_plus5].map((v, i) => (
+                    <td key={i} className={`text-right ${v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{inr(v, { sign: true })}</td>
+                  ))}
+                  <td className="pl-4 text-right text-sm">
+                    {loss && r ? <span className="rounded-lg border border-[var(--accent)] bg-[var(--accent-soft)] px-2 py-0.5 text-[var(--accent)]">{n ? `💡 ${n} fix${n > 1 ? "es" : ""}` : "no fix"}</span> : <span className="text-[var(--ink-2)]">—</span>}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      {pop.state && open && r && (
+        <div className="absolute right-0 z-30 w-[min(720px,100%)] rounded-2xl border border-[var(--accent)] bg-[var(--surface)] p-4 shadow-2xl fade-in"
+          style={{ top: pop.state.top + 4 }} onMouseEnter={pop.hold} onMouseLeave={pop.leave}>
+          <div className="mb-2 flex items-start justify-between gap-3">
+            <div className="text-xs text-[var(--ink-2)]">{pop.state.pinned ? "Pinned. Click the row again or Close to dismiss." : "Click the row to pin this window."}</div>
+            <Button kind="ghost" onClick={pop.close}>Close</Button>
+          </div>
+          <RepairList a={a} keyName={pop.state.key} ids={r.levels[pop.state.key] ?? []}
+            onMap={onMap ? (add) => { pop.close(); onMap(add); } : undefined}
+            heading={<>If NIFTY goes {pct(open.pct, 0)} to {lvl(open.nifty)}: you lose {inr(open.expiry_pnl)}. Ways to cut it:</>} />
+        </div>
+      )}
     </div>
   );
 }
@@ -165,12 +193,13 @@ function Section({ title, children, right }: { title: string; children: React.Re
 }
 
 /** One strategy, fully explained: name, summary, key numbers, payoff explorer, orders, costs, hedges, stress. */
-export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, lotSize, id }: {
+export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, onMap, lotSize, id, combos, comboIdx = 0, onCombo }: {
   a: Analysis; rank?: number; title?: string; flag?: string | null; onEdit?: () => void;
-  onApplyHedge?: (leg: HedgeLeg) => void; lotSize?: number; id?: string;
+  onApplyHedge?: (leg: HedgeLeg) => void; onMap?: (add: RepairLeg[]) => void; lotSize?: number; id?: string;
+  combos?: Analysis[]; comboIdx?: number; onCombo?: (i: number) => void;
 }) {
   const [saved, setSaved] = useState<string | null>(null);
-  const [showStress, setShowStress] = useState(a.naked);
+  const [showStress, setShowStress] = useState(true);
   const legs = toPricedLegs(a);
   const naked = a.naked;
   const save = async () => {
@@ -188,9 +217,9 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, lo
   };
   const be = a.breakevens.map((b) => `${lvl(b.level)} (${pct(b.pct)})`).join(" · ") || "none";
   return (
-    <article id={id} className={`card fade-in scroll-mt-24 overflow-hidden ${naked ? "border-2 border-[var(--bad)]" : ""}`}>
+    <article id={id} className={`card fade-in scroll-mt-24 ${naked ? "border-2 border-[var(--bad)]" : ""}`}>
       {/* header */}
-      <header className={`flex flex-wrap items-center gap-4 px-6 py-5 ${naked ? "bg-[var(--bad-fill)]" : "hero-bg"}`}>
+      <header className={`flex flex-wrap items-center gap-4 rounded-t-[inherit] px-6 py-5 ${naked ? "bg-[var(--bad-fill)]" : "hero-bg"}`}>
         {rank !== undefined && (
           <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-2xl font-bold text-white shadow-md ${naked ? "bg-[var(--bad)]" : "brand-gradient"}`}>#{rank}</div>
         )}
@@ -209,6 +238,17 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, lo
       </header>
 
       <div className="flex flex-col gap-5 px-6 py-5">
+        {combos && combos.length > 1 && (
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm font-semibold">Same strategy, {combos.length} ways to reach your target:</span>
+            {combos.map((c, i) => (
+              <button key={i} onClick={() => onCombo?.(i)}
+                className={`num rounded-xl border px-3 py-1.5 text-sm transition ${i === comboIdx ? "border-[var(--accent)] bg-[var(--accent-soft)] font-semibold text-[var(--accent)]" : "border-[var(--line)] hover:bg-[var(--surface-2)]"}`}>
+                Combo {i + 1}: {c.legs.map((l) => `${l.side === "BUY" ? "+" : "−"}${l.lots}×${l.strike}${l.right}`).join(" ")} · min {inr(c.min_profit_in_range)} · max loss {c.max_loss_unlimited ? "∞" : inr(c.max_loss)}
+              </button>
+            ))}
+          </div>
+        )}
         <p className="text-base leading-relaxed">{a.summary}</p>
 
         {/* key numbers */}
@@ -223,6 +263,7 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, lo
           <Stat label="Reward : risk" value={a.reward_risk === null ? "—" : `1 : ${(1 / a.reward_risk).toFixed(2)}`} />
         </div>
         <div className="num text-sm"><span className="text-[var(--ink-2)]">Breakevens at expiry:</span> <b>{be}</b></div>
+        <MaxLossSugs a={a} onMap={onMap} />
 
         {naked && <NakedWarning a={a} />}
 
@@ -240,7 +281,7 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, lo
         )}
 
         <Section title="Stress test" right={<Button kind="ghost" onClick={() => setShowStress((v) => !v)}>{showStress ? "Hide" : "Show"}</Button>}>
-          {showStress ? <StressTable a={a} /> : <p className="text-sm text-[var(--ink-2)]">P&amp;L at −15% … +15% at expiry and if it happened today. Net delta {a.greeks.delta_units} units · theta {inr(a.greeks.theta_per_day)}/day.</p>}
+          {showStress ? <StressTable a={a} onMap={onMap} /> : <p className="text-sm text-[var(--ink-2)]">P&amp;L at −15% … +15% at expiry and if it happened today. Hover a losing row for ways to reduce the loss. Net delta {a.greeks.delta_units} units · theta {inr(a.greeks.theta_per_day)}/day.</p>}
         </Section>
 
         {a.validation && (
@@ -260,6 +301,6 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, lo
 }
 
 /** Backwards-compatible single-strategy view. */
-export function StrategyDetail({ a, onOpenInBuilder, onApplyHedge, lotSize }: { a: Analysis; onOpenInBuilder?: () => void; onApplyHedge?: (leg: HedgeLeg) => void; lotSize?: number }) {
-  return <StrategySection a={a} onEdit={onOpenInBuilder} onApplyHedge={onApplyHedge} lotSize={lotSize} />;
+export function StrategyDetail({ a, onOpenInBuilder, onApplyHedge, onMap, lotSize }: { a: Analysis; onOpenInBuilder?: () => void; onApplyHedge?: (leg: HedgeLeg) => void; onMap?: (add: RepairLeg[]) => void; lotSize?: number }) {
+  return <StrategySection a={a} onEdit={onOpenInBuilder} onApplyHedge={onApplyHedge} onMap={onMap} lotSize={lotSize} />;
 }

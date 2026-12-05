@@ -36,3 +36,18 @@ def test_static_builder_needs_no_market_data():
         # 200 points of credit, minus costs -> breakeven slightly inside 25,300
         assert 25300 < a["breakevens"][0]["level"] < 25320
         assert a["hedges"]["suggestions"], "naked strangle should get a hedge suggestion"
+
+
+def test_static_repairs_cut_loss_without_hurting_target():
+    from datetime import date, timedelta
+    exp = str(date.today() + timedelta(days=20))
+    with TestClient(app) as c:
+        legs = [{"expiry": exp, "strike": 25500, "right": "P", "lots": -1, "entry_price": 100},
+                {"expiry": exp, "strike": 26500, "right": "C", "lots": -1, "entry_price": 100}]
+        a = c.post("/api/strategy/analyze", json={"legs": legs, "reference_spot": 26000, "lot_size": 65,
+                                                  "target_profit": 5000}).json()
+        r = a["repairs"]
+        assert r["max_loss"], "unlimited-loss strangle should get max-loss suggestions"
+        top = r["pool"][r["max_loss"][0]]
+        assert not top["after"]["max_loss_unlimited"]
+        assert top["after"]["min_profit_in_range"] >= r["floor"] - 1

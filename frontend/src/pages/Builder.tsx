@@ -10,7 +10,7 @@ const fmt = (x: number | null | undefined, d = 2) => (x === null || x === undefi
 const fmtOI = (x: number | null) => (x === null ? "—" : x >= 1e5 ? `${(x / 1e5).toFixed(1)}L` : x.toLocaleString("en-IN"));
 
 export default function Builder() {
-  const { builderLegs, setBuilderLegs } = useApp();
+  const { builderLegs, setBuilderLegs, backTo, goBack } = useApp();
   const [expiries, setExpiries] = useState<string[]>([]);
   const [expiry, setExpiry] = useState<string | null>(null);
   const { chain, chainError, status } = useMarket(expiry);
@@ -107,7 +107,18 @@ export default function Builder() {
     return { cells: r === "C" ? cols : [...cols].reverse(), tag };
   };
 
+  const mapLegs = (add: { expiry: string; strike: number; right: Right; lots: number }[]) =>
+    setLegs((ls) => [...ls, ...add.filter((n) => !ls.some((l) => l.expiry === n.expiry && l.strike === n.strike && l.right === n.right))
+      .map((n) => ({ expiry: n.expiry, strike: n.strike, right: n.right, lots: n.lots }))]);
+
   return (
+    <div className="flex flex-col gap-4">
+    {backTo && (
+      <div className="card flex flex-wrap items-center gap-3 p-3">
+        <Button kind="primary" onClick={goBack}>← Back to results</Button>
+        <span className="text-sm text-[var(--ink-2)]">All legs of the chosen suggestion are loaded below. Adjust them freely, or go back to your 5 strategies.</span>
+      </div>
+    )}
     <div className="grid gap-5 xl:grid-cols-[minmax(0,620px)_1fr]">
       <div className="flex min-w-0 flex-col gap-4">
         <Card
@@ -199,8 +210,9 @@ export default function Builder() {
             </p>
           )}
         </Card>
-        {analysis && <StrategyDetail a={analysis} onApplyHedge={(h) => setLegs((ls) => [...ls, { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }])} />}
+        {analysis && <StrategyDetail a={analysis} onMap={mapLegs} onApplyHedge={(h) => setLegs((ls) => [...ls, { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }])} />}
       </div>
+    </div>
     </div>
   );
 }
