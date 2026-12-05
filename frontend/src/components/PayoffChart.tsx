@@ -1,0 +1,223 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { inr, inrShort, lvl, pct } from "../lib/format";
+import { interp } from "../lib/interp";
+
+export interface Series {
+  name: string;
+  x: number[];
+  y: number[];
+  color: string;          // CSS var
+  dashed?: boolean;
+  width?: number;
+  primary?: boolean;      // gets profit / loss zone fill
+  faint?: boolean;
+}
+
+interface Props {
+  series: Series[];
+  reference: number;                 // original reference spot (never changes on recentre)
+  range?: [number, number] | null;   // user's expected range
+  breakevens?: number[];
+  marker?: number | null;            // slider position (NIFTY level)
+  domain?: [number, number];         // visible x window (zoom)
+  onPick?: (x: number) => void;
+  height?: number;
+  label?: string;
+}
+
+const M = { l: 64, r: 16, t: 18, b: 42 };
+
+function niceTicks(lo: number, hi: number, n: number): number[] {
+  const span = hi - lo;
+  if (span <= 0) return [lo];
+  const raw = span / n;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => span / s <= n) ?? 10 * mag;
+  const out: number[] = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi + 1e-9; v += step) out.push(Number(v.toFixed(6)));
+  return out;
+}
+
+/** Insert zero crossings so profit / loss fills split exactly at breakevens. */
+function withCrossings(x: number[], y: number[]) {
+  const X: number[] = [];
+  const Y: number[] = [];
+  for (let i = 0; i < x.length; i++) {
+    if (i > 0 && (y[i - 1] < 0) !== (y[i] < 0) && y[i - 1] !== 0 && y[i] !== 0) {
+      const t = y[i - 1] / (y[i - 1] - y[i]);
+      X.push(x[i - 1] + t * (x[i] - x[i - 1]));
+      Y.push(0);
+    }
+    X.push(x[i]);
+    Y.push(y[i]);
+  }
+  return { X, Y };
+}
+
+export default function PayoffChart({ series, reference, range, breakevens = [], marker, domain, onPick, height = 340, label = "Payoff chart" }: Props) {
+  const wrap = useRef<HTMLDivElement>(null);
+  const [w, setW] = useState(800);
+  const [hover, setHover] = useState<number | null>(null);
+
+  useEffect(() => {
+    if (!wrap.current) return;
+    const ro = new ResizeObserver((e) => setW(Math.max(320, e[0].contentRect.width)));
+    ro.observe(wrap.current);
+    return () => ro.disconnect();
+  }, []);
+
+  const primary = series.find((s) => s.primary) ?? series[0];
+  const [x0, x1] = domain ?? [primary.x[0], primary.x[primary.x.length - 1]];
+
+  const yDomain = useMemo(() => {
+    let lo = 0;
+    let hi = 0;
+    for (const s of series) {
+      if (s.faint) continue;
+      s.x.forEach((xv, i) => {
+        if (xv >= x0 && xv <= x1) {
+          lo = Math.min(lo, s.y[i]);
+          hi = Math.max(hi, s.y[i]);
+        }
+      });
+      lo = Math.min(lo, interp(s.x, s.y, x0), interp(s.x, s.y, x1));
+      hi = Math.max(hi, interp(s.x, s.y, x0), interp(s.x, s.y, x1));
+    }
+    const pad = (hi - lo || 1000) * 0.08;
+    return [lo - pad, hi + pad] as [number, number];
+  }, [series, x0, x1]);
+
+  const iw = w - M.l - M.r;
+  const ih = height - M.t - M.b;
+  const sx = (x: number) => M.l + ((x - x0) / (x1 - x0)) * iw;
+  const sy = (y: number) => M.t + (1 - (y - yDomain[0]) / (yDomain[1] - yDomain[0])) * ih;
+  const inv = (px: number) => x0 + ((px - M.l) / iw) * (x1 - x0);
+
+  const clip = (s: Series) => {
+    const pts: [number, number][] = [];
+    pts.push([x0, interp(s.x, s.y, x0)]);
+    s.x.forEach((xv, i) => { if (xv > x0 && xv < x1) pts.push([xv, s.y[i]]); });
+    pts.push([x1, interp(s.x, s.y, x1)]);
+    return pts;
+  };
+
+  const path = (pts: [number, number][]) => pts.map(([x, y], i) => `${i ? "L" : "M"}${sx(x).toFixed(1)},${sy(y).toFixed(1)}`).join("");
+
+  const zones = useMemo(() => {
+    const pts = clip(primary);
+    const { X, Y } = withCrossings(pts.map((p) => p[0]), pts.map((p) => p[1]));
+    const y0 = sy(0);
+    const area = (f: (v: number) => number) =>
+      `M${sx(X[0]).toFixed(1)},${y0}` + X.map((x, i) => `L${sx(x).toFixed(1)},${sy(f(Y[i])).toFixed(1)}`).join("") + `L${sx(X[X.length - 1]).toFixed(1)},${y0}Z`;
+    return { pos: area((v) => Math.max(v, 0)), neg: area((v) => Math.min(v, 0)) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [primary, x0, x1, w, yDomain, height]);
+
+  const xt = niceTicks(x0, x1, Math.max(3, Math.floor(iw / 110)));
+  const yt = niceTicks(yDomain[0], yDomain[1], 5);
+  const hoverY = hover !== null ? interp(primary.x, primary.y, hover) : null;
+  const markerY = marker != null ? interp(primary.x, primary.y, marker) : null;
+  const inView = (x: number) => x >= x0 && x <= x1;
+
+  return (
+    <div ref={wrap} className="relative w-full select-none">
+      <svg
+        width={w} height={height} role="img" aria-label={label}
+        onMouseMove={(e) => {
+          const r = (e.currentTarget as SVGSVGElement).getBoundingClientRect();
+          const x = inv(e.clientX - r.left);
+          setHover(x >= x0 && x <= x1 ? x : null);
+        }}
+        onMouseLeave={() => setHover(null)}
+        onClick={() => hover !== null && onPick?.(hover)}
+        className={onPick ? "cursor-crosshair" : ""}
+      >
+        {/* grid */}
+        {yt.map((v) => (
+          <g key={`y${v}`}>
+            <line x1={M.l} x2={w - M.r} y1={sy(v)} y2={sy(v)} stroke="var(--grid)" />
+            <text x={M.l - 8} y={sy(v)} dy="0.32em" textAnchor="end" fontSize="11" fill="var(--ink-2)" className="num">{inrShort(v)}</text>
+          </g>
+        ))}
+        {xt.map((v) => (
+          <g key={`x${v}`}>
+            <line x1={sx(v)} x2={sx(v)} y1={M.t} y2={M.t + ih} stroke="var(--grid)" />
+            <text x={sx(v)} y={M.t + ih + 15} textAnchor="middle" fontSize="11" fill="var(--ink-2)" className="num">{lvl(v)}</text>
+            <text x={sx(v)} y={M.t + ih + 29} textAnchor="middle" fontSize="10" fill="var(--ink-2)" className="num">{pct((v / reference - 1) * 100, 1)}</text>
+          </g>
+        ))}
+
+        {/* user's expected range */}
+        {range && (
+          <g>
+            <rect x={sx(Math.max(range[0], x0))} width={Math.max(0, sx(Math.min(range[1], x1)) - sx(Math.max(range[0], x0)))} y={M.t} height={ih} fill="var(--accent-soft)" opacity={0.55} />
+            {inView(range[0]) && <text x={sx(range[0]) + 4} y={M.t + 11} fontSize="10" fill="var(--accent)">Your range</text>}
+          </g>
+        )}
+
+        {/* profit & loss zones (label + fill; never colour alone) */}
+        <path d={zones.pos} fill="var(--good-fill)" />
+        <path d={zones.neg} fill="var(--bad-fill)" />
+        <text x={w - M.r - 6} y={M.t + 12} textAnchor="end" fontSize="10" fill="var(--good-ink)">▲ Profit zone</text>
+        <text x={w - M.r - 6} y={M.t + ih - 6} textAnchor="end" fontSize="10" fill="var(--bad-ink)">▼ Loss zone</text>
+
+        {/* zero line + axis */}
+        {yDomain[0] < 0 && yDomain[1] > 0 && <line x1={M.l} x2={w - M.r} y1={sy(0)} y2={sy(0)} stroke="var(--axis)" />}
+
+        {/* reference spot (original) */}
+        {inView(reference) && (
+          <g>
+            <line x1={sx(reference)} x2={sx(reference)} y1={M.t} y2={M.t + ih} stroke="var(--ink-2)" strokeDasharray="4 4" />
+            <text x={sx(reference) + 4} y={M.t + ih - 20} fontSize="10" fill="var(--ink-2)">Spot {lvl(reference)}</text>
+          </g>
+        )}
+
+        {/* series */}
+        {series.map((s) => (
+          <path key={s.name} d={path(clip(s))} fill="none" stroke={s.color} strokeWidth={s.width ?? (s.primary ? 2 : 1.25)}
+            strokeDasharray={s.dashed ? "6 4" : undefined} opacity={s.faint ? 0.7 : 1} strokeLinejoin="round" />
+        ))}
+
+        {/* breakevens */}
+        {breakevens.filter(inView).map((b) => (
+          <g key={`be${b}`}>
+            <circle cx={sx(b)} cy={sy(0)} r={4} fill="var(--surface)" stroke="var(--ink)" strokeWidth={1.5} />
+            <text x={sx(b)} y={sy(0) - 8} textAnchor="middle" fontSize="10" fill="var(--ink)" className="num">BE {lvl(b)}</text>
+          </g>
+        ))}
+
+        {/* slider marker */}
+        {marker != null && inView(marker) && markerY !== null && (
+          <g>
+            <line x1={sx(marker)} x2={sx(marker)} y1={M.t} y2={M.t + ih} stroke="var(--accent)" strokeWidth={1.5} />
+            <circle cx={sx(marker)} cy={sy(markerY)} r={5} fill="var(--accent)" stroke="var(--surface)" strokeWidth={2} />
+          </g>
+        )}
+
+        {/* hover crosshair */}
+        {hover !== null && hoverY !== null && (
+          <g pointerEvents="none">
+            <line x1={sx(hover)} x2={sx(hover)} y1={M.t} y2={M.t + ih} stroke="var(--ink-2)" strokeWidth={0.75} />
+            <circle cx={sx(hover)} cy={sy(hoverY)} r={4} fill={primary.color} stroke="var(--surface)" strokeWidth={2} />
+          </g>
+        )}
+      </svg>
+      {hover !== null && (
+        <div
+          className="pointer-events-none absolute z-10 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs shadow-lg"
+          style={{ left: Math.min(sx(hover) + 12, w - 200), top: M.t + 4 }}
+        >
+          <div className="num font-semibold">NIFTY {lvl(hover)} <span className="muted">({pct((hover / reference - 1) * 100)})</span></div>
+          {series.filter((s) => !s.faint).map((s) => (
+            <div key={s.name} className="num flex items-center gap-2">
+              <span className="inline-block h-0.5 w-3" style={{ background: s.color }} />
+              <span className="muted">{s.name}</span>
+              <span className="ml-auto font-medium">{inr(interp(s.x, s.y, hover), { sign: true })}</span>
+            </div>
+          ))}
+          {onPick && <div className="muted mt-1">Click to move the slider here</div>}
+        </div>
+      )}
+    </div>
+  );
+}

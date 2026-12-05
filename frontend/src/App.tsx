@@ -1,0 +1,103 @@
+import { createContext, useContext, useEffect, useState } from "react";
+import type { AdapterStatus, LegIn } from "./api";
+import { DataBadge } from "./components/ui";
+import { useMarket } from "./hooks/useMarket";
+import { ago, lvl } from "./lib/format";
+import Builder from "./pages/Builder";
+import Connect from "./pages/Connect";
+import History from "./pages/History";
+import Plan from "./pages/Plan";
+import Saved from "./pages/Saved";
+
+type Page = "plan" | "build" | "history" | "saved" | "connect";
+const PAGES: { id: Page; label: string; hint: string }[] = [
+  { id: "plan", label: "Plan", hint: "Tell us your view; get 5 validated strategies" },
+  { id: "build", label: "Build", hint: "Option chain + manual strategy builder" },
+  { id: "history", label: "History", hint: "How far NIFTY really moves in a week" },
+  { id: "saved", label: "Saved & compare", hint: "Saved strategies, compare payoffs" },
+  { id: "connect", label: "Connect", hint: "IBKR TWS connection, costs, audit" },
+];
+
+interface AppState {
+  status: AdapterStatus | null;
+  go: (p: Page) => void;
+  planRange: { down: number; up: number } | null;
+  setPlanRange: (r: { down: number; up: number } | null) => void;
+  builderLegs: LegIn[] | null;
+  setBuilderLegs: (l: LegIn[] | null) => void;
+}
+const Ctx = createContext<AppState>(null as unknown as AppState);
+export const useApp = () => useContext(Ctx);
+
+function readHash(): Page {
+  const h = location.hash.replace("#", "") as Page;
+  return PAGES.some((p) => p.id === h) ? h : "plan";
+}
+
+export default function App() {
+  const [page, setPage] = useState<Page>(readHash);
+  const [theme, setTheme] = useState<string>(() => localStorage.getItem("qd_theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  const [planRange, setPlanRange] = useState<{ down: number; up: number } | null>(null);
+  const [builderLegs, setBuilderLegs] = useState<LegIn[] | null>(null);
+  const { status, socketUp } = useMarket(null);
+  const [, tick] = useState(0);
+
+  useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem("qd_theme", theme); }, [theme]);
+  useEffect(() => { const f = () => setPage(readHash()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
+  useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
+  const go = (p: Page) => { location.hash = p; setPage(p); };
+
+  return (
+    <Ctx.Provider value={{ status, go, planRange, setPlanRange, builderLegs, setBuilderLegs }}>
+      <div className="flex min-h-full flex-col">
+        <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[var(--surface)]/95 backdrop-blur">
+          <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
+            <a href="#plan" className="flex items-center gap-2 font-semibold tracking-tight" onClick={() => go("plan")}>
+              <img src="/favicon.svg" alt="" className="h-6 w-6" /> QuantDrift
+            </a>
+            <nav className="flex flex-wrap gap-1" aria-label="Main">
+              {PAGES.map((p) => (
+                <button key={p.id} title={p.hint} onClick={() => go(p.id)}
+                  className={`rounded-lg px-3 py-1.5 text-sm font-medium ${page === p.id ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
+                  {p.label}
+                </button>
+              ))}
+            </nav>
+            <div className="ml-auto flex items-center gap-3 text-sm">
+              <button onClick={() => go("connect")} className="flex items-center gap-2 rounded-lg border border-[var(--line)] px-2.5 py-1 hover:bg-[var(--surface-2)]" title={status?.message}>
+                {status && status.adapter.toUpperCase() !== status.status && <span className="text-xs text-[var(--ink-2)]">{status.adapter === "ibkr" ? "IBKR" : status.adapter.toUpperCase()}</span>}
+                <DataBadge status={socketUp ? status?.status : "UNAVAILABLE"} />
+                <span className="num font-semibold">NIFTY {lvl(status?.spot)}</span>
+                <span className="num text-xs text-[var(--ink-2)]">{ago(status?.spot_updated_at)}</span>
+              </button>
+              <button aria-label="Toggle dark mode" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="rounded-lg px-2 py-1 hover:bg-[var(--surface-2)]">
+                {theme === "dark" ? "☀" : "☾"}
+              </button>
+            </div>
+          </div>
+          {status && status.status !== "LIVE" && (
+            <div className="border-t border-[var(--line)] bg-[var(--surface-2)] px-4 py-1 text-center text-xs">
+              {status.status === "MOCK" && "MOCK mode: synthetic prices for testing. Connect IBKR TWS for real data."}
+              {status.status === "DELAYED" && "Delayed market data: results are indicative, not executable. Check your IBKR NSE market-data subscription."}
+              {status.status === "FROZEN" && "Market closed or frozen data: last available prices shown. Results are indicative."}
+              {status.status === "STALE" && "Prices have not updated recently. Results are indicative until the feed recovers."}
+              {status.status === "REPLAY" && `Replaying recorded data: ${status.message}`}
+              {status.status === "UNAVAILABLE" && (status.message || "No market data.")}{" "}
+              {status.status !== "MOCK" && status.status !== "REPLAY" && <button className="underline" onClick={() => go("connect")}>Open connection settings</button>}
+            </div>
+          )}
+        </header>
+        <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5">
+          {page === "plan" && <Plan />}
+          {page === "build" && <Builder />}
+          {page === "history" && <History />}
+          {page === "saved" && <Saved />}
+          {page === "connect" && <Connect />}
+        </main>
+        <footer className="border-t border-[var(--line)] px-4 py-3 text-center text-[11px] text-[var(--ink-2)]">
+          Decision support only. QuantDrift never places orders. Options can lose more than the premium; payoffs, costs and margins are estimates; verify with your broker. Historical coverage is not a probability of profit.
+        </footer>
+      </div>
+    </Ctx.Provider>
+  );
+}

@@ -1,0 +1,437 @@
+"""Constraint-based strategy optimizer (mixed-integer linear programming, SciPy/HiGHS).
+
+Why MILP is exact here
+----------------------
+For one expiry, the P&L at settlement price S of a strategy is
+
+    PnL(S) = sum_i  b_i * LONG_i(S) + s_i * SHORT_i(S)  -  F * (number of orders)
+
+where b_i / s_i are integer BUY / SELL lots of instrument i, LONG_i(S) and SHORT_i(S) are
+the per-lot P&L of a long / short lot after premium, slippage and every percentage charge,
+and F is the per-order brokerage (open + close) incl. GST. That is linear in the decision
+variables for any fixed S, and PnL is piecewise linear in S with kinks only at strikes.
+So "minimum profit over [a, b] >= target" is EXACTLY the finite set of linear constraints
+PnL(S_j) >= t at S_j in {a, b} U {strikes in (a, b)}.
+
+Quantity rules (netting)
+------------------------
+Each instrument (expiry, strike, CE/PE) has ONE net position: binaries zb_i, zs_i with
+zb_i + zs_i <= 1 forbid buying and selling the same instrument, so a limit can never be
+bypassed with duplicate legs. 1 <= lots <= max_lots_per_strike when used. With
+limit_scope="strike", CE + PE lots at the same strike share the limit.
+
+Brokerage per ORDER: one order per used instrument (zb_i + zs_i), independent of lots.
+
+Candidates from several objectives (+ no-good cuts for alternatives) are re-validated by
+the independent PayoffEngine; only engine-verified numbers are reported.
+"""
+from __future__ import annotations
+
+import os
+import time as _time
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
+from datetime import date
+
+import numpy as np
+from pydantic import BaseModel, Field
+from scipy.optimize import Bounds, LinearConstraint, milp
+
+from app.core.models import CostConfig, Leg, OptionChain, PriceBasis
+from app.engine.analysis import analyze, shape_signature, signature
+from app.engine.costs import execution_price
+from app.engine.payoff import PayoffEngine, StrategyError, intrinsic, validate_legs
+
+RISK_PROFILES = {
+    # coverage = proposed historical percentile for the default range (computed from real data
+    # by the history module; NOT a probability of profit). Only defaults; users can override.
+    "conservative": {"coverage_pct": 85, "defined_risk_only": True, "max_legs": 4},
+    "balanced": {"coverage_pct": 70, "defined_risk_only": False, "max_legs": 4},
+    "aggressive": {"coverage_pct": 60, "defined_risk_only": False, "max_legs": 6},
+    "custom": {},
+}
+
+
+class OptimizeRequest(BaseModel):
+    down_pct: float = -2.0
+    up_pct: float = 2.0
+    target_profit: float = 10000.0
+    capital: float | None = 500000.0
+    max_lots_per_strike: int = Field(3, ge=1, le=50)
+    limit_scope: str = "instrument"          # instrument | strike
+    max_total_lots: int | None = None
+    max_legs: int = Field(4, ge=1, le=8)
+    expiries: list[date] | None = None        # None = nearest `auto_expiries`
+    auto_expiries: int = 3
+    risk_profile: str = "balanced"
+    max_loss: float | None = None             # rupees, positive number
+    defined_risk_only: bool = False           # if True, no naked strategy even at rank 5
+    require_bid_ask: bool = True              # False allows LTP-priced INDICATIVE results
+    max_spread_pct: float = 0.35              # skip quotes whose spread > 35% of mid
+    min_open_interest: float = 0.0
+    strike_window_pct: float | None = None    # default: range + 3.5%
+    stress_points: list[float] = Field(default_factory=list)
+    costs: CostConfig = Field(default_factory=CostConfig)
+    time_limit_per_solve: float = 1.5
+
+
+@dataclass
+class Instrument:
+    expiry: date
+    strike: float
+    right: str
+    buy: float
+    sell: float
+    buy_basis: str
+    sell_basis: str
+    bid: float | None
+    ask: float | None
+    ltp: float | None
+    iv: float | None
+    spread_pct: float | None
+    oi: float | None
+
+
+def build_universe(chain: OptionChain, spot: float, req: OptimizeRequest) -> tuple[list[Instrument], list[str]]:
+    window = req.strike_window_pct or (max(abs(req.down_pct), abs(req.up_pct)) + 3.5)
+    lo, hi = spot * (1 - window / 100), spot * (1 + window / 100)
+    out, notes = [], []
+    skipped_no_ba = skipped_spread = 0
+    slip = req.costs.slippage_per_unit
+    for q in chain.quotes:
+        if not (lo <= q.strike <= hi):
+            continue
+        if req.require_bid_ask and not q.has_bid_ask:
+            skipped_no_ba += 1
+            continue
+        if q.has_bid_ask and q.spread_pct is not None and q.spread_pct > req.max_spread_pct:
+            skipped_spread += 1
+            continue
+        if req.min_open_interest and (q.open_interest or 0) < req.min_open_interest:
+            continue
+        bp, bb = execution_price(+1, q.bid, q.ask, q.ltp, slip)
+        sp, sb = execution_price(-1, q.bid, q.ask, q.ltp, slip)
+        if bp is None or sp is None:
+            continue
+        out.append(Instrument(chain.expiry, q.strike, q.right, bp, sp, bb, sb, q.bid, q.ask, q.ltp, q.iv,
+                              q.spread_pct, q.open_interest))
+    if skipped_no_ba:
+        notes.append(f"{chain.expiry}: {skipped_no_ba} quotes skipped (no live bid/ask).")
+    if skipped_spread:
+        notes.append(f"{chain.expiry}: {skipped_spread} quotes skipped (spread > {req.max_spread_pct:.0%} of mid).")
+    return out, notes
+
+
+class _Model:
+    def __init__(self, inst: list[Instrument], spot: float, req: OptimizeRequest, lot: int, naked: bool):
+        self.inst, self.spot, self.req, self.lot, self.naked = inst, spot, req, lot, naked
+        n = len(inst)
+        self.n = n
+        c = req.costs
+        g = 1 + c.gst_rate
+        reg = (c.exchange_txn_rate + c.sebi_rate + c.ipft_rate) * g
+        a, b = spot * (1 + req.down_pct / 100), spot * (1 + req.up_pct / 100)
+        strikes = sorted({i.strike for i in inst})
+        self.R = np.array(sorted({a, b} | {k for k in strikes if a < k < b}))
+        if naked:
+            wlo, whi = spot * 0.90, spot * 1.10
+            self.W = np.array(sorted({wlo, whi} | {k for k in strikes if wlo < k < whi}))
+        else:
+            self.W = np.array(sorted({spot * 0.70, spot * 1.30} | set(strikes)))
+        U = lot
+
+        def coef(points):
+            CB = np.zeros((n, len(points)))
+            CS = np.zeros((n, len(points)))
+            for k, it in enumerate(inst):
+                v = intrinsic(points, it.strike, it.right)
+                if c.close_mode == "settle":
+                    close_long, close_short = c.stt_exercise_rate * U * v, 0.0
+                else:
+                    close_long = U * v * (reg + c.stt_sell_rate)
+                    close_short = U * v * (reg + c.stamp_buy_rate)
+                CB[k] = U * (v - it.buy) - U * it.buy * (reg + c.stamp_buy_rate) - close_long
+                CS[k] = U * (it.sell - v) - U * it.sell * (reg + c.stt_sell_rate) - close_short
+            return CB, CS
+
+        self.CBr, self.CSr = coef(self.R)
+        self.CBw, self.CSw = coef(self.W)
+        per_order = c.brokerage_open_per_order + (0 if c.close_mode == "settle" else c.brokerage_close_per_order)
+        self.F = per_order * g
+        # variable layout: b(0..n-1) s(n..2n-1) zb(2n..3n-1) zs(3n..4n-1) t(4n) w(4n+1)
+        #                  ec(4n+2) ep(4n+3) = net uncovered short call / put lots (naked only)
+        self.nv = 4 * n + 4
+        self.exposure_per_lot = 0.02 * spot * lot
+        self.cuts: list[list[int]] = []
+
+    def _rows(self, target: float | None):
+        n, L, req = self.n, self.req.max_lots_per_strike, self.req
+        A, lb, ub = [], [], []
+
+        def row():
+            return np.zeros(self.nv)
+
+        for j in range(len(self.R)):  # t - PnL_j <= 0
+            r = row()
+            r[0:n] = -self.CBr[:, j]
+            r[n:2 * n] = -self.CSr[:, j]
+            r[2 * n:4 * n] = self.F
+            r[4 * n] = 1
+            A.append(r); lb.append(-np.inf); ub.append(0)
+        for j in range(len(self.W)):  # PnL_j + w >= 0
+            r = row()
+            r[0:n] = self.CBw[:, j]
+            r[n:2 * n] = self.CSw[:, j]
+            r[2 * n:4 * n] = -self.F
+            r[4 * n + 1] = 1
+            A.append(r); lb.append(0); ub.append(np.inf)
+        for i in range(n):
+            for var, z in ((i, 2 * n + i), (n + i, 3 * n + i)):
+                r = row(); r[var] = 1; r[z] = -L; A.append(r); lb.append(-np.inf); ub.append(0)
+                r = row(); r[z] = 1; r[var] = -1; A.append(r); lb.append(-np.inf); ub.append(0)
+            r = row(); r[2 * n + i] = 1; r[3 * n + i] = 1; A.append(r); lb.append(0); ub.append(1)
+        if req.limit_scope == "strike":
+            by: dict = {}
+            for i, it in enumerate(self.inst):
+                by.setdefault(it.strike, []).append(i)
+            for idx in by.values():
+                if len(idx) > 1:
+                    r = row()
+                    for i in idx:
+                        r[i] = 1; r[n + i] = 1
+                    A.append(r); lb.append(0); ub.append(L)
+        r = row(); r[2 * n:4 * n] = 1; A.append(r); lb.append(1); ub.append(req.max_legs)
+        if req.max_total_lots:
+            r = row(); r[0:2 * n] = 1; A.append(r); lb.append(0); ub.append(req.max_total_lots)
+        for right, ev in (("C", 4 * n + 2), ("P", 4 * n + 3)):
+            r = row()
+            for i, it in enumerate(self.inst):
+                if it.right == right:
+                    r[i] = 1; r[n + i] = -1
+            if self.naked:   # e >= net short lots  ->  net_long + e >= 0
+                r[ev] = 1
+            A.append(r); lb.append(0); ub.append(np.inf)
+        if self.naked and req.capital is not None:   # margin proxy: scan loss + exposure margin
+            r = row(); r[4 * n + 1] = 1; r[4 * n + 2] = self.exposure_per_lot; r[4 * n + 3] = self.exposure_per_lot
+            A.append(r); lb.append(-np.inf); ub.append(req.capital)
+        for cut in self.cuts:
+            r = row(); r[cut] = 1; A.append(r); lb.append(-np.inf); ub.append(len(cut) - 1)
+        return LinearConstraint(np.array(A), np.array(lb), np.array(ub))
+
+    def solve(self, objective: str, target: float | None):
+        n, req = self.n, self.req
+        c = np.zeros(self.nv)
+        if objective == "max_min_profit":
+            c[4 * n] = -1; c[4 * n + 1] = 1e-4
+        elif objective == "min_risk":
+            c[4 * n + 1] = 1; c[4 * n] = -1e-3
+        elif objective == "efficiency":
+            c[4 * n] = -1; c[4 * n + 1] = 0.35
+        lo = np.zeros(self.nv)
+        hi = np.concatenate([np.full(2 * n, req.max_lots_per_strike), np.ones(2 * n), [np.inf] * 4])
+        lo[4 * n] = target if target is not None else -np.inf
+        lo[4 * n + 1] = 0
+        cap = min(x for x in (req.capital, req.max_loss, np.inf) if x is not None)
+        hi[4 * n + 1] = cap
+        if not self.naked:
+            hi[4 * n + 2] = hi[4 * n + 3] = 0
+        integrality = np.concatenate([np.ones(4 * n), [0, 0, 0, 0]])
+        res = milp(c, constraints=[self._rows(target)], integrality=integrality, bounds=Bounds(lo, hi),
+                   options={"time_limit": req.time_limit_per_solve, "mip_rel_gap": 0.01, "disp": False})
+        if res.x is None:
+            return None
+        x = np.round(res.x[:4 * n]).astype(int)
+        legs = []
+        for i, it in enumerate(self.inst):
+            lots = int(x[i] - x[n + i])
+            if lots == 0:
+                continue
+            price = it.buy if lots > 0 else it.sell
+            basis = it.buy_basis if lots > 0 else it.sell_basis
+            legs.append(Leg(expiry=it.expiry, strike=it.strike, right=it.right, lots=lots, entry_price=round(price, 4),
+                            price_basis=PriceBasis(basis), iv=it.iv, quote_bid=it.bid, quote_ask=it.ask,
+                            quote_ltp=it.ltp))
+        active = [2 * n + i for i in range(n) if x[2 * n + i]] + [3 * n + i for i in range(n) if x[3 * n + i]]
+        self.cuts.append(active)
+        return {"legs": legs, "milp_min_profit": float(res.x[4 * n]), "milp_worst_loss": float(res.x[4 * n + 1]),
+                "status": res.message}
+
+
+def _pct_rank(vals: list[float]) -> list[float]:
+    if len(vals) <= 1:
+        return [1.0] * len(vals)
+    order = np.argsort(np.argsort(vals))
+    return [float(o) / (len(vals) - 1) for o in order]
+
+
+def optimize(chains: dict[date, OptionChain], spot: float, req: OptimizeRequest, lot_size: int,
+             data_status: str | None = None) -> dict:
+    t0 = _time.time()
+    notes: list[str] = []
+    expiries = req.expiries or sorted(chains)[: req.auto_expiries]
+    candidates: dict[tuple, dict] = {}
+    solves = 0
+
+    def add(legs: list[Leg], source: str, milp_t: float | None):
+        if not legs:
+            return
+        try:
+            validate_legs(legs, req.max_lots_per_strike, req.limit_scope)
+        except StrategyError as e:  # should never happen - recorded for audit
+            notes.append(f"Rejected candidate ({source}): {e}")
+            return
+        sig = signature(legs)
+        if sig in candidates:
+            return
+        eng = PayoffEngine(legs, lot_size, req.costs, spot)
+        a = analyze(eng, spot, req.down_pct, req.up_pct, req.target_profit, req.stress_points, data_status)
+        a["source"] = source
+        a["validation"] = {
+            "engine_min_profit": a["min_profit_in_range"],
+            "optimizer_min_profit": None if milp_t is None else round(milp_t, 2),
+            "consistent": milp_t is None or abs(a["min_profit_in_range"] - milp_t) < 1.0,
+        }
+        a["shape"] = shape_signature(legs)
+        if req.capital is not None and a["margin"]["estimate"] > req.capital:
+            a["excluded"] = "estimated capital/margin exceeds available capital"
+        if req.max_loss is not None and (a["max_loss_unlimited"] or (a["max_loss"] is not None and -a["max_loss"] > req.max_loss)):
+            a["excluded"] = "maximum loss exceeds your limit"
+        candidates[sig] = a
+
+    # 1) price universes per expiry
+    tasks = []
+    for e in expiries:
+        ch = chains.get(e)
+        if ch is None:
+            notes.append(f"No chain for {e}.")
+            continue
+        inst, n2 = build_universe(ch, spot, req)
+        notes += n2
+        if len(inst) < 2:
+            notes.append(f"{e}: not enough priced instruments to optimise.")
+            continue
+        plans = [(req, False, "min_risk", True, 3, "defined/min_risk"),
+                 (req, False, "efficiency", True, 2, "defined/efficiency"),
+                 (req, False, "max_min_profit", True, 1, "defined/max_profit"),
+                 (req, False, "max_min_profit", False, 2, "defined/closest")]
+        if req.max_legs > 2:  # classic 2-leg spreads get a fair chance in the rankings
+            plans.append((req.model_copy(update={"max_legs": 2}), False, "min_risk", True, 2, "defined/2-leg"))
+        if not req.defined_risk_only:
+            plans.append((req, True, "min_risk", True, 2, "naked/min_risk"))
+        tasks += [(e, inst, p) for p in plans]
+
+    # 2) each plan = one model + k solves with no-good cuts; plans run in parallel (HiGHS releases the GIL)
+    def run_plan(task):
+        e, inst, (r_, naked, obj, use_target, k, label) = task
+        found, cnt = [], 0
+        m = _Model(inst, spot, r_, lot_size, naked)
+        for _ in range(k):
+            cnt += 1
+            sol = m.solve(obj, req.target_profit if use_target else None)
+            if sol is None:
+                break
+            found.append((sol["legs"], f"{e}/{label}", sol["milp_min_profit"]))
+        return found, cnt
+
+    workers = max(1, min(len(tasks), (os.cpu_count() or 2)))
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        results = list(pool.map(run_plan, tasks))
+    for found, cnt in results:
+        solves += cnt
+        for legs, source, t in found:
+            add(legs, source, t)
+
+    ranked = rank(list(candidates.values()), req)
+    ranked["notes"] = notes
+    ranked["stats"] = {"candidates_validated": len(candidates), "milp_solves": solves,
+                       "expiries_searched": [str(e) for e in expiries], "seconds": round(_time.time() - t0, 2)}
+    return ranked
+
+
+def rank(cands: list[dict], req: OptimizeRequest) -> dict:
+    ok = [c for c in cands if "excluded" not in c]
+    defined = [c for c in ok if not c["naked"]]
+    meets = [c for c in defined if c["meets_target"]]
+    used_sig: set = set()
+    used_shape: set = set()
+
+    def pick(pool: list[dict], key, reverse=False):
+        pool = sorted(pool, key=key, reverse=reverse)
+        for c in pool:  # prefer a genuinely different shape
+            if signature_of(c) not in used_sig and tuple(map(str, c["shape"])) not in used_shape:
+                return c
+        for c in pool:
+            if signature_of(c) not in used_sig:
+                return c
+        return None
+
+    def take(c):
+        used_sig.add(signature_of(c))
+        used_shape.add(tuple(map(str, c["shape"])))
+
+    slots = []
+
+    def slot(rank_no, title, c, reason_if_empty, flag=None):
+        if c:
+            take(c)
+        slots.append({"rank": rank_no, "title": title, "strategy": c, "flag": flag,
+                      "empty_reason": None if c else reason_if_empty})
+
+    c1 = pick(meets, key=lambda c: (-(c["max_loss"] or -1e18), -c["min_profit_in_range"]))
+    slot(1, "Best defined-risk", c1, "No defined-risk strategy meets the target within your constraints.")
+    c2 = pick(meets, key=lambda c: -(c["return_on_margin"] or 0))
+    slot(2, "Most capital-efficient", c2, "No other defined-risk strategy meets the target.")
+    pool3 = [c for c in meets if signature_of(c) not in used_sig]
+    if pool3:
+        pr_p = _pct_rank([c["min_profit_in_range"] for c in pool3])
+        pr_r = _pct_rank([c["max_loss"] or 0 for c in pool3])  # higher (less negative) is better
+        pr_l = _pct_rank([-_liq(c) for c in pool3])
+        pr_n = _pct_rank([-len(c["legs"]) for c in pool3])
+        for c, a, b, l, nlegs in zip(pool3, pr_p, pr_r, pr_l, pr_n):
+            c["balanced_score"] = round(0.4 * a + 0.35 * b + 0.15 * l + 0.10 * nlegs, 4)
+    c3 = pick(pool3, key=lambda c: -c.get("balanced_score", 0))
+    slot(3, "Best balanced profit / risk", c3, "No further distinct strategy meets the target.")
+    not_met = [c for c in defined if not c["meets_target"]]
+    rest = [c for c in pool3 if signature_of(c) not in used_sig]
+    if not meets:
+        c4 = pick(not_met, key=lambda c: -c["min_profit_in_range"])
+        slot(4, "Closest achievable (target NOT met)", c4, "No alternative could be priced.",
+             flag="TARGET_NOT_MET" if c4 else None)
+    elif rest:
+        c4 = pick(rest, key=lambda c: -c.get("balanced_score", 0))
+        slot(4, "Alternative structure", c4, "No further distinct strategy.")
+    else:
+        c4 = pick(not_met, key=lambda c: -c["min_profit_in_range"])
+        slot(4, "Closest alternative (target NOT met)", c4, "No further distinct strategy.",
+             flag="TARGET_NOT_MET" if c4 else None)
+    if req.defined_risk_only:
+        slot(5, "Naked / uncovered", None, "Excluded: you chose defined-risk only.")
+    else:
+        naked_ok = [c for c in ok if c["naked"] and c["meets_target"]]
+        c5 = pick(naked_ok, key=lambda c: -(c["return_on_margin"] or 0))
+        slot(5, "Naked / uncovered - HIGH RISK", c5,
+             "No uncovered strategy meets the target within your capital/limits.", flag="HIGH_RISK" if c5 else None)
+    found = any(s["strategy"] and s["strategy"]["meets_target"] for s in slots)
+    return {
+        "found_qualifying": found,
+        "headline": ("Found strategies that meet your target across the whole range."
+                     if found else "No strategy meets your target with these constraints. "
+                                   "The closest alternative is shown; consider a wider expiry, more legs, "
+                                   "more lots per strike or a lower target."),
+        "slots": slots,
+        "excluded_count": len(cands) - len(ok),
+    }
+
+
+def signature_of(c: dict) -> tuple:
+    return tuple(sorted((l["expiry"], l["strike"], l["right"], l["side"], l["lots"]) for l in c["legs"]))
+
+
+def _liq(c: dict) -> float:
+    sp = []
+    for l in c["legs"]:
+        if l["bid"] and l["ask"]:
+            sp.append((l["ask"] - l["bid"]) / ((l["ask"] + l["bid"]) / 2))
+        else:
+            sp.append(1.0)
+    return float(np.mean(sp)) if sp else 1.0

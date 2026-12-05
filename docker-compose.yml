@@ -1,0 +1,37 @@
+# QuantDrift on your desktop. TWS runs on the host; containers reach it via host.docker.internal.
+# In TWS: API settings -> untick "Allow connections from localhost only" OR add the Docker
+# network address to Trusted IPs (see docs/IBKR_SETUP.md). Ports are bound to 127.0.0.1 only.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: quantdrift
+      POSTGRES_PASSWORD: ${QD_DB_PASSWORD:-change-me-locally}
+      POSTGRES_DB: quantdrift
+    volumes: [dbdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U quantdrift"]
+      interval: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    env_file: [./backend/.env]
+    environment:
+      QD_DATABASE_URL: postgresql+psycopg://quantdrift:${QD_DB_PASSWORD:-change-me-locally}@db:5432/quantdrift
+      QD_IBKR_HOST: ${QD_IBKR_HOST:-host.docker.internal}
+      QD_CORS_ORIGINS: http://localhost:8080,http://127.0.0.1:8080
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      db: { condition: service_healthy }
+    ports: ["127.0.0.1:8000:8000"]
+    volumes: [replay:/app/data]
+
+  web:
+    build: ./frontend
+    depends_on: [backend]
+    ports: ["127.0.0.1:8080:80"]
+
+volumes:
+  dbdata:
+  replay:

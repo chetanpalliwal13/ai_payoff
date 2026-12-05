@@ -1,0 +1,218 @@
+import { useEffect, useState } from "react";
+import { api, type HistoryReport, type OptimizeRequest, type OptimizeResult } from "../api";
+import { useApp } from "../App";
+import { StrategyCard, StrategyDetail } from "../components/Strategy";
+import { Button, Card, DataBadge, ErrorNote, Field, NumberInput, Segmented, Spinner, Toggle } from "../components/ui";
+import { daysTo, fmtDate, inr, lvl, pct } from "../lib/format";
+
+type Profile = "conservative" | "balanced" | "aggressive" | "custom";
+const PROFILE_DEFAULTS: Record<Exclude<Profile, "custom">, { down: number; up: number; definedOnly: boolean; legs: number; coverage: number }> = {
+  conservative: { down: -3, up: 3, definedOnly: true, legs: 4, coverage: 85 },
+  balanced: { down: -2, up: 2, definedOnly: false, legs: 4, coverage: 70 },
+  aggressive: { down: -1.5, up: 1.5, definedOnly: false, legs: 6, coverage: 60 },
+};
+
+const DEFAULT_REQ: OptimizeRequest = {
+  down_pct: -2, up_pct: 2, target_profit: 10000, capital: 500000, max_lots_per_strike: 3, limit_scope: "instrument",
+  max_total_lots: null, max_legs: 4, expiries: null, auto_expiries: 3, risk_profile: "balanced", max_loss: null,
+  defined_risk_only: false, require_bid_ask: true, max_spread_pct: 0.35, stress_points: [],
+};
+
+function RangeStrip({ spot, down, up }: { spot: number | null; down: number; up: number }) {
+  if (!spot) return null;
+  const span = 8; // show ±8%
+  const pos = (p: number) => `${((Math.max(-span, Math.min(span, p)) + span) / (2 * span)) * 100}%`;
+  return (
+    <div className="mt-1">
+      <div className="relative h-7 rounded-md bg-[var(--surface-2)]">
+        <div className="absolute inset-y-1 rounded bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]" style={{ left: pos(down), width: `calc(${pos(up)} - ${pos(down)})` }} />
+        <div className="absolute inset-y-0 w-px bg-[var(--ink-2)]" style={{ left: pos(0) }} />
+      </div>
+      <div className="num mt-1 flex justify-between text-[11px] text-[var(--ink-2)]">
+        <span>{lvl(spot * (1 + down / 100))} ({pct(down)})</span>
+        <span>spot {lvl(spot)}</span>
+        <span>{lvl(spot * (1 + up / 100))} ({pct(up)})</span>
+      </div>
+    </div>
+  );
+}
+
+export default function Plan() {
+  const { status, planRange, setPlanRange, setBuilderLegs, go } = useApp();
+  const [req, setReq] = useState<OptimizeRequest>(DEFAULT_REQ);
+  const [profile, setProfile] = useState<Profile>("balanced");
+  const [expiries, setExpiries] = useState<string[]>([]);
+  const [chosen, setChosen] = useState<string[] | null>(null);
+  const [hist, setHist] = useState<HistoryReport | null>(null);
+  const [res, setRes] = useState<OptimizeResult | null>(null);
+  const [sel, setSel] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [advanced, setAdvanced] = useState(false);
+  const set = <K extends keyof OptimizeRequest>(k: K, v: OptimizeRequest[K]) => setReq((r) => ({ ...r, [k]: v }));
+
+  useEffect(() => { api.expiries().then((e) => setExpiries(e.expiries)).catch(() => setExpiries([])); }, [status?.adapter, status?.connected]);
+  useEffect(() => { api.historyStats("expiry").then(setHist).catch(() => setHist(null)); }, []);
+  useEffect(() => {
+    if (planRange) { setReq((r) => ({ ...r, down_pct: planRange.down, up_pct: planRange.up })); setProfile("custom"); setPlanRange(null); }
+  }, [planRange, setPlanRange]);
+
+  const applyProfile = (p: Profile) => {
+    setProfile(p);
+    if (p === "custom") return;
+    const d = PROFILE_DEFAULTS[p];
+    const h = hist?.available && !hist.synthetic ? hist.profiles[p] : null;
+    setReq((r) => ({
+      ...r, risk_profile: p, defined_risk_only: d.definedOnly, max_legs: d.legs,
+      down_pct: h ? Math.round(h.down_pct * 4) / 4 : d.down, up_pct: h ? Math.round(h.up_pct * 4) / 4 : d.up,
+    }));
+  };
+
+  const run = async () => {
+    setBusy(true); setErr(null);
+    try {
+      const r = await api.optimize({ ...req, expiries: chosen && chosen.length ? chosen : null });
+      setRes(r);
+      setSel(r.slots.findIndex((s) => s.strategy) >= 0 ? r.slots.findIndex((s) => s.strategy) : 0);
+    } catch (e) {
+      setErr(String((e as Error).message));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const histNote = hist?.available ? (
+    <span>
+      History{hist.synthetic ? " (SYNTHETIC demo data)" : ""}: {PROFILE_DEFAULTS[profile === "custom" ? "balanced" : profile].coverage}% of {hist.all.periods} past expiry-weeks closed within{" "}
+      {pct(hist.profiles[profile === "custom" ? "balanced" : profile].down_pct)} … {pct(hist.profiles[profile === "custom" ? "balanced" : profile].up_pct)}. Coverage is not a probability of profit.
+    </span>
+  ) : <span>No history loaded yet: ranges are defaults. <button className="underline" onClick={() => go("history")}>Load history</button></span>;
+
+  const selected = res?.slots[sel]?.strategy ?? null;
+
+  return (
+    <div className="grid gap-5 lg:grid-cols-[360px_1fr]">
+      {/* ------------------------------------------------ configuration */}
+      <aside className="lg:sticky lg:top-20 lg:self-start">
+        <Card title="Your view" right={<DataBadge status={status?.status} />}>
+          <div className="flex flex-col gap-4">
+            <Field label="Risk profile">
+              <Segmented value={profile} onChange={applyProfile} size="sm" options={[
+                { value: "conservative", label: "Conservative", title: "Wider range, defined risk only" },
+                { value: "balanced", label: "Balanced" },
+                { value: "aggressive", label: "Aggressive", title: "Narrower range, more legs; still within your limits" },
+                { value: "custom", label: "Custom" },
+              ]} />
+            </Field>
+
+            <div>
+              <div className="mb-1 text-xs font-medium text-[var(--ink-2)]">Where will NIFTY be at expiry?</div>
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="Down to"><NumberInput value={req.down_pct} step={0.25} max={0} suffix="%" onChange={(v) => { set("down_pct", Math.min(0, v ?? 0)); setProfile("custom"); }} /></Field>
+                <Field label="Up to"><NumberInput value={req.up_pct} step={0.25} min={0} suffix="%" onChange={(v) => { set("up_pct", Math.max(0, v ?? 0)); setProfile("custom"); }} /></Field>
+              </div>
+              <RangeStrip spot={status?.spot ?? null} down={req.down_pct} up={req.up_pct} />
+              <p className="mt-1 text-[11px] text-[var(--ink-2)]">{histNote}</p>
+            </div>
+
+            <div className="grid grid-cols-2 gap-2">
+              <Field label="Min profit anywhere in range"><NumberInput value={req.target_profit} step={1000} prefix="₹" onChange={(v) => set("target_profit", v ?? 0)} /></Field>
+              <Field label="Capital available"><NumberInput value={req.capital} step={50000} prefix="₹" allowEmpty onChange={(v) => set("capital", v)} /></Field>
+              <Field label="Max lots per strike"><NumberInput value={req.max_lots_per_strike} step={1} min={1} onChange={(v) => set("max_lots_per_strike", Math.max(1, v ?? 1))} /></Field>
+              <Field label="Max legs"><NumberInput value={req.max_legs} step={1} min={1} max={8} onChange={(v) => set("max_legs", Math.min(8, Math.max(1, v ?? 1)))} /></Field>
+            </div>
+
+            <Field label="Expiries to search" hint={chosen?.length ? `${chosen.length} selected` : `Auto: nearest ${req.auto_expiries}`}>
+              <div className="flex flex-wrap gap-1">
+                {expiries.slice(0, 8).map((e) => {
+                  const on = chosen?.includes(e) ?? false;
+                  return (
+                    <button key={e} onClick={() => setChosen((c) => (on ? (c ?? []).filter((x) => x !== e) : [...(c ?? []), e]))}
+                      className={`num rounded-md border px-2 py-0.5 text-xs ${on ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--line)]"}`}>
+                      {fmtDate(e)} <span className="muted">{daysTo(e).toFixed(0)}d</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </Field>
+
+            <Toggle checked={req.defined_risk_only} onChange={(v) => set("defined_risk_only", v)} label="Defined-risk only (never show naked)" />
+
+            <button className="self-start text-xs text-[var(--accent)] underline" onClick={() => setAdvanced((a) => !a)}>{advanced ? "Hide" : "Show"} advanced limits</button>
+            {advanced && (
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="Max total lots"><NumberInput value={req.max_total_lots} allowEmpty onChange={(v) => set("max_total_lots", v)} /></Field>
+                <Field label="Max loss allowed"><NumberInput value={req.max_loss} prefix="₹" allowEmpty step={5000} onChange={(v) => set("max_loss", v)} /></Field>
+                <Field label="Lot limit applies to" className="col-span-2">
+                  <Segmented size="sm" value={req.limit_scope} onChange={(v) => set("limit_scope", v)} options={[
+                    { value: "instrument", label: "Each CE / PE", title: "3 lots on 26000 CE and 3 lots on 26000 PE allowed" },
+                    { value: "strike", label: "CE + PE per strike", title: "CE and PE lots at the same strike share the limit" },
+                  ]} />
+                </Field>
+                <Field label="Skip quotes with spread above"><NumberInput value={Math.round(req.max_spread_pct * 100)} suffix="%" onChange={(v) => set("max_spread_pct", (v ?? 35) / 100)} /></Field>
+                <Field label="Extra stress points (%)"><input className="num px-2 py-1.5 text-sm" placeholder="e.g. -6, 8" onChange={(e) => set("stress_points", e.target.value.split(",").map(Number).filter((x) => !Number.isNaN(x) && x !== 0))} /></Field>
+                <div className="col-span-2"><Toggle checked={!req.require_bid_ask} onChange={(v) => set("require_bid_ask", !v)} label="Allow LTP-priced (indicative) legs" /></div>
+              </div>
+            )}
+
+            <Button kind="primary" onClick={run} disabled={busy || !status?.spot} className="py-2.5 text-base">
+              {busy ? <><Spinner /> Searching strikes &amp; expiries…</> : "Find my 5 best strategies"}
+            </Button>
+            {!status?.spot && <p className="text-xs text-[var(--bad-ink)]">No NIFTY price yet. Check the connection.</p>}
+          </div>
+        </Card>
+      </aside>
+
+      {/* ------------------------------------------------ results */}
+      <section className="flex min-w-0 flex-col gap-4">
+        {err && <ErrorNote>{err}</ErrorNote>}
+        {!res && !busy && (
+          <Card>
+            <div className="flex flex-col gap-3 py-6 text-center">
+              <h1 className="text-2xl font-semibold tracking-tight">Tell QuantDrift where NIFTY is heading. Get strategies that are proven to pay across that whole range.</h1>
+              <p className="mx-auto max-w-2xl text-sm text-[var(--ink-2)]">
+                The optimizer searches every strike, CE/PE, buy/sell and lot size within your limits, prices each leg at the executable side of the book
+                (sell at bid, buy at ask, plus slippage), deducts every charge, and checks the profit at both ends of your range and at every strike in between.
+                You get up to five genuinely different strategies, ranked, with naked positions only ever at #5 and clearly marked.
+              </p>
+              <div className="mx-auto grid max-w-3xl grid-cols-1 gap-3 pt-2 text-left text-sm sm:grid-cols-3">
+                <div className="rounded-lg bg-[var(--surface-2)] p-3"><b>1 · Your view</b><br /><span className="muted">Range, target profit, capital and lot limits on the left.</span></div>
+                <div className="rounded-lg bg-[var(--surface-2)] p-3"><b>2 · Five ranked ideas</b><br /><span className="muted">Each in plain English, with max loss and margin.</span></div>
+                <div className="rounded-lg bg-[var(--surface-2)] p-3"><b>3 · Explore ±15%</b><br /><span className="muted">Drag the slider to see P&amp;L at any NIFTY level.</span></div>
+              </div>
+            </div>
+          </Card>
+        )}
+        {busy && <Card><div className="flex items-center gap-3 py-6"><Spinner /><span className="text-sm">Solving the optimisation for each expiry and validating every candidate with the payoff engine…</span></div></Card>}
+        {res && (
+          <>
+            <div className={`card flex flex-wrap items-center gap-3 p-3 ${res.found_qualifying ? "" : "border-[var(--warn)]"}`}>
+              <span className="text-sm font-semibold">{res.found_qualifying ? "✓" : "!"} {res.headline}</span>
+              <span className="ml-auto flex flex-wrap items-center gap-2 text-xs text-[var(--ink-2)]">
+                {res.data_status.map((d) => <DataBadge key={d} status={d} />)}
+                <span className="num">spot {lvl(res.reference_spot)} · {res.stats.candidates_validated} candidates validated · {res.stats.seconds}s</span>
+              </span>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
+              {res.slots.map((s, i) => <StrategyCard key={s.rank} slot={s} selected={i === sel} onSelect={() => setSel(i)} />)}
+            </div>
+            {res.notes.length > 0 && (
+              <details className="text-xs text-[var(--ink-2)]"><summary className="cursor-pointer">Data notes ({res.notes.length})</summary><ul className="mt-1 list-disc pl-5">{res.notes.map((n, i) => <li key={i}>{n}</li>)}</ul></details>
+            )}
+            {selected && (
+              <StrategyDetail
+                key={sel}
+                a={selected}
+                onOpenInBuilder={() => {
+                  setBuilderLegs(selected.legs.map((l) => ({ expiry: l.expiry, strike: l.strike, right: l.right, lots: l.side === "BUY" ? l.lots : -l.lots })));
+                  go("build");
+                }}
+              />
+            )}
+            <p className="text-[11px] text-[var(--ink-2)]">Target {inr(req.target_profit)} minimum profit after costs. {res.disclaimer}</p>
+          </>
+        )}
+      </section>
+    </div>
+  );
+}

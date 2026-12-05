@@ -1,0 +1,206 @@
+import { useEffect, useMemo, useState } from "react";
+import { api, type Analysis, type LegIn, type OptionQuote, type Right } from "../api";
+import { useApp } from "../App";
+import { StrategyDetail } from "../components/Strategy";
+import { Button, Card, DataBadge, ErrorNote, Field, NumberInput, Spinner } from "../components/ui";
+import { useMarket } from "../hooks/useMarket";
+import { ago, daysTo, fmtDate, lvl } from "../lib/format";
+
+const fmt = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? "—" : x.toFixed(d));
+const fmtOI = (x: number | null) => (x === null ? "—" : x >= 1e5 ? `${(x / 1e5).toFixed(1)}L` : x.toLocaleString("en-IN"));
+
+export default function Builder() {
+  const { builderLegs, setBuilderLegs } = useApp();
+  const [expiries, setExpiries] = useState<string[]>([]);
+  const [expiry, setExpiry] = useState<string | null>(null);
+  const { chain, chainError, status } = useMarket(expiry);
+  const [legs, setLegs] = useState<LegIn[]>([]);
+  const [maxLots, setMaxLots] = useState(3);
+  const [down, setDown] = useState(-2);
+  const [up, setUp] = useState(2);
+  const [target, setTarget] = useState<number | null>(10000);
+  const [rows, setRows] = useState(12);
+  const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    api.expiries().then((e) => { setExpiries(e.expiries); setExpiry((x) => x ?? e.expiries[0] ?? null); }).catch((e) => setErr(String(e.message)));
+  }, [status?.adapter]);
+  useEffect(() => {
+    if (builderLegs) { setLegs(builderLegs); if (builderLegs[0]) setExpiry(builderLegs[0].expiry); setBuilderLegs(null); }
+  }, [builderLegs, setBuilderLegs]);
+
+  // evaluate whenever legs/range change (debounced)
+  useEffect(() => {
+    if (!legs.length) { setAnalysis(null); return; }
+    let cancel = false;
+    setBusy(true);
+    const t = setTimeout(() => {
+      api.evaluate({ legs, down_pct: down, up_pct: up, target_profit: target, max_lots_per_strike: maxLots })
+        .then((a) => { if (!cancel) { setAnalysis(a); setErr(null); } })
+        .catch((e) => !cancel && setErr(String(e.message)))
+        .finally(() => !cancel && setBusy(false));
+    }, 350);
+    return () => { cancel = true; clearTimeout(t); };
+  }, [JSON.stringify(legs), down, up, target, maxLots]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const spot = chain?.spot ?? status?.spot ?? null;
+  const strikes = useMemo(() => {
+    if (!chain) return [];
+    const all = [...new Set(chain.quotes.map((q) => q.strike))].sort((a, b) => a - b);
+    if (!spot) return all;
+    const atm = all.reduce((b, k) => (Math.abs(k - spot) < Math.abs(b - spot) ? k : b), all[0]);
+    const i = all.indexOf(atm);
+    return all.slice(Math.max(0, i - rows), i + rows + 1);
+  }, [chain, spot, rows]);
+  const q = (k: number, r: Right) => chain?.quotes.find((x) => x.strike === k && x.right === r);
+  const atmStrike = strikes.length && spot ? strikes.reduce((b, k) => (Math.abs(k - spot) < Math.abs(b - spot) ? k : b)) : null;
+
+  /** Click bid = sell, click ask = buy. One net position per instrument; the lot limit is enforced here and on the server. */
+  const add = (k: number, r: Right, dir: 1 | -1) => {
+    if (!expiry) return;
+    setLegs((ls) => {
+      const i = ls.findIndex((l) => l.expiry === expiry && l.strike === k && l.right === r);
+      if (i < 0) return [...ls, { expiry, strike: k, right: r, lots: dir }];
+      const next = ls[i].lots + dir;
+      if (Math.abs(next) > maxLots) return ls;
+      if (next === 0) return ls.filter((_, j) => j !== i);
+      return ls.map((l, j) => (j === i ? { ...l, lots: next } : l));
+    });
+  };
+
+  const template = (name: string) => {
+    if (!expiry || !atmStrike) return;
+    const s = 50;
+    const shapes: Record<string, [number, Right, number][]> = {
+      "Iron condor": [[-10, "P", 1], [-6, "P", -1], [6, "C", -1], [10, "C", 1]],
+      "Iron butterfly": [[-6, "P", 1], [0, "P", -1], [0, "C", -1], [6, "C", 1]],
+      "Bull put spread": [[-6, "P", -1], [-10, "P", 1]],
+      "Bear call spread": [[6, "C", -1], [10, "C", 1]],
+      "Long straddle": [[0, "C", 1], [0, "P", 1]],
+      "Short strangle (naked)": [[-8, "P", -1], [8, "C", -1]],
+    };
+    setLegs((shapes[name] ?? []).map(([o, r, l]) => ({ expiry, strike: atmStrike + o * s, right: r, lots: l })));
+  };
+
+  const cell = (quote: OptionQuote | undefined, k: number, r: Right) => {
+    const pos = legs.find((l) => l.expiry === expiry && l.strike === k && l.right === r);
+    const itm = spot !== null && (r === "C" ? k < spot : k > spot);
+    const bidBtn = (
+      <button disabled={!quote?.bid && !quote?.ltp} onClick={() => add(k, r, -1)} title="Sell at bid"
+        className="num w-full rounded px-1 py-0.5 text-right hover:bg-[var(--bad-fill)] disabled:opacity-40">{fmt(quote?.bid)}</button>
+    );
+    const askBtn = (
+      <button disabled={!quote?.ask && !quote?.ltp} onClick={() => add(k, r, 1)} title="Buy at ask"
+        className="num w-full rounded px-1 py-0.5 text-right hover:bg-[var(--accent-soft)] disabled:opacity-40">{fmt(quote?.ask)}</button>
+    );
+    const bg = itm ? "bg-[var(--surface-2)]" : "";
+    const cols = [
+      <td key="oi" className={`num px-1 text-right text-[var(--ink-2)] ${bg}`}>{fmtOI(quote?.open_interest ?? null)}</td>,
+      <td key="iv" className={`num px-1 text-right text-[var(--ink-2)] ${bg}`}>{quote?.iv ? (quote.iv * 100).toFixed(1) : "—"}</td>,
+      <td key="ltp" className={`num px-1 text-right ${bg}`}>{fmt(quote?.ltp)}</td>,
+      <td key="bid" className={`px-0.5 ${bg}`}>{bidBtn}</td>,
+      <td key="ask" className={`px-0.5 ${bg}`}>{askBtn}</td>,
+    ];
+    const tag = pos ? <span className={`ml-1 rounded px-1 text-[10px] font-bold ${pos.lots > 0 ? "bg-[var(--accent)] text-white" : "bg-[var(--ink)] text-[var(--surface)]"}`}>{pos.lots > 0 ? "B" : "S"}{Math.abs(pos.lots)}</span> : null;
+    return { cells: r === "C" ? cols : [...cols].reverse(), tag };
+  };
+
+  return (
+    <div className="grid gap-5 xl:grid-cols-[minmax(0,620px)_1fr]">
+      <div className="flex min-w-0 flex-col gap-4">
+        <Card
+          title={<span className="flex items-center gap-2">Option chain <DataBadge status={chain?.status} /></span>}
+          right={<span className="num text-xs text-[var(--ink-2)]">NIFTY {lvl(spot)} · lot {chain?.lot_size ?? "—"} · {ago(chain?.as_of)}</span>}
+        >
+          <div className="mb-2 flex flex-wrap gap-1">
+            {expiries.slice(0, 8).map((e) => (
+              <button key={e} onClick={() => setExpiry(e)}
+                className={`num rounded-md border px-2 py-0.5 text-xs ${e === expiry ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--line)]"}`}>
+                {fmtDate(e)} <span className="muted">{daysTo(e).toFixed(0)}d</span>
+              </button>
+            ))}
+          </div>
+          {chainError && <ErrorNote>{chainError}</ErrorNote>}
+          {chain?.notes.map((n, i) => <p key={i} className="mb-1 text-[11px] text-[var(--ink-2)]">{n}</p>)}
+          <p className="mb-2 text-xs text-[var(--ink-2)]">Click a <b>bid</b> to sell 1 lot, an <b>ask</b> to buy 1 lot. Click again to add lots (max {maxLots} per strike), or the opposite side to reduce.</p>
+          <div className="max-h-[560px] overflow-auto rounded-lg border border-[var(--line)]">
+            <table className="w-full text-xs">
+              <thead className="sticky top-0 bg-[var(--surface)] text-[var(--ink-2)]">
+                <tr><th colSpan={5} className="py-1 text-center">CALLS</th><th /><th colSpan={5} className="text-center">PUTS</th></tr>
+                <tr className="text-right">
+                  <th className="px-1">OI</th><th className="px-1">IV</th><th className="px-1">LTP</th><th className="px-1">Bid</th><th className="px-1">Ask</th>
+                  <th className="px-1 text-center">Strike</th>
+                  <th className="px-1">Ask</th><th className="px-1">Bid</th><th className="px-1">LTP</th><th className="px-1">IV</th><th className="px-1">OI</th>
+                </tr>
+              </thead>
+              <tbody>
+                {!chain && <tr><td colSpan={11} className="py-6 text-center"><Spinner /></td></tr>}
+                {strikes.map((k) => {
+                  const c = cell(q(k, "C"), k, "C");
+                  const p = cell(q(k, "P"), k, "P");
+                  return (
+                    <tr key={k} className={`border-t border-[var(--line)] ${k === atmStrike ? "outline outline-1 outline-[var(--accent)]" : ""}`}>
+                      {c.cells}
+                      <td className="num bg-[var(--surface-2)] px-2 text-center font-semibold whitespace-nowrap">{c.tag}{k}{p.tag}</td>
+                      {p.cells}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="mt-2 flex justify-between text-xs">
+            <button className="text-[var(--accent)] underline" onClick={() => setRows((r) => r + 6)}>Show more strikes</button>
+            <span className="text-[var(--ink-2)]">Shaded = in the money</span>
+          </div>
+        </Card>
+      </div>
+
+      <div className="flex min-w-0 flex-col gap-4">
+        <Card title="Your strategy" right={<div className="flex gap-2"><Button kind="ghost" onClick={() => setLegs([])} disabled={!legs.length}>Clear</Button></div>}>
+          <div className="mb-3 flex flex-wrap gap-1">
+            <span className="self-center text-xs text-[var(--ink-2)]">Quick start:</span>
+            {["Iron condor", "Iron butterfly", "Bull put spread", "Bear call spread", "Long straddle", "Short strangle (naked)"].map((t) => (
+              <button key={t} onClick={() => template(t)} className="rounded-md border border-[var(--line)] px-2 py-0.5 text-xs hover:bg-[var(--surface-2)]">{t}</button>
+            ))}
+          </div>
+          {legs.length === 0 && <p className="py-3 text-sm text-[var(--ink-2)]">No legs yet. Pick a quick start or click prices in the chain.</p>}
+          {legs.map((l, i) => (
+            <div key={`${l.expiry}${l.strike}${l.right}`} className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] py-2 text-sm">
+              <button onClick={() => setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: -x.lots } : x)))}
+                className={`w-12 rounded px-1 py-0.5 text-xs font-bold ${l.lots > 0 ? "bg-[var(--accent)] text-white" : "bg-[var(--ink)] text-[var(--surface)]"}`} title="Flip buy/sell">
+                {l.lots > 0 ? "BUY" : "SELL"}
+              </button>
+              <div className="flex items-center rounded-md border border-[var(--line)]">
+                <button className="px-2" onClick={() => setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.max(1, Math.abs(x.lots) - 1) } : x)))}>−</button>
+                <span className="num w-6 text-center">{Math.abs(l.lots)}</span>
+                <button className="px-2 disabled:opacity-30" disabled={Math.abs(l.lots) >= maxLots} onClick={() => setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.abs(x.lots) + 1) } : x)))}>+</button>
+              </div>
+              <span className="num font-medium">{l.strike} {l.right}E</span>
+              <span className="num text-xs text-[var(--ink-2)]">{l.expiry}</span>
+              <input className="num ml-auto w-24 px-2 py-0.5 text-xs" placeholder="auto price" title="Manual price override (marks the result indicative)"
+                value={l.price ?? ""} onChange={(e) => setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, price: e.target.value === "" ? null : Number(e.target.value) } : x)))} />
+              <button className="text-[var(--ink-2)] hover:text-[var(--bad-ink)]" onClick={() => setLegs((ls) => ls.filter((_, j) => j !== i))} aria-label="Remove leg">✕</button>
+            </div>
+          ))}
+          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+            <Field label="Range down"><NumberInput value={down} step={0.25} suffix="%" onChange={(v) => setDown(Math.min(0, v ?? 0))} /></Field>
+            <Field label="Range up"><NumberInput value={up} step={0.25} suffix="%" onChange={(v) => setUp(Math.max(0, v ?? 0))} /></Field>
+            <Field label="Target profit"><NumberInput value={target} prefix="₹" step={1000} allowEmpty onChange={setTarget} /></Field>
+            <Field label="Max lots / strike"><NumberInput value={maxLots} min={1} onChange={(v) => setMaxLots(Math.max(1, v ?? 1))} /></Field>
+          </div>
+          {busy && <div className="mt-2 flex items-center gap-2 text-xs text-[var(--ink-2)]"><Spinner /> recalculating…</div>}
+          {err && <div className="mt-2"><ErrorNote>{err}</ErrorNote></div>}
+          {analysis && analysis.target !== null && (
+            <p className={`mt-2 text-sm font-medium ${analysis.meets_target ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>
+              {analysis.meets_target ? "✓ Meets" : "✕ Does not meet"} your target across the whole range.
+            </p>
+          )}
+        </Card>
+        {analysis && <StrategyDetail a={analysis} />}
+      </div>
+    </div>
+  );
+}

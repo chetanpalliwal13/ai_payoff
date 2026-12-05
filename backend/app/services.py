@@ -1,0 +1,131 @@
+"""Runtime services: active market-data adapter, chain cache, audit, cost settings."""
+from __future__ import annotations
+
+import asyncio
+import logging
+from datetime import date, datetime
+
+from app.adapters.angelone import AngelOneAdapter
+from app.adapters.base import AdapterStatus, MarketDataAdapter
+from app.adapters.ibkr import IBKRAdapter
+from app.adapters.mock import MockAdapter
+from app.adapters.replay import ReplayAdapter
+from app.core.config import Settings, get_settings
+from app.core.models import CostConfig, DataStatus, OptionChain
+from app.db.models import AuditLog, Setting
+from app.db.session import SessionLocal
+from app.engine.payoff import IST
+
+log = logging.getLogger("quantdrift")
+
+
+def audit(event: str, **detail) -> None:
+    try:
+        with SessionLocal() as s:
+            s.add(AuditLog(event=event, detail=_jsonable(detail)))
+            s.commit()
+    except Exception as e:  # noqa: BLE001 - audit must never break a request
+        log.warning("audit failed: %s", e)
+
+
+def _jsonable(x):
+    if isinstance(x, dict):
+        return {k: _jsonable(v) for k, v in x.items()}
+    if isinstance(x, (list, tuple)):
+        return [_jsonable(v) for v in x]
+    if isinstance(x, (date, datetime)):
+        return x.isoformat()
+    return x
+
+
+def get_costs() -> CostConfig:
+    with SessionLocal() as s:
+        row = s.get(Setting, "costs")
+        return CostConfig.model_validate(row.value) if row else CostConfig()
+
+
+def save_costs(c: CostConfig) -> CostConfig:
+    with SessionLocal() as s:
+        row = s.get(Setting, "costs")
+        if row:
+            row.value = c.model_dump()
+        else:
+            s.add(Setting(key="costs", value=c.model_dump()))
+        s.commit()
+    return c
+
+
+class MarketService:
+    def __init__(self, settings: Settings):
+        self.settings = settings
+        self.adapter: MarketDataAdapter = self._make(settings.data_source, settings)
+        self._cache: dict[date, tuple[OptionChain, float]] = {}
+        self._lock = asyncio.Lock()
+
+    @staticmethod
+    def _make(source: str, s: Settings) -> MarketDataAdapter:
+        if source == "ibkr":
+            return IBKRAdapter(s)
+        if source == "replay":
+            return ReplayAdapter(s.replay_file)
+        if source == "angelone":
+            return AngelOneAdapter()
+        return MockAdapter(spot=s.mock_spot, lot_size=s.lot_size, seed=s.mock_seed, step=s.strike_step,
+                           r=s.risk_free_rate)
+
+    @property
+    def lot_size(self) -> int:
+        return getattr(self.adapter, "lot_size", self.settings.lot_size)
+
+    async def switch(self, source: str, overrides: dict | None = None) -> AdapterStatus:
+        async with self._lock:
+            await self.adapter.disconnect()
+            s = self.settings.model_copy(update={k: v for k, v in (overrides or {}).items() if v is not None})
+            self.settings = s
+            self.adapter = self._make(source, s)
+            self._cache.clear()
+            st = await self.adapter.connect()
+        audit("broker.connect", adapter=source, connected=st.connected, status=st.status.value, message=st.message,
+              host=s.ibkr_host if source == "ibkr" else None, port=s.ibkr_port if source == "ibkr" else None,
+              client_id=s.ibkr_client_id if source == "ibkr" else None)
+        return st
+
+    async def disconnect(self):
+        await self.adapter.disconnect()
+        self._cache.clear()
+        audit("broker.disconnect", adapter=self.adapter.name)
+
+    async def chain(self, expiry: date, max_age: float = 2.0) -> OptionChain:
+        now = asyncio.get_event_loop().time()
+        hit = self._cache.get(expiry)
+        if hit and now - hit[1] < max_age:
+            return hit[0]
+        ch = await self.adapter.get_chain(expiry)
+        self._cache[expiry] = (ch, now)
+        return ch
+
+    async def chains(self, expiries: list[date]) -> dict[date, OptionChain]:
+        """IBKR streams one expiry at a time (market-data line limit), so expiries are fetched sequentially
+        and each chain is a snapshot at its own `as_of` time."""
+        out = {}
+        for e in expiries:
+            out[e] = await self.chain(e, max_age=30.0 if self.adapter.name != "ibkr" else 5.0)
+        return out
+
+
+_service: MarketService | None = None
+
+
+def service() -> MarketService:
+    global _service
+    if _service is None:
+        _service = MarketService(get_settings())
+    return _service
+
+
+def overall_status(st: AdapterStatus) -> str:
+    return st.status.value if isinstance(st.status, DataStatus) else str(st.status)
+
+
+def now_ist() -> datetime:
+    return datetime.now(IST)
