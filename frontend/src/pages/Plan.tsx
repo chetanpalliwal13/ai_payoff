@@ -39,6 +39,8 @@ function RangeStrip({ spot, down, up }: { spot: number | null; down: number; up:
 
 export default function Plan() {
   const { status, planRange, setPlanRange, mapToBuilder, go } = useApp();
+  const [openSet, setOpenSet] = useState<Set<number>>(new Set());
+  const toggleOpen = (r: number) => setOpenSet((o) => { const n = new Set(o); if (n.has(r)) n.delete(r); else n.add(r); return n; });
   const [comboSel, setComboSel] = useState<Record<number, number>>({});
   const [req, setReq] = useState<OptimizeRequest>(DEFAULT_REQ);
   const [profile, setProfile] = useState<Profile>("balanced");
@@ -72,7 +74,7 @@ export default function Plan() {
     setBusy(true); setErr(null);
     try {
       const r = await api.optimize({ ...req, expiries: chosen && chosen.length ? chosen : null });
-      setRes(r); setComboSel({});
+      setRes(r); setComboSel({}); setOpenSet(new Set());
     } catch (e) {
       setErr(String((e as Error).message));
     } finally {
@@ -206,7 +208,7 @@ export default function Plan() {
             <nav className="card sticky top-[64px] z-10 flex flex-wrap items-center gap-2 p-2" aria-label="Strategies">
               {res.slots.map((s) => (
                 <a key={s.rank} href={`#strategy-${s.rank}`}
-                  onClick={(e) => { e.preventDefault(); document.getElementById(`strategy-${s.rank}`)?.scrollIntoView({ behavior: "smooth" }); }}
+                  onClick={(e) => { e.preventDefault(); if (s.strategy) setOpenSet((o) => new Set(o).add(s.rank)); setTimeout(() => document.getElementById(`strategy-${s.rank}`)?.scrollIntoView({ behavior: "smooth" }), 50); }}
                   className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm transition hover:bg-[var(--surface-2)] ${s.strategy ? "" : "opacity-50"}`}>
                   <span className={`flex h-6 w-6 items-center justify-center rounded-lg text-xs font-bold text-white ${s.rank === 5 ? "bg-[var(--bad)]" : "brand-gradient"}`}>{s.rank}</span>
                   <span className="font-medium">{s.strategy?.name ?? "—"}</span>
@@ -226,6 +228,7 @@ export default function Plan() {
               return (
                 <StrategySection
                   key={s.rank} id={`strategy-${s.rank}`} a={cur} rank={s.rank} title={s.title} flag={s.flag}
+                  collapsible open={openSet.has(s.rank)} onToggle={() => toggleOpen(s.rank)}
                   combos={list} comboIdx={idx} onCombo={(i) => setComboSel((c) => ({ ...c, [s.rank]: i }))}
                   onEdit={() => mapToBuilder(toLegs(cur), "plan")}
                   onApplyHedge={(h) => mapToBuilder([...toLegs(cur), { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }], "plan")}

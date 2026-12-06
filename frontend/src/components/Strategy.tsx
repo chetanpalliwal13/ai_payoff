@@ -193,11 +193,16 @@ function Section({ title, children, right }: { title: string; children: React.Re
 }
 
 /** One strategy, fully explained: name, summary, key numbers, payoff explorer, orders, costs, hedges, stress. */
-export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, onMap, lotSize, id, combos, comboIdx = 0, onCombo }: {
+export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, onMap, lotSize, id, combos, comboIdx = 0, onCombo, collapsible, open: openProp, onToggle }: {
   a: Analysis; rank?: number; title?: string; flag?: string | null; onEdit?: () => void;
   onApplyHedge?: (leg: HedgeLeg) => void; onMap?: (add: RepairLeg[]) => void; lotSize?: number; id?: string;
   combos?: Analysis[]; comboIdx?: number; onCombo?: (i: number) => void;
+  /** accordion mode: header + summary + key numbers always visible, the rest folds away */
+  collapsible?: boolean; open?: boolean; onToggle?: () => void;
 }) {
+  const [openState, setOpenState] = useState(false);
+  const open = !collapsible || (openProp ?? openState);
+  const toggle = () => (onToggle ? onToggle() : setOpenState((v) => !v));
   const [saved, setSaved] = useState<string | null>(null);
   const [showStress, setShowStress] = useState(true);
   const legs = toPricedLegs(a);
@@ -219,7 +224,10 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
   return (
     <article id={id} className={`card fade-in scroll-mt-24 ${naked ? "border-2 border-[var(--bad)]" : ""}`}>
       {/* header */}
-      <header className={`flex flex-wrap items-center gap-4 rounded-t-[inherit] px-6 py-5 ${naked ? "bg-[var(--bad-fill)]" : "hero-bg"}`}>
+      <header
+        className={`flex flex-wrap items-center gap-4 rounded-t-[inherit] px-6 py-5 ${naked ? "bg-[var(--bad-fill)]" : "hero-bg"} ${collapsible ? "cursor-pointer select-none" : ""}`}
+        onClick={collapsible ? toggle : undefined} role={collapsible ? "button" : undefined} aria-expanded={collapsible ? open : undefined} tabIndex={collapsible ? 0 : undefined}
+        onKeyDown={collapsible ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } } : undefined}>
         {rank !== undefined && (
           <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-2xl font-bold text-white shadow-md ${naked ? "bg-[var(--bad)]" : "brand-gradient"}`}>#{rank}</div>
         )}
@@ -234,11 +242,16 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
           {flag === "TARGET_NOT_MET" && !a.target && <Pill tone="warn">✕ Target not met</Pill>}
           <DataBadge status={a.data_status?.split("/")[0]} />
           {!a.executable && <Pill tone="warn" title={a.pricing_label}>Indicative</Pill>}
+          {collapsible && (
+            <span className="ml-2 flex items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-sm font-medium text-[var(--accent)]">
+              {open ? "Fold" : "Expand"} <span className={`inline-block transition-transform ${open ? "rotate-180" : ""}`}>▾</span>
+            </span>
+          )}
         </div>
       </header>
 
       <div className="flex flex-col gap-5 px-6 py-5">
-        {combos && combos.length > 1 && (
+        {open && combos && combos.length > 1 && (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-sm font-semibold">Same strategy, {combos.length} ways to reach your target:</span>
             {combos.map((c, i) => (
@@ -262,6 +275,12 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
           <Stat label="Orders / lots" value={`${a.costs.orders} / ${a.costs.lots}`} />
           <Stat label="Reward : risk" value={a.reward_risk === null ? "—" : `1 : ${(1 / a.reward_risk).toFixed(2)}`} />
         </div>
+        {!open && (
+          <button className="self-start text-sm font-medium text-[var(--accent)] hover:underline" onClick={toggle}>
+            Show payoff chart, orders, costs, hedges and stress test ▾
+          </button>
+        )}
+        {open && <>
         <div className="num text-sm"><span className="text-[var(--ink-2)]">Breakevens at expiry:</span> <b>{be}</b></div>
         <MaxLossSugs a={a} onMap={onMap} />
 
@@ -294,7 +313,9 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
           <Button onClick={exportReport}>Export report</Button>
           {onEdit && <Button onClick={onEdit}>Edit in builder</Button>}
           {saved && <span className="text-sm text-[var(--good-ink)]">{saved}</span>}
+          {collapsible && <Button kind="ghost" onClick={toggle}>Fold ▴</Button>}
         </div>
+        </>}
       </div>
     </article>
   );
