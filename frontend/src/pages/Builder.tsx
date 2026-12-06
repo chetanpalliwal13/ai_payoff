@@ -28,7 +28,7 @@ export default function Builder() {
     api.expiries().then((e) => { setExpiries(e.expiries); setExpiry((x) => x ?? e.expiries[0] ?? null); }).catch((e) => setErr(String(e.message)));
   }, [status?.adapter]);
   useEffect(() => {
-    if (builderLegs) { setLegs(builderLegs); if (builderLegs[0]) setExpiry(builderLegs[0].expiry); setBuilderLegs(null); }
+    if (builderLegs) { setLegs(builderLegs); setMaxLots((m) => Math.max(m, ...builderLegs.map((l) => Math.abs(l.lots)))); if (builderLegs[0]) setExpiry(builderLegs[0].expiry); setBuilderLegs(null); }
   }, [builderLegs, setBuilderLegs]);
 
   // evaluate whenever legs/range change (debounced)

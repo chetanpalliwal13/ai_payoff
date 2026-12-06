@@ -24,11 +24,12 @@ from app.core.models import CostConfig, Leg, PriceBasis
 from app.db.models import AuditLog, HistoricalBar, SavedStrategy
 from app.db.session import SessionLocal, init_db
 from app.engine.analysis import analyze
+from app.engine.bs import bs_price
 from app.engine.hedge import suggest_hedges
 from app.engine.repair import suggest_repairs
 from app.engine.costs import execution_price
 from app.engine.optimizer import RISK_PROFILES, OptimizeRequest, optimize
-from app.engine.payoff import IST, PayoffEngine, StrategyError, validate_legs
+from app.engine.payoff import IST, PayoffEngine, StrategyError, validate_legs, years_to_expiry
 from app.history.stats import full_report
 from app.services import audit, get_costs, save_costs, service
 
@@ -144,21 +145,38 @@ async def ws_market(ws: WebSocket, expiry: str | None = None, token: str | None 
         return
     await ws.accept()
     tick = 0
+    chain_task: asyncio.Task | None = None
+    last_chain: dict | None = None
+    last_err: str | None = None
+
+    async def fetch_chain():
+        nonlocal last_chain, last_err
+        try:
+            ch = await service().chain(date.fromisoformat(expiry))
+            last_chain, last_err = ch.model_dump(mode="json"), None
+        except Exception as e:  # noqa: BLE001
+            last_err = str(e) or e.__class__.__name__
+
     try:
         while True:
             st = await service().adapter.status()
             msg = {"type": "status", "status": st.model_dump(mode="json")}
-            if expiry and tick % 2 == 0:
-                try:
-                    ch = await service().chain(date.fromisoformat(expiry))
-                    msg["chain"] = ch.model_dump(mode="json")
-                except Exception as e:  # noqa: BLE001
-                    msg["chain_error"] = str(e)
+            if expiry:
+                # chain loads in the background so status keeps flowing while TWS (re)subscribes an expiry
+                if (chain_task is None or chain_task.done()) and tick % 2 == 0:
+                    chain_task = asyncio.create_task(fetch_chain())
+                if last_chain is not None:
+                    msg["chain"], last_chain = last_chain, None
+                if last_err:
+                    msg["chain_error"] = last_err
             await ws.send_json(msg)
             tick += 1
             await asyncio.sleep(1.0)
     except (WebSocketDisconnect, RuntimeError):
         return
+    finally:
+        if chain_task and not chain_task.done():
+            chain_task.cancel()
 
 
 # ---------------------------------------------------------------- strategy evaluation
@@ -195,14 +213,24 @@ async def _price_legs(legs_in: list[LegIn], costs: CostConfig) -> tuple[list[Leg
         if li.price is not None:
             px, basis = li.price, PriceBasis.MANUAL
         else:
-            if q is None:
-                raise HTTPException(409, f"No quote for {li.strike:g} {li.right}E {li.expiry}; enter a manual price.")
-            p, b = execution_price(li.lots, q.bid, q.ask, q.ltp, costs.slippage_per_unit)
+            p, b = (execution_price(li.lots, q.bid, q.ask, q.ltp, costs.slippage_per_unit) if q else (None, None))
             if p is None:
-                raise HTTPException(409, f"No price for {li.strike:g} {li.right}E {li.expiry}; enter a manual price.")
-            px, basis = p, PriceBasis(b)
-            if basis != PriceBasis.BID_ASK:
-                notes.append(f"{li.strike:g} {li.right}E priced from LTP (no bid/ask): INDICATIVE.")
+                # Strike outside the streamed chain (or no usable quote): price with Black-Scholes, labelled MODEL,
+                # instead of failing the whole analysis (e.g. a hedge leg mapped from a suggestion).
+                spot_px = (await svc.adapter.get_spot())[0]
+                if not spot_px:
+                    raise HTTPException(409, f"No quote for {li.strike:g} {li.right}E {li.expiry}; enter a manual price.")
+                ivs = [x.iv for x in (svc._cache.get(li.expiry)[0].quotes if svc._cache.get(li.expiry) else []) if x.iv]
+                iv_ = float(sum(ivs) / len(ivs)) / (100.0 if ivs and sum(ivs) / len(ivs) > 3 else 1.0) if ivs else 0.13
+                mp = float(bs_price(spot_px, li.strike, years_to_expiry(li.expiry), settings.risk_free_rate, iv_, li.right))
+                mp = max(0.05, mp + (costs.slippage_per_unit if li.lots > 0 else -costs.slippage_per_unit))
+                px, basis = round(mp, 2), PriceBasis.MODEL
+                notes.append(f"{li.strike:g} {li.right}E is not in the live chain: priced by Black-Scholes model "
+                             "(INDICATIVE). Enter a manual price to override.")
+            else:
+                px, basis = p, PriceBasis(b)
+                if basis != PriceBasis.BID_ASK:
+                    notes.append(f"{li.strike:g} {li.right}E priced from LTP (no bid/ask): INDICATIVE.")
         legs.append(Leg(expiry=li.expiry, strike=li.strike, right=li.right, lots=li.lots, entry_price=px,
                         price_basis=basis, iv=q.iv if q else None, quote_bid=q.bid if q else None,
                         quote_ask=q.ask if q else None, quote_ltp=q.ltp if q else None))

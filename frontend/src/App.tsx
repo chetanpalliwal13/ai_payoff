@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import type { AdapterStatus, LegIn } from "./api";
+import ErrorBoundary from "./components/ErrorBoundary";
 import { DataBadge } from "./components/ui";
 import { useMarket } from "./hooks/useMarket";
 import { ago, lvl } from "./lib/format";
@@ -106,7 +107,7 @@ export default function App() {
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5">
           {/* kept mounted so results survive a trip to the builder and back */}
           <div hidden={page !== "plan"}><Plan /></div>
-          {page === "build" && <Builder />}
+          {page === "build" && <ErrorBoundary key="build" onReset={() => go("plan")}><Builder /></ErrorBoundary>}
           {page === "static" && <StaticBuilder />}
           {page === "history" && <History />}
           {page === "saved" && <Saved />}

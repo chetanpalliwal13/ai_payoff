@@ -60,6 +60,7 @@ class MarketService:
         self.settings = settings
         self.adapter: MarketDataAdapter = self._make(settings.data_source, settings)
         self._cache: dict[date, tuple[OptionChain, float]] = {}
+        self._locks: dict[date, asyncio.Lock] = {}
         self._lock = asyncio.Lock()
 
     @staticmethod
@@ -100,9 +101,16 @@ class MarketService:
         hit = self._cache.get(expiry)
         if hit and now - hit[1] < max_age:
             return hit[0]
-        ch = await self.adapter.get_chain(expiry)
-        self._cache[expiry] = (ch, now)
-        return ch
+        # one fetch per expiry at a time: IBKR streams a single expiry, so concurrent callers share the result
+        lock = self._locks.setdefault(expiry, asyncio.Lock())
+        async with lock:
+            now = asyncio.get_event_loop().time()
+            hit = self._cache.get(expiry)
+            if hit and now - hit[1] < max_age:
+                return hit[0]
+            ch = await self.adapter.get_chain(expiry)
+            self._cache[expiry] = (ch, asyncio.get_event_loop().time())
+            return ch
 
     async def chains(self, expiries: list[date]) -> dict[date, OptionChain]:
         """IBKR streams one expiry at a time (market-data line limit), so expiries are fetched sequentially

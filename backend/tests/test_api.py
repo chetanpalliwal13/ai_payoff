@@ -51,3 +51,16 @@ def test_static_repairs_cut_loss_without_hurting_target():
         top = r["pool"][r["max_loss"][0]]
         assert not top["after"]["max_loss_unlimited"]
         assert top["after"]["min_profit_in_range"] >= r["floor"] - 1
+
+
+def test_evaluate_prices_strikes_outside_the_chain_by_model():
+    """A leg mapped from a suggestion may sit outside the streamed chain: it must not fail the whole analysis."""
+    with TestClient(app) as c:
+        e = c.get("/api/market/expiries").json()["expiries"][1]
+        legs = [{"expiry": e, "strike": 26000, "right": "C", "lots": -1},
+                {"expiry": e, "strike": 20000, "right": "P", "lots": 1}]
+        r = c.post("/api/strategy/evaluate", json=legs and {"legs": legs})
+        assert r.status_code == 200, r.text
+        a = r.json()
+        assert any("not in the live chain" in n for n in a["notes"])
+        assert not a["executable"]
