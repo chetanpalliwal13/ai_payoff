@@ -35,6 +35,12 @@ EXTREME_DOMAIN = 0.30
 STRESS_PCTS = [-15, -10, -7, -5, -4, 4, 5, 7, 10, 15]
 
 
+def stress_levels(down_pct: float, up_pct: float, extra: list[float] | None = None) -> list[float]:
+    """Fixed stress moves + the user's own range: both edges, spot (0%) and the half-way points inside it."""
+    mine = [down_pct, down_pct / 2, 0.0, up_pct / 2, up_pct]
+    return sorted({round(float(p), 4) for p in STRESS_PCTS + list(extra or []) + mine})
+
+
 class StrategyError(ValueError):
     pass
 

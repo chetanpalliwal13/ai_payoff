@@ -3,7 +3,7 @@ plain-language summary. Used by the optimizer, the builder and the explorer."""
 from __future__ import annotations
 
 from app.core.models import Leg
-from app.engine.payoff import PayoffEngine
+from app.engine.payoff import PayoffEngine, stress_levels
 
 
 def _fmt_inr(x: float) -> str:
@@ -165,7 +165,7 @@ def analyze(eng: PayoffEngine, ref_spot: float, down_pct: float, up_pct: float,
         "data_status": data_status,
         "greeks": eng.greeks(ref_spot),
         "lot_size": eng.lot_size,
-        "stress": eng.stress_table(ref_spot, extra_stress),
+        "stress": eng.stress_table(ref_spot, stress_levels(down_pct, up_pct, extra_stress)),
     }
     if naked:
         stressed = []

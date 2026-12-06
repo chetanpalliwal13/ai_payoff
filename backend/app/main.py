@@ -29,7 +29,7 @@ from app.engine.hedge import suggest_hedges
 from app.engine.repair import suggest_repairs
 from app.engine.costs import execution_price
 from app.engine.optimizer import RISK_PROFILES, OptimizeRequest, optimize
-from app.engine.payoff import IST, PayoffEngine, StrategyError, validate_legs, years_to_expiry
+from app.engine.payoff import IST, PayoffEngine, StrategyError, stress_levels, validate_legs, years_to_expiry
 from app.history.stats import full_report
 from app.services import audit, get_costs, save_costs, service
 
@@ -267,7 +267,7 @@ async def strategy_evaluate(body: EvaluateIn):
 
     a["repairs"] = suggest_repairs(legs, svc.lot_size, costs, ref, body.down_pct, body.up_pct, body.target_profit,
                                    side_quote if svc._cache.get(min(l.expiry for l in legs)) else None,
-                                   body.max_lots_per_strike or 3)
+                                   body.max_lots_per_strike or 3, levels=stress_levels(body.down_pct, body.up_pct, body.stress_points))
     return a
 
 
@@ -295,7 +295,8 @@ async def strategy_analyze_static(body: StaticIn):
     a["hedges"] = suggest_hedges(legs, body.lot_size, costs, body.reference_spot, body.down_pct, body.up_pct, None,
                                  body.max_lots_per_strike or 3)
     a["repairs"] = suggest_repairs(legs, body.lot_size, costs, body.reference_spot, body.down_pct, body.up_pct,
-                                   body.target_profit, None, body.max_lots_per_strike or 3)
+                                   body.target_profit, None, body.max_lots_per_strike or 3,
+                                   levels=stress_levels(body.down_pct, body.up_pct, body.stress_points))
     return a
 
 

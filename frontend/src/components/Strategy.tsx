@@ -95,8 +95,15 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
   const pop = useRowPopover();
   const r = a.repairs;
   const open = pop.state ? a.stress.find((x) => String(x.pct) === pop.state!.key) : null;
+  const dn = a.range.down_pct, upp = a.range.up_pct;
+  const eps = 1e-6;
+  const inRange = (p: number) => p >= dn - eps && p <= upp + eps;
   return (
     <div className="relative">
+      <div className="mb-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm text-[var(--ink-2)]">
+        <span className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-sm border-l-4 border-[var(--accent)] bg-[var(--accent-soft)]" /> Your range {pct(dn)} … {pct(upp)}</span>
+        <span className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-full bg-[var(--accent)]" /> You are here: current NIFTY {lvl(a.reference_spot)}</span>
+      </div>
       <div className="overflow-x-auto">
         <table className="num w-full text-sm">
           <thead>
@@ -108,9 +115,13 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
               const n = r?.levels[key]?.length ?? 0;
               const loss = row.expiry_pnl < 0;
               return (
-                <tr key={row.pct} className={`border-t border-[var(--line)] ${loss && r ? "cursor-pointer hover:bg-[var(--surface-2)]" : ""} ${pop.state?.key === key ? "bg-[var(--surface-2)]" : ""}`}
+                <tr key={row.pct} className={`border-t border-[var(--line)] ${loss && r ? "cursor-pointer hover:bg-[var(--surface-2)]" : ""} ${pop.state?.key === key ? "bg-[var(--surface-2)]" : ""} ${row.pct === 0 ? "bg-[var(--accent-soft)] font-semibold" : inRange(row.pct) ? "bg-[color-mix(in_srgb,var(--accent-soft)_55%,transparent)]" : ""}`}
                   onClick={(e) => loss && r && pop.toggle(key, e.currentTarget)}>
-                  <td className="py-1.5">{pct(row.pct, 0)}</td><td>{lvl(row.nifty)}</td>
+                  <td className={`py-1.5 pl-2 ${inRange(row.pct) ? "border-l-4 border-[var(--accent)]" : "border-l-4 border-transparent"}`}>
+                    {row.pct === 0 ? "0%" : pct(row.pct, Number.isInteger(row.pct) ? 0 : 2)}
+                    {row.pct === 0 && <span className="ml-2 rounded-md bg-[var(--accent)] px-1.5 py-0.5 text-xs font-bold text-white">YOU ARE HERE</span>}
+                    {row.pct !== 0 && (Math.abs(row.pct - dn) < eps || Math.abs(row.pct - upp) < eps) && <span className="ml-2 rounded-md border border-[var(--accent)] px-1.5 py-0.5 text-xs font-semibold text-[var(--accent)]">range edge</span>}
+                  </td><td>{lvl(row.nifty)}</td>
                   {[row.expiry_pnl, row.mtm_now_pnl, row.mtm_now_iv_plus5].map((v, i) => (
                     <td key={i} className={`text-right ${v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{inr(v, { sign: true })}</td>
                   ))}

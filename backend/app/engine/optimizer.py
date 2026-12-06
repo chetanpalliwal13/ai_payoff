@@ -40,6 +40,7 @@ from scipy.optimize import Bounds, LinearConstraint, milp
 from app.core.models import CostConfig, Leg, OptionChain, PriceBasis
 from app.engine.analysis import analyze, legs_from_analysis, shape_signature, signature
 from app.engine.hedge import suggest_hedges
+from app.engine.payoff import stress_levels
 from app.engine.repair import suggest_repairs
 from app.engine.costs import execution_price
 from app.engine.payoff import PayoffEngine, StrategyError, intrinsic, validate_legs
@@ -360,6 +361,7 @@ def optimize(chains: dict[date, OptionChain], spot: float, req: OptimizeRequest,
                                      req.max_lots_per_strike)
         c["repairs"] = suggest_repairs(lg, lot_size, req.costs, spot, req.down_pct, req.up_pct, req.target_profit,
                                        side_quote, req.max_lots_per_strike,
+                                       levels=stress_levels(req.down_pct, req.up_pct, req.stress_points),
                                        max_debit=0.2 * (req.capital or 500000))
 
     ok_all = [c for c in candidates.values() if "excluded" not in c]
