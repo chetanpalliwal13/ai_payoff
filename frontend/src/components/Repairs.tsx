@@ -16,7 +16,7 @@ function measure(s: RepairSuggestion, a: Analysis, key: string): { before: numbe
 const fmtM = (v: number | null, unl: boolean) => (unl ? "Unlimited" : v === null ? "—" : inr(v, { sign: true }));
 
 export function RepairList({ a, keyName, ids, onMap, heading }: {
-  a: Analysis; keyName: string; ids: string[]; onMap?: (add: RepairLeg[]) => void; heading: ReactNode;
+  a: Analysis; keyName: string; ids: string[]; onMap?: (add: RepairLeg[], title?: string) => void; heading: ReactNode;
 }) {
   const r = a.repairs;
   const [pick, setPick] = useState<string | null>(null);
@@ -56,7 +56,7 @@ export function RepairList({ a, keyName, ids, onMap, heading }: {
                       ))}
                     </ul>
                     <div className="text-xs text-[var(--ink-2)]">Price: {s.pricing}. Re-checked with the payoff engine.</div>
-                    {onMap && <div><Button kind="primary" onClick={() => onMap(s.add_legs)}>Map it → open all legs in builder</Button></div>}
+                    {onMap && <div><Button kind="primary" onClick={() => onMap(s.add_legs, s.title)}>Map it → open all legs in builder</Button></div>}
                   </div>
                 )}
               </li>
@@ -124,7 +124,7 @@ export function FloatingPanel({ anchor, onClose, children }: { anchor: HTMLEleme
 }
 
 /** Max-loss suggestion links: Sug1 … Sug5, each shows what the maximum loss becomes. */
-export function MaxLossSugs({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg[]) => void }) {
+export function MaxLossSugs({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg[], title?: string) => void }) {
   const r = a.repairs;
   const [open, setOpen] = useState(false);
   if (!r || (a.max_loss !== null && !a.max_loss_unlimited && a.max_loss >= 0)) return null;

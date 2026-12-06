@@ -91,7 +91,7 @@ export function CostPanel({ a }: { a: Analysis }) {
   );
 }
 
-export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg[]) => void }) {
+export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg[], title?: string) => void }) {
   const pop = useRowPopover();
   const r = a.repairs;
   const open = pop.state ? a.stress.find((x) => String(x.pct) === pop.state!.key) : null;
@@ -130,7 +130,7 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
             <Button kind="primary" onClick={pop.close}>Close ✕</Button>
           </div>
           <RepairList a={a} keyName={pop.state.key} ids={r.levels[pop.state.key] ?? []}
-            onMap={onMap ? (add) => { pop.close(); onMap(add); } : undefined}
+            onMap={onMap ? (add, t) => { pop.close(); onMap(add, t); } : undefined}
             heading={<>If NIFTY goes {pct(open.pct, 0)} to {lvl(open.nifty)}: you lose {inr(open.expiry_pnl)}. Ways to cut it:</>} />
         </FloatingPanel>
       )}
@@ -193,7 +193,7 @@ function Section({ title, children, right }: { title: string; children: React.Re
 /** One strategy, fully explained: name, summary, key numbers, payoff explorer, orders, costs, hedges, stress. */
 export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, onMap, lotSize, id, combos, comboIdx = 0, onCombo, collapsible, open: openProp, onToggle }: {
   a: Analysis; rank?: number; title?: string; flag?: string | null; onEdit?: () => void;
-  onApplyHedge?: (leg: HedgeLeg) => void; onMap?: (add: RepairLeg[]) => void; lotSize?: number; id?: string;
+  onApplyHedge?: (leg: HedgeLeg) => void; onMap?: (add: RepairLeg[], title?: string) => void; lotSize?: number; id?: string;
   combos?: Analysis[]; comboIdx?: number; onCombo?: (i: number) => void;
   /** accordion mode: header + summary + key numbers always visible, the rest folds away */
   collapsible?: boolean; open?: boolean; onToggle?: () => void;
@@ -320,6 +320,6 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
 }
 
 /** Backwards-compatible single-strategy view. */
-export function StrategyDetail({ a, onOpenInBuilder, onApplyHedge, onMap, lotSize }: { a: Analysis; onOpenInBuilder?: () => void; onApplyHedge?: (leg: HedgeLeg) => void; onMap?: (add: RepairLeg[]) => void; lotSize?: number }) {
+export function StrategyDetail({ a, onOpenInBuilder, onApplyHedge, onMap, lotSize }: { a: Analysis; onOpenInBuilder?: () => void; onApplyHedge?: (leg: HedgeLeg) => void; onMap?: (add: RepairLeg[], title?: string) => void; lotSize?: number }) {
   return <StrategySection a={a} onEdit={onOpenInBuilder} onApplyHedge={onApplyHedge} onMap={onMap} lotSize={lotSize} />;
 }

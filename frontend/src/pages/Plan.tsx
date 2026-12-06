@@ -224,15 +224,21 @@ export default function Plan() {
               const list = [s.strategy, ...(s.strategy.combos ?? [])];
               const idx = Math.min(comboSel[s.rank] ?? 0, list.length - 1);
               const cur = list[idx];
+              const meta = (rank: number, an: typeof cur) => ({
+                original: toLegs(an), originalLabel: `Original: #${rank} ${an.name} from Plan`,
+                params: { down: req.down_pct, up: req.up_pct, target: req.target_profit, maxLots: req.max_lots_per_strike },
+              });
               const toLegs = (an: typeof cur) => an.legs.map((l) => ({ expiry: l.expiry, strike: l.strike, right: l.right, lots: l.side === "BUY" ? l.lots : -l.lots }));
               return (
                 <StrategySection
                   key={s.rank} id={`strategy-${s.rank}`} a={cur} rank={s.rank} title={s.title} flag={s.flag}
                   collapsible open={openSet.has(s.rank)} onToggle={() => toggleOpen(s.rank)}
                   combos={list} comboIdx={idx} onCombo={(i) => setComboSel((c) => ({ ...c, [s.rank]: i }))}
-                  onEdit={() => mapToBuilder(toLegs(cur), "plan")}
-                  onApplyHedge={(h) => mapToBuilder([...toLegs(cur), { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }], "plan")}
-                  onMap={(add) => mapToBuilder([...toLegs(cur), ...add.map((n) => ({ expiry: n.expiry, strike: n.strike, right: n.right, lots: n.lots }))], "plan")}
+                  onEdit={() => mapToBuilder(toLegs(cur), "plan", meta(s.rank, cur))}
+                  onApplyHedge={(h) => mapToBuilder([...toLegs(cur), { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }], "plan",
+                    { ...meta(s.rank, cur), appliedLabel: `Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E` })}
+                  onMap={(add, title) => mapToBuilder([...toLegs(cur), ...add.map((n) => ({ expiry: n.expiry, strike: n.strike, right: n.right, lots: n.lots }))], "plan",
+                    { ...meta(s.rank, cur), appliedLabel: `Suggestion: ${title ?? "added legs"}` })}
                 />
               );
             }).map((el, i) => el ?? (() => { const s = res.slots[i]; return (

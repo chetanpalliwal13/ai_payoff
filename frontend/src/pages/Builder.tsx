@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, type Analysis, type LegIn, type OptionQuote, type Right } from "../api";
 import { useApp } from "../App";
+import VersionHistory from "../components/VersionHistory";
+import { useVersions } from "../hooks/useVersions";
+import { describeLegs, describeParams, joinLabel } from "../lib/versionLabels";
 import { StrategyDetail } from "../components/Strategy";
 import { Button, Card, DataBadge, ErrorNote, Field, NumberInput, Spinner } from "../components/ui";
 import { useMarket } from "../hooks/useMarket";
@@ -9,8 +12,14 @@ import { ago, daysTo, fmtDate, lvl } from "../lib/format";
 const fmt = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? "—" : x.toFixed(d));
 const fmtOI = (x: number | null) => (x === null ? "—" : x >= 1e5 ? `${(x / 1e5).toFixed(1)}L` : x.toLocaleString("en-IN"));
 
+interface BState { legs: LegIn[]; down: number; up: number; target: number | null; maxLots: number }
+const describeB = (a: BState | null, b: BState) => a === null ? "Original: starting point" : joinLabel([
+  ...describeLegs(a.legs, b.legs),
+  ...describeParams([["Range down", a.down, b.down], ["Range up", a.up, b.up], ["Target", a.target, b.target], ["Max lots", a.maxLots, b.maxLots]]),
+]);
+
 export default function Builder() {
-  const { builderLegs, setBuilderLegs, backTo, goBack } = useApp();
+  const { builderLegs, setBuilderLegs, builderMeta, backTo, goBack } = useApp();
   const [expiries, setExpiries] = useState<string[]>([]);
   const [expiry, setExpiry] = useState<string | null>(null);
   const { chain, chainError, status } = useMarket(expiry);
@@ -21,15 +30,51 @@ export default function Builder() {
   const [target, setTarget] = useState<number | null>(10000);
   const [rows, setRows] = useState(12);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [analysisKey, setAnalysisKey] = useState("");
+  const ver = useVersions<BState>("qd_versions_build");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
     api.expiries().then((e) => { setExpiries(e.expiries); setExpiry((x) => x ?? e.expiries[0] ?? null); }).catch((e) => setErr(String(e.message)));
   }, [status?.adapter]);
+  // coming back later: continue from the state that was shown last
   useEffect(() => {
-    if (builderLegs) { setLegs(builderLegs); setMaxLots((m) => Math.max(m, ...builderLegs.map((l) => Math.abs(l.lots)))); if (builderLegs[0]) setExpiry(builderLegs[0].expiry); setBuilderLegs(null); }
-  }, [builderLegs, setBuilderLegs]);
+    if (!builderLegs && ver.current) { const st = ver.current.state; setLegs(st.legs); setDown(st.down); setUp(st.up); setTarget(st.target); setMaxLots(st.maxLots); if (st.legs[0]) setExpiry(st.legs[0].expiry); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (!builderLegs) return;
+    const m = builderMeta;
+    const lots = Math.max(3, ...builderLegs.map((l) => Math.abs(l.lots)), ...(m?.original ?? []).map((l) => Math.abs(l.lots)));
+    if (m) {
+      // the Original is the strategy as it was BEFORE the hedge / suggestion was applied
+      ver.reset({ legs: m.original, down: m.params?.down ?? down, up: m.params?.up ?? up, target: m.params ? m.params.target : target, maxLots: Math.max(m.params?.maxLots ?? 3, lots) }, m.originalLabel);
+      if (m.appliedLabel) ver.setNote(m.appliedLabel);
+      if (m.params) { setDown(m.params.down); setUp(m.params.up); setTarget(m.params.target); }
+    }
+    setLegs(builderLegs); setMaxLots((x) => Math.max(m?.params?.maxLots ?? x, lots));
+    if (builderLegs[0]) setExpiry(builderLegs[0].expiry);
+    setBuilderLegs(null);
+  }, [builderLegs, setBuilderLegs]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // snapshot every settled change (legs or any parameter)
+  const bstate: BState = { legs, down, up, target, maxLots };
+  useEffect(() => {
+    if (!legs.length && !ver.items.length) return;
+    const t = setTimeout(() => ver.commit(bstate, describeB), 600);
+    return () => clearTimeout(t);
+  }, [JSON.stringify(bstate)]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!analysis || !analysisKey) return;
+    ver.annotate({ minProfit: analysis.min_profit_in_range, maxLoss: analysis.max_loss, unlimited: analysis.max_loss_unlimited, meets: analysis.target !== null ? analysis.meets_target : null, legs: analysis.legs.length }, analysisKey);
+  }, [analysis, analysisKey, ver.items.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const restore = (id: number) => {
+    const st = ver.restore(id);
+    if (!st) return;
+    setLegs(st.legs); setDown(st.down); setUp(st.up); setTarget(st.target); setMaxLots(st.maxLots);
+    if (st.legs[0]) setExpiry(st.legs[0].expiry);
+  };
 
   // evaluate whenever legs/range change (debounced)
   useEffect(() => {
@@ -38,7 +83,7 @@ export default function Builder() {
     setBusy(true);
     const t = setTimeout(() => {
       api.evaluate({ legs, down_pct: down, up_pct: up, target_profit: target, max_lots_per_strike: maxLots })
-        .then((a) => { if (!cancel) { setAnalysis(a); setErr(null); } })
+        .then((a) => { if (!cancel) { setAnalysis(a); setAnalysisKey(JSON.stringify({ legs, down, up, target, maxLots })); setErr(null); } })
         .catch((e) => !cancel && setErr(String(e.message)))
         .finally(() => !cancel && setBusy(false));
     }, 350);
@@ -107,9 +152,11 @@ export default function Builder() {
     return { cells: r === "C" ? cols : [...cols].reverse(), tag };
   };
 
-  const mapLegs = (add: { expiry: string; strike: number; right: Right; lots: number }[]) =>
+  const mapLegs = (add: { expiry: string; strike: number; right: Right; lots: number }[], title?: string) => {
+    ver.setNote(`Suggestion: ${title ?? "added legs"}`);
     setLegs((ls) => [...ls, ...add.filter((n) => !ls.some((l) => l.expiry === n.expiry && l.strike === n.strike && l.right === n.right))
       .map((n) => ({ expiry: n.expiry, strike: n.strike, right: n.right, lots: n.lots }))]);
+  };
 
   return (
     <div className="flex flex-col gap-4">
@@ -210,7 +257,9 @@ export default function Builder() {
             </p>
           )}
         </Card>
-        {analysis && <StrategyDetail a={analysis} onMap={mapLegs} onApplyHedge={(h) => setLegs((ls) => [...ls, { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }])} />}
+        <VersionHistory items={ver.items} currentId={ver.currentId} onRestore={restore} onClear={ver.clear}
+          describe={(st: BState) => `${st.legs.length} legs · ${st.down}% … +${st.up}% · target ${st.target ?? "none"} · max ${st.maxLots} lots`} />
+        {analysis && <StrategyDetail a={analysis} onMap={mapLegs} onApplyHedge={(h) => { ver.setNote(`Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E`); setLegs((ls) => [...ls, { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }]); }} />}
       </div>
     </div>
     </div>

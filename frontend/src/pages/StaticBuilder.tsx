@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from "react";
 import { api, type Analysis, type Right } from "../api";
 import { useApp } from "../App";
+import VersionHistory from "../components/VersionHistory";
+import { useVersions } from "../hooks/useVersions";
+import { describeLegs, describeParams, joinLabel } from "../lib/versionLabels";
 import { StrategySection } from "../components/Strategy";
 import { Button, Card, ErrorNote, Field, NumberInput, Spinner } from "../components/ui";
 import { bsPrice } from "../lib/bs";
@@ -28,6 +31,17 @@ const TEMPLATES: Record<string, [number, Right, "BUY" | "SELL"][]> = {
 
 let nextId = 1;
 
+interface SState { rows: Row[]; spot: number; expiry: string; lot: number; step: number; iv: number; down: number; up: number; target: number | null; maxLots: number }
+const rowLeg = (r: Row) => ({ strike: r.strike, right: r.right, lots: r.side === "BUY" ? r.lots : -r.lots, expiry: "" });
+const describeS = (a: SState | null, b: SState) => {
+  if (a === null) return "Original: starting point";
+  const parts = describeLegs(a.rows.map(rowLeg), b.rows.map(rowLeg));
+  const prem = b.rows.filter((r) => { const o = a.rows.find((x) => x.strike === r.strike && x.right === r.right); return o && o.premium !== r.premium; });
+  if (prem.length) parts.push(`Premium changed on ${prem.map((r) => `${r.strike} ${r.right}E`).join(", ")}`);
+  return joinLabel([...parts, ...describeParams([["Spot", a.spot, b.spot], ["Expiry", a.expiry, b.expiry], ["Lot size", a.lot, b.lot], ["IV", a.iv, b.iv],
+    ["Range down", a.down, b.down], ["Range up", a.up, b.up], ["Target", a.target, b.target], ["Max lots", a.maxLots, b.maxLots]])]);
+};
+
 /** Static strategy builder: type strikes and premiums yourself. Works with no market connection. */
 export default function StaticBuilder() {
   const { status } = useApp();
@@ -42,8 +56,10 @@ export default function StaticBuilder() {
   const [maxLots, setMaxLots] = useState(3);
   const [rows, setRows] = useState<Row[]>([]);
   const [a, setA] = useState<Analysis | null>(null);
+  const [aKey, setAKey] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const ver = useVersions<SState>("qd_versions_static");
 
   const atm = Math.round(spot / step) * step;
   const T = Math.max(daysTo(expiry), 0.01) / 365;
@@ -60,6 +76,28 @@ export default function StaticBuilder() {
     return rows.some((r) => { const k = `${r.strike}${r.right}`; if (seen.has(k)) return true; seen.add(k); return false; });
   }, [rows]);
 
+  // continue from the last shown state after a reload
+  useEffect(() => {
+    const st = ver.current?.state;
+    if (st) { setRows(st.rows); setSpot(st.spot); setExpiry(st.expiry); setLot(st.lot); setStep(st.step); setIv(st.iv); setDown(st.down); setUp(st.up); setTarget(st.target); setMaxLots(st.maxLots); nextId = Math.max(nextId, ...st.rows.map((r) => r.id + 1)); }
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const sstate: SState = { rows, spot, expiry, lot, step, iv, down, up, target, maxLots };
+  useEffect(() => {
+    if (!rows.length && !ver.items.length) return;
+    const t = setTimeout(() => ver.commit(sstate, describeS), 600);
+    return () => clearTimeout(t);
+  }, [JSON.stringify(sstate)]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!a || !aKey) return;
+    ver.annotate({ minProfit: a.min_profit_in_range, maxLoss: a.max_loss, unlimited: a.max_loss_unlimited, meets: a.target !== null ? a.meets_target : null, legs: a.legs.length }, aKey);
+  }, [a, aKey, ver.items.length]); // eslint-disable-line react-hooks/exhaustive-deps
+  const restore = (id: number) => {
+    const st = ver.restore(id);
+    if (!st) return;
+    setRows(st.rows); setSpot(st.spot); setExpiry(st.expiry); setLot(st.lot); setStep(st.step); setIv(st.iv); setDown(st.down); setUp(st.up); setTarget(st.target); setMaxLots(st.maxLots);
+  };
+
   useEffect(() => {
     if (!ready || dupes) { setA(null); return; }
     let cancel = false;
@@ -68,7 +106,7 @@ export default function StaticBuilder() {
       api.analyzeStatic({
         legs: rows.map((r) => ({ expiry, strike: r.strike, right: r.right, lots: r.side === "BUY" ? r.lots : -r.lots, entry_price: r.premium, iv: iv / 100 })),
         reference_spot: spot, lot_size: lot, down_pct: down, up_pct: up, target_profit: target, max_lots_per_strike: maxLots,
-      }).then((x) => { if (!cancel) { setA(x); setErr(null); } })
+      }).then((x) => { if (!cancel) { setA(x); setAKey(JSON.stringify({ rows, spot, expiry, lot, step, iv, down, up, target, maxLots })); setErr(null); } })
         .catch((e) => !cancel && setErr(String(e.message)))
         .finally(() => !cancel && setBusy(false));
     }, 350);
@@ -144,11 +182,13 @@ export default function StaticBuilder() {
         {!ready && rows.length > 0 && !dupes && <p className="mt-2 text-sm text-[var(--warn-ink)]">Enter a premium for every leg to see the payoff.</p>}
       </Card>
 
+      <VersionHistory items={ver.items} currentId={ver.currentId} onRestore={restore} onClear={ver.clear}
+        describe={(st: SState) => `${st.rows.length} legs · spot ${st.spot} · ${st.down}% … +${st.up}% · target ${st.target ?? "none"}`} />
       {a && (
         <StrategySection
           a={a} title="Your static strategy" lotSize={lot}
-          onMap={(add) => setRows((rs) => [...rs, ...add.filter((n) => !rs.some((r) => r.strike === n.strike && r.right === n.right)).map((n) => ({ id: nextId++, side: (n.lots > 0 ? "BUY" : "SELL") as "BUY" | "SELL", right: n.right, strike: n.strike, lots: Math.abs(n.lots), premium: n.price }))])}
-          onApplyHedge={(h) => setRows((rs) => [...rs, { id: nextId++, side: "BUY", right: h.right, strike: h.strike, lots: h.lots, premium: h.price }])}
+          onMap={(add, title) => { ver.setNote(`Suggestion: ${title ?? "added legs"}`); setRows((rs) => [...rs, ...add.filter((n) => !rs.some((r) => r.strike === n.strike && r.right === n.right)).map((n) => ({ id: nextId++, side: (n.lots > 0 ? "BUY" : "SELL") as "BUY" | "SELL", right: n.right, strike: n.strike, lots: Math.abs(n.lots), premium: n.price }))]); }}
+          onApplyHedge={(h) => { ver.setNote(`Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E`); setRows((rs) => [...rs, { id: nextId++, side: "BUY", right: h.right, strike: h.strike, lots: h.lots, premium: h.price }]); }}
         />
       )}
     </div>

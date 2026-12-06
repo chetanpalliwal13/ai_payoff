@@ -21,6 +21,12 @@ const PAGES: { id: Page; label: string; hint: string }[] = [
   { id: "connect", label: "Connect", hint: "IBKR TWS connection, costs, audit" },
 ];
 
+/** What the builder should record as its Original (before any hedge/suggestion) and how to name the applied step. */
+export interface BuilderMeta {
+  original: LegIn[]; originalLabel: string; appliedLabel?: string;
+  params?: { down: number; up: number; target: number | null; maxLots: number };
+}
+
 interface AppState {
   status: AdapterStatus | null;
   go: (p: Page) => void;
@@ -30,7 +36,8 @@ interface AppState {
   setBuilderLegs: (l: LegIn[] | null) => void;
   /** page to return to from the builder (e.g. the results the legs were mapped from) */
   backTo: Page | null;
-  mapToBuilder: (legs: LegIn[], from: Page) => void;
+  mapToBuilder: (legs: LegIn[], from: Page, meta?: BuilderMeta) => void;
+  builderMeta: BuilderMeta | null;
   goBack: () => void;
 }
 const Ctx = createContext<AppState>(null as unknown as AppState);
@@ -55,8 +62,9 @@ export default function App() {
   useEffect(() => { const f = () => setPage(readHash()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
   const go = (p: Page) => { location.hash = p; setPage(p); };
-  const mapToBuilder = (legs: LegIn[], from: Page) => {
-    scrollAt.current = window.scrollY; setBackTo(from); setBuilderLegs(legs); go("build"); window.scrollTo(0, 0);
+  const [builderMeta, setBuilderMeta] = useState<BuilderMeta | null>(null);
+  const mapToBuilder = (legs: LegIn[], from: Page, meta?: BuilderMeta) => {
+    scrollAt.current = window.scrollY; setBackTo(from); setBuilderMeta(meta ?? null); setBuilderLegs(legs); go("build"); window.scrollTo(0, 0);
   };
   const goBack = () => {
     const to = backTo ?? "plan"; setBackTo(null); go(to);
@@ -65,7 +73,7 @@ export default function App() {
   };
 
   return (
-    <Ctx.Provider value={{ status, go, planRange, setPlanRange, builderLegs, setBuilderLegs, backTo, mapToBuilder, goBack }}>
+    <Ctx.Provider value={{ status, go, planRange, setPlanRange, builderLegs, setBuilderLegs, backTo, mapToBuilder, builderMeta, goBack }}>
       <div className="flex min-h-full flex-col">
         <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--surface)_80%,transparent)] backdrop-blur-xl">
           <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
