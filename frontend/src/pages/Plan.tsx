@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
-import { api, type HistoryReport, type OptimizeRequest, type OptimizeResult } from "../api";
+import { api, riskOf, type HistoryReport, type OptimizeRequest, type OptimizeResult } from "../api";
 import { useApp } from "../App";
+import { pickBest } from "../lib/best";
 import { StrategySection } from "../components/Strategy";
 import { Button, Card, DataBadge, ErrorNote, Field, NumberInput, Segmented, Spinner, Toggle } from "../components/ui";
 import { daysTo, fmtDate, inr, lvl, pct } from "../lib/format";
@@ -69,6 +70,14 @@ export default function Plan() {
       down_pct: h ? Math.round(h.down_pct * 4) / 4 : d.down, up_pct: h ? Math.round(h.up_pct * 4) / 4 : d.up,
     }));
   };
+
+  // the best strategy on risk among the five shown (uses the combo currently selected in each slot)
+  const shown = res ? res.slots.filter((s) => s.strategy).map((s) => {
+    const list = [s.strategy!, ...(s.strategy!.combos ?? [])];
+    return { rank: s.rank, a: list[Math.min(comboSel[s.rank] ?? 0, list.length - 1)] };
+  }) : [];
+  const bestPick = pickBest(shown.map((x) => riskOf(x.a)));
+  const bestRank = bestPick ? shown[bestPick.index].rank : null;
 
   const run = async () => {
     setBusy(true); setErr(null);
@@ -209,12 +218,13 @@ export default function Plan() {
               {res.slots.map((s) => (
                 <a key={s.rank} href={`#strategy-${s.rank}`}
                   onClick={(e) => { e.preventDefault(); if (s.strategy) setOpenSet((o) => new Set(o).add(s.rank)); setTimeout(() => document.getElementById(`strategy-${s.rank}`)?.scrollIntoView({ behavior: "smooth" }), 50); }}
-                  className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm transition hover:bg-[var(--surface-2)] ${s.strategy ? "" : "opacity-50"}`}>
+                  className={`flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm transition hover:bg-[var(--surface-2)] ${s.strategy ? "" : "opacity-50"} ${s.rank === bestRank ? "border-2 border-[var(--good)] bg-[var(--good-fill)]" : ""}`}>
                   <span className={`flex h-6 w-6 items-center justify-center rounded-lg text-xs font-bold text-white ${s.rank === 5 ? "bg-[var(--bad)]" : "brand-gradient"}`}>{s.rank}</span>
-                  <span className="font-medium">{s.strategy?.name ?? "—"}</span>
+                  <span className="font-medium">{s.rank === bestRank && <span className="mr-1 text-[var(--good-ink)]" title={`Best on risk: ${bestPick?.reason}`}>★</span>}{s.strategy?.name ?? "—"}</span>
                   {s.strategy && <span className={`num ${s.strategy.min_profit_in_range >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>{inr(s.strategy.min_profit_in_range)}</span>}
                 </a>
               ))}
+              {bestRank !== null && <span className="ml-auto pr-2 text-xs text-[var(--ink-2)]"><span className="text-[var(--good-ink)]">★</span> best on risk: #{bestRank}</span>}
             </nav>
             {res.notes.length > 0 && (
               <details className="text-sm text-[var(--ink-2)]"><summary className="cursor-pointer">Data notes ({res.notes.length})</summary><ul className="mt-1 list-disc pl-5">{res.notes.map((n, i) => <li key={i}>{n}</li>)}</ul></details>
@@ -231,7 +241,7 @@ export default function Plan() {
               const toLegs = (an: typeof cur) => an.legs.map((l) => ({ expiry: l.expiry, strike: l.strike, right: l.right, lots: l.side === "BUY" ? l.lots : -l.lots }));
               return (
                 <StrategySection
-                  key={s.rank} id={`strategy-${s.rank}`} a={cur} rank={s.rank} title={s.title} flag={s.flag}
+                  key={s.rank} id={`strategy-${s.rank}`} a={cur} rank={s.rank} title={s.title} flag={s.flag} best={s.rank === bestRank ? bestPick!.reason : undefined}
                   collapsible open={openSet.has(s.rank)} onToggle={() => toggleOpen(s.rank)}
                   combos={list} comboIdx={idx} onCombo={(i) => setComboSel((c) => ({ ...c, [s.rank]: i }))}
                   onEdit={() => mapToBuilder(toLegs(cur), "plan", meta(s.rank, cur))}

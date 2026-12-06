@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import type { RiskMetrics } from "../lib/best";
 
-export interface VersionSummary { minProfit: number; maxLoss: number | null; unlimited: boolean; meets: boolean | null; legs: number }
+export interface VersionSummary extends RiskMetrics { legs: number }
 export interface Version<S> { id: number; at: number; label: string; state: S; original?: boolean; summary?: VersionSummary }
 
 const MAX_KEPT = 60;   // the Original is always kept in addition
@@ -12,7 +13,7 @@ const MAX_KEPT = 60;   // the Original is always kept in addition
  *   - restoring an entry sets the builder back to exactly that state; nothing is ever deleted by a restore
  * Stored in localStorage so it survives a page reload.
  */
-export function useVersions<S>(storageKey: string) {
+export function useVersions<S>(storageKey: string, fetchSummary?: (state: S) => Promise<VersionSummary | null>) {
   const [items, setItems] = useState<Version<S>[]>(() => {
     try { return JSON.parse(localStorage.getItem(storageKey) ?? "[]") as Version<S>[]; } catch { return []; }
   });
@@ -74,6 +75,20 @@ export function useVersions<S>(storageKey: string) {
       return changed ? out : its;
     });
   }, []);
+
+  /** Steps that were never shown get their numbers computed in the background, one at a time, so they can be compared. */
+  const tried = useRef(new Set<number>());
+  const busy = useRef(false);
+  useEffect(() => {
+    if (!fetchSummary || busy.current) return;
+    const next = items.find((v) => !v.summary && !tried.current.has(v.id) && v.id !== currentId);
+    if (!next) return;
+    busy.current = true; tried.current.add(next.id);
+    fetchSummary(next.state)
+      .then((sm) => { if (sm) setItems((its) => its.map((v) => (v.id === next.id && !v.summary ? { ...v, summary: sm } : v))); })
+      .catch(() => { /* leave it unscored */ })
+      .finally(() => { busy.current = false; setItems((its) => [...its]); });
+  }, [items, currentId, fetchSummary]);
 
   /** Drop every step except the Original and the state currently shown. */
   const clear = useCallback(() => {

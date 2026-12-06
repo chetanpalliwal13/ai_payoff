@@ -1,4 +1,5 @@
 // Typed client for the QuantDrift FastAPI backend. All calls go through the Vite proxy (/api, /ws).
+import type { RiskMetrics } from "./lib/best";
 
 export type DataStatus = "LIVE" | "DELAYED" | "FROZEN" | "STALE" | "REPLAY" | "MOCK" | "UNAVAILABLE";
 export type Right = "C" | "P";
@@ -209,3 +210,9 @@ export interface Repairs {
   floor: number; before: RepairState; pool: Record<string, RepairSuggestion>;
   max_loss: string[]; levels: Record<string, string[]>; note: string;
 }
+
+export const riskOf = (a: Analysis): RiskMetrics => ({
+  meets: a.target !== null ? a.meets_target : null, naked: a.naked, unlimited: a.max_loss_unlimited,
+  minProfit: a.min_profit_in_range, maxLoss: a.max_loss, rewardRisk: a.reward_risk, returnOnMargin: a.return_on_margin,
+});
+export const summaryOf = (a: Analysis) => ({ ...riskOf(a), legs: a.legs.length });

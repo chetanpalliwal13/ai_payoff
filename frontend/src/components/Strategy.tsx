@@ -202,12 +202,14 @@ function Section({ title, children, right }: { title: string; children: React.Re
 }
 
 /** One strategy, fully explained: name, summary, key numbers, payoff explorer, orders, costs, hedges, stress. */
-export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, onMap, lotSize, id, combos, comboIdx = 0, onCombo, collapsible, open: openProp, onToggle }: {
+export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, onMap, lotSize, id, combos, comboIdx = 0, onCombo, collapsible, open: openProp, onToggle, best }: {
   a: Analysis; rank?: number; title?: string; flag?: string | null; onEdit?: () => void;
   onApplyHedge?: (leg: HedgeLeg) => void; onMap?: (add: RepairLeg[], title?: string) => void; lotSize?: number; id?: string;
   combos?: Analysis[]; comboIdx?: number; onCombo?: (i: number) => void;
   /** accordion mode: header + summary + key numbers always visible, the rest folds away */
   collapsible?: boolean; open?: boolean; onToggle?: () => void;
+  /** set on the strategy that is best on risk; the text says why */
+  best?: string;
 }) {
   const [openState, setOpenState] = useState(false);
   const open = !collapsible || (openProp ?? openState);
@@ -231,7 +233,7 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
   };
   const be = a.breakevens.map((b) => `${lvl(b.level)} (${pct(b.pct)})`).join(" · ") || "none";
   return (
-    <article id={id} className={`card fade-in scroll-mt-24 ${naked ? "border-2 border-[var(--bad)]" : ""}`}>
+    <article id={id} className={`card fade-in scroll-mt-24 ${naked ? "border-2 border-[var(--bad)]" : best ? "border-2 border-[var(--good)] shadow-lg" : ""}`}>
       {/* header */}
       <header
         className={`flex flex-wrap items-center gap-4 rounded-t-[inherit] px-6 py-5 ${naked ? "bg-[var(--bad-fill)]" : "hero-bg"} ${collapsible ? "cursor-pointer select-none" : ""}`}
@@ -241,7 +243,7 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
           <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-2xl font-bold text-white shadow-md ${naked ? "bg-[var(--bad)]" : "brand-gradient"}`}>#{rank}</div>
         )}
         <div className="min-w-0 flex-1">
-          {title && <div className="text-sm font-semibold uppercase tracking-wide text-[var(--ink-2)]">{title}</div>}
+          {title && <div className="text-sm font-semibold uppercase tracking-wide text-[var(--ink-2)]">{best && <span className="mr-2 rounded-md bg-[var(--good)] px-2 py-0.5 text-xs font-bold normal-case text-white">★ BEST ON RISK</span>}{title}</div>}
           <h2 className="text-2xl font-semibold tracking-tight">{a.name}</h2>
           <div className="num text-sm text-[var(--ink-2)]">{a.legs.length} legs · expiry {a.expiries.join(", ")} · spot {lvl(a.reference_spot)}</div>
         </div>
@@ -271,6 +273,7 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
             ))}
           </div>
         )}
+        {best && <div className="rounded-xl border border-[var(--good)] bg-[var(--good-fill)] px-4 py-2 text-sm"><b className="text-[var(--good-ink)]">★ Best on risk:</b> {best}.</div>}
         <p className="text-base leading-relaxed">{a.summary}</p>
 
         {/* key numbers */}

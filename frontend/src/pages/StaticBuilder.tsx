@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, type Analysis, type Right } from "../api";
+import { api, summaryOf, type Analysis, type Right } from "../api";
 import { useApp } from "../App";
 import VersionHistory from "../components/VersionHistory";
 import { useVersions } from "../hooks/useVersions";
@@ -33,6 +33,14 @@ let nextId = 1;
 
 interface SState { rows: Row[]; spot: number; expiry: string; lot: number; step: number; iv: number; down: number; up: number; target: number | null; maxLots: number }
 const rowLeg = (r: Row) => ({ strike: r.strike, right: r.right, lots: r.side === "BUY" ? r.lots : -r.lots, expiry: "" });
+const fetchS = (st: SState) => {
+  const names = new Set<string>();
+  if (!st.rows.length || st.rows.some((r) => r.premium === null || names.has(`${r.strike}${r.right}`) || !names.add(`${r.strike}${r.right}`))) return Promise.resolve(null);
+  return api.analyzeStatic({
+    legs: st.rows.map((r) => ({ expiry: st.expiry, strike: r.strike, right: r.right, lots: r.side === "BUY" ? r.lots : -r.lots, entry_price: r.premium, iv: st.iv / 100 })),
+    reference_spot: st.spot, lot_size: st.lot, down_pct: st.down, up_pct: st.up, target_profit: st.target, max_lots_per_strike: st.maxLots,
+  }).then(summaryOf);
+};
 const describeS = (a: SState | null, b: SState) => {
   if (a === null) return "Original: starting point";
   const parts = describeLegs(a.rows.map(rowLeg), b.rows.map(rowLeg));
@@ -59,7 +67,7 @@ export default function StaticBuilder() {
   const [aKey, setAKey] = useState("");
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const ver = useVersions<SState>("qd_versions_static");
+  const ver = useVersions<SState>("qd_versions_static", fetchS);
 
   const atm = Math.round(spot / step) * step;
   const T = Math.max(daysTo(expiry), 0.01) / 365;
@@ -90,7 +98,7 @@ export default function StaticBuilder() {
   }, [JSON.stringify(sstate)]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!a || !aKey) return;
-    ver.annotate({ minProfit: a.min_profit_in_range, maxLoss: a.max_loss, unlimited: a.max_loss_unlimited, meets: a.target !== null ? a.meets_target : null, legs: a.legs.length }, aKey);
+    ver.annotate(summaryOf(a), aKey);
   }, [a, aKey, ver.items.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const restore = (id: number) => {
     const st = ver.restore(id);

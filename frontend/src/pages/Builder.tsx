@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api, type Analysis, type LegIn, type OptionQuote, type Right } from "../api";
+import { api, summaryOf, type Analysis, type LegIn, type OptionQuote, type Right } from "../api";
 import { useApp } from "../App";
 import VersionHistory from "../components/VersionHistory";
 import { useVersions } from "../hooks/useVersions";
@@ -18,6 +18,9 @@ const describeB = (a: BState | null, b: BState) => a === null ? "Original: start
   ...describeParams([["Range down", a.down, b.down], ["Range up", a.up, b.up], ["Target", a.target, b.target], ["Max lots", a.maxLots, b.maxLots]]),
 ]);
 
+const fetchB = (st: BState) =>
+  api.evaluate({ legs: st.legs, down_pct: st.down, up_pct: st.up, target_profit: st.target, max_lots_per_strike: st.maxLots }).then(summaryOf);
+
 export default function Builder() {
   const { builderLegs, setBuilderLegs, builderMeta, backTo, goBack } = useApp();
   const [expiries, setExpiries] = useState<string[]>([]);
@@ -31,7 +34,7 @@ export default function Builder() {
   const [rows, setRows] = useState(12);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [analysisKey, setAnalysisKey] = useState("");
-  const ver = useVersions<BState>("qd_versions_build");
+  const ver = useVersions<BState>("qd_versions_build", fetchB);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -67,7 +70,7 @@ export default function Builder() {
   }, [JSON.stringify(bstate)]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!analysis || !analysisKey) return;
-    ver.annotate({ minProfit: analysis.min_profit_in_range, maxLoss: analysis.max_loss, unlimited: analysis.max_loss_unlimited, meets: analysis.target !== null ? analysis.meets_target : null, legs: analysis.legs.length }, analysisKey);
+    ver.annotate(summaryOf(analysis), analysisKey);
   }, [analysis, analysisKey, ver.items.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const restore = (id: number) => {
     const st = ver.restore(id);
