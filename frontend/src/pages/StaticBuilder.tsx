@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, summaryOf, type Analysis, type Right } from "../api";
 import { useApp } from "../App";
 import VersionHistory from "../components/VersionHistory";
+import AllLegsLots from "../components/AllLegsLots";
 import { useVersions } from "../hooks/useVersions";
 import { describeLegs, describeParams, joinLabel } from "../lib/versionLabels";
 import { StrategySection } from "../components/Strategy";
@@ -177,7 +178,11 @@ export default function StaticBuilder() {
             </div>
           </div>
         )}
-        <div className={`mt-4 overflow-x-auto ${rows.length === 0 ? "hidden" : ""}`}>
+        <div className="mt-4"><AllLegsLots lots={rows.map((r) => r.lots)} maxLots={maxLots} onStep={(d) => {
+          ver.setNote(`All legs ${d > 0 ? "+" : "−"}1 lot`);
+          setRows((rs) => rs.map((r) => ({ ...r, lots: Math.min(maxLots, Math.max(1, r.lots + d)), manual: true })));
+        }} /></div>
+        <div className={`overflow-x-auto ${rows.length === 0 ? "hidden" : ""}`}>
           <table className="num w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-[var(--ink-2)]"><th className="py-1">Buy / Sell</th><th>Type</th><th>Strike</th><th>Lots</th><th>Premium (₹ per unit)</th><th>Model estimate</th><th /></tr>

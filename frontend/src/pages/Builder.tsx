@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { api, summaryOf, type Analysis, type LegIn, type OptionQuote, type Right } from "../api";
 import { useApp } from "../App";
 import VersionHistory from "../components/VersionHistory";
+import AllLegsLots from "../components/AllLegsLots";
 import { useVersions } from "../hooks/useVersions";
 import { describeLegs, describeParams, joinLabel } from "../lib/versionLabels";
 import ManualLegForm from "../components/ManualLegForm";
@@ -252,6 +253,11 @@ export default function Builder() {
             ))}
           </div>
           {legs.length === 0 && <p className="py-3 text-sm text-[var(--ink-2)]">No legs yet. Pick a quick start or click prices in the chain.</p>}
+          <AllLegsLots lots={legs.map((l) => Math.abs(l.lots))} maxLots={maxLots} onStep={(d) => {
+            touch(...legs.map(legKey));
+            ver.setNote(`All legs ${d > 0 ? "+" : "−"}1 lot`);
+            setLegs((ls) => ls.map((x) => ({ ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.max(1, Math.abs(x.lots) + d)) })));
+          }} />
           {legs.map((l, i) => (
             <div key={`${l.expiry}${l.strike}${l.right}`} className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] py-2 text-sm">
               <button onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: -x.lots } : x))); }}
