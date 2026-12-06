@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { Analysis, RepairLeg, RepairSuggestion } from "../api";
 import { inr } from "../lib/format";
 import { Button } from "./ui";
@@ -67,21 +68,59 @@ export function RepairList({ a, keyName, ids, onMap, heading }: {
   );
 }
 
-/** Hover (or click to pin) popover anchored to a table row. */
+/** Click-to-open popover state for a table row. It stays open until Close (or Esc) is used; clicking another row switches it. */
 export function useRowPopover() {
-  const [state, setState] = useState<{ key: string; top: number; pinned: boolean } | null>(null);
-  const timer = useRef<number | undefined>(undefined);
-  const hold = () => window.clearTimeout(timer.current);
-  const leave = () => { hold(); timer.current = window.setTimeout(() => setState((s) => (s?.pinned ? s : null)), 250); };
-  const enter = (key: string, el: HTMLElement) => {
-    hold();
-    setState((s) => (s?.pinned && s.key !== key ? s : { key, top: el.offsetTop + el.offsetHeight, pinned: !!(s?.pinned && s.key === key) }));
-  };
-  const toggle = (key: string, el: HTMLElement) =>
-    setState((s) => (s?.pinned && s.key === key ? null : { key, top: el.offsetTop + el.offsetHeight, pinned: true }));
+  const [state, setState] = useState<{ key: string; el: HTMLElement } | null>(null);
+  const toggle = (key: string, el: HTMLElement) => setState((s) => (s?.key === key ? null : { key, el }));
   const close = () => setState(null);
-  useEffect(() => () => window.clearTimeout(timer.current), []);
-  return { state, enter, leave, hold, toggle, close };
+  return { state, toggle, close };
+}
+
+/** Panel anchored to an element, always fully inside the window: opens below the anchor when there is room,
+ *  otherwise above it, and scrolls inside itself when it is taller than the space available. */
+export function FloatingPanel({ anchor, onClose, children }: { anchor: HTMLElement; onClose: () => void; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [pos, setPos] = useState<{ top: number; left: number; width: number; maxH: number } | null>(null);
+
+  useLayoutEffect(() => {
+    const place = () => {
+      const panel = ref.current;
+      if (!panel) return;
+      const r = anchor.getBoundingClientRect();
+      const vw = window.innerWidth, vh = window.innerHeight, pad = 12;
+      const width = Math.min(760, vw - 2 * pad);
+      const left = Math.max(pad, Math.min(r.right - width, vw - width - pad));
+      const h = panel.scrollHeight;
+      const below = vh - r.bottom - pad, above = r.top - pad;
+      let top: number, maxH: number;
+      if (h <= below) { top = r.bottom + 6; maxH = below - 6; }
+      else if (h <= above) { top = r.top - h - 6; maxH = above - 6; }
+      else if (below >= above) { top = r.bottom + 6; maxH = below - 6; }
+      else { maxH = above - 6; top = pad; }
+      setPos({ top: Math.max(pad, top), left, width, maxH: Math.max(160, maxH) });
+    };
+    place();
+    window.addEventListener("scroll", place, true);
+    window.addEventListener("resize", place);
+    const ro = new ResizeObserver(place);
+    if (ref.current) ro.observe(ref.current);
+    return () => { window.removeEventListener("scroll", place, true); window.removeEventListener("resize", place); ro.disconnect(); };
+  }, [anchor]);
+
+  useEffect(() => {
+    const k = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
+    window.addEventListener("keydown", k);
+    return () => window.removeEventListener("keydown", k);
+  }, [onClose]);
+
+  return createPortal(
+    <div ref={ref} role="dialog" aria-label="Suggestions"
+      className="fixed z-[60] overflow-y-auto rounded-2xl border-2 border-[var(--accent)] bg-[var(--surface)] p-4 shadow-2xl fade-in"
+      style={{ top: pos?.top ?? 0, left: pos?.left ?? 0, width: pos?.width ?? 720, maxHeight: pos?.maxH ?? "80vh", visibility: pos ? "visible" : "hidden" }}>
+      {children}
+    </div>,
+    document.body,
+  );
 }
 
 /** Max-loss suggestion links: Sug1 … Sug5, each shows what the maximum loss becomes. */

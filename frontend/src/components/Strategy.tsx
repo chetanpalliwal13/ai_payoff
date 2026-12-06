@@ -2,7 +2,7 @@ import { useState } from "react";
 import { api, toPricedLegs, type Analysis, type RepairLeg } from "../api";
 import { inr, lvl, pct } from "../lib/format";
 import Explorer from "./Explorer";
-import { MaxLossSugs, RepairList, useRowPopover } from "./Repairs";
+import { FloatingPanel, MaxLossSugs, RepairList, useRowPopover } from "./Repairs";
 import { Button, DataBadge, Pill, Stat } from "./ui";
 
 export function NakedWarning({ a }: { a: Analysis }) {
@@ -109,7 +109,6 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
               const loss = row.expiry_pnl < 0;
               return (
                 <tr key={row.pct} className={`border-t border-[var(--line)] ${loss && r ? "cursor-pointer hover:bg-[var(--surface-2)]" : ""} ${pop.state?.key === key ? "bg-[var(--surface-2)]" : ""}`}
-                  onMouseEnter={(e) => loss && r && pop.enter(key, e.currentTarget)} onMouseLeave={pop.leave}
                   onClick={(e) => loss && r && pop.toggle(key, e.currentTarget)}>
                   <td className="py-1.5">{pct(row.pct, 0)}</td><td>{lvl(row.nifty)}</td>
                   {[row.expiry_pnl, row.mtm_now_pnl, row.mtm_now_iv_plus5].map((v, i) => (
@@ -125,16 +124,15 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
         </table>
       </div>
       {pop.state && open && r && (
-        <div className="absolute right-0 z-30 w-[min(720px,100%)] rounded-2xl border border-[var(--accent)] bg-[var(--surface)] p-4 shadow-2xl fade-in"
-          style={{ top: pop.state.top + 4 }} onMouseEnter={pop.hold} onMouseLeave={pop.leave}>
+        <FloatingPanel anchor={pop.state.el} onClose={pop.close}>
           <div className="mb-2 flex items-start justify-between gap-3">
-            <div className="text-xs text-[var(--ink-2)]">{pop.state.pinned ? "Pinned. Click the row again or Close to dismiss." : "Click the row to pin this window."}</div>
-            <Button kind="ghost" onClick={pop.close}>Close</Button>
+            <div className="text-xs text-[var(--ink-2)]">Stays open until you press Close. Click another row to switch.</div>
+            <Button kind="primary" onClick={pop.close}>Close ✕</Button>
           </div>
           <RepairList a={a} keyName={pop.state.key} ids={r.levels[pop.state.key] ?? []}
             onMap={onMap ? (add) => { pop.close(); onMap(add); } : undefined}
             heading={<>If NIFTY goes {pct(open.pct, 0)} to {lvl(open.nifty)}: you lose {inr(open.expiry_pnl)}. Ways to cut it:</>} />
-        </div>
+        </FloatingPanel>
       )}
     </div>
   );
@@ -300,7 +298,7 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
         )}
 
         <Section title="Stress test" right={<Button kind="ghost" onClick={() => setShowStress((v) => !v)}>{showStress ? "Hide" : "Show"}</Button>}>
-          {showStress ? <StressTable a={a} onMap={onMap} /> : <p className="text-sm text-[var(--ink-2)]">P&amp;L at −15% … +15% at expiry and if it happened today. Hover a losing row for ways to reduce the loss. Net delta {a.greeks.delta_units} units · theta {inr(a.greeks.theta_per_day)}/day.</p>}
+          {showStress ? <StressTable a={a} onMap={onMap} /> : <p className="text-sm text-[var(--ink-2)]">P&amp;L at −15% … +15% at expiry and if it happened today. Click a losing row for ways to reduce the loss. Net delta {a.greeks.delta_units} units · theta {inr(a.greeks.theta_per_day)}/day.</p>}
         </Section>
 
         {a.validation && (
