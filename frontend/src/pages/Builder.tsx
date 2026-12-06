@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, summaryOf, type Analysis, type LegIn, type OptionQuote, type Right } from "../api";
 import { useApp } from "../App";
 import VersionHistory from "../components/VersionHistory";
 import { useVersions } from "../hooks/useVersions";
 import { describeLegs, describeParams, joinLabel } from "../lib/versionLabels";
+import ManualLegForm from "../components/ManualLegForm";
 import { StrategyDetail } from "../components/Strategy";
 import { Button, Card, DataBadge, ErrorNote, Field, NumberInput, Spinner } from "../components/ui";
 import { useMarket } from "../hooks/useMarket";
@@ -12,12 +13,14 @@ import { ago, daysTo, fmtDate, lvl } from "../lib/format";
 const fmt = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? "—" : x.toFixed(d));
 const fmtOI = (x: number | null) => (x === null ? "—" : x >= 1e5 ? `${(x / 1e5).toFixed(1)}L` : x.toLocaleString("en-IN"));
 
-interface BState { legs: LegIn[]; down: number; up: number; target: number | null; maxLots: number }
+interface BState { legs: LegIn[]; down: number; up: number; target: number | null; maxLots: number; manual?: string[] }
+const legKey = (l: { expiry: string; strike: number; right: string }) => `${l.expiry}|${l.strike}|${l.right}`;
 const describeB = (a: BState | null, b: BState) => a === null ? "Original: starting point" : joinLabel([
   ...describeLegs(a.legs, b.legs),
   ...describeParams([["Range down", a.down, b.down], ["Range up", a.up, b.up], ["Target", a.target, b.target], ["Max lots", a.maxLots, b.maxLots]]),
 ]);
 
+const normB = (st: BState): BState => ({ ...st, manual: st.manual ?? [] });
 const fetchB = (st: BState) =>
   api.evaluate({ legs: st.legs, down_pct: st.down, up_pct: st.up, target_profit: st.target, max_lots_per_strike: st.maxLots }).then(summaryOf);
 
@@ -34,7 +37,12 @@ export default function Builder() {
   const [rows, setRows] = useState(12);
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [analysisKey, setAnalysisKey] = useState("");
-  const ver = useVersions<BState>("qd_versions_build", fetchB);
+  const [manual, setManual] = useState<string[]>([]);
+  const [tick, setTick] = useState(0);
+  const force = useRef(false);
+  const [okAt, setOkAt] = useState<number | null>(null);
+  const touch = (...keys: string[]) => setManual((m) => [...new Set([...m, ...keys])]);
+  const ver = useVersions<BState>("qd_versions_build", fetchB, normB);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -43,7 +51,7 @@ export default function Builder() {
   }, [status?.adapter]);
   // coming back later: continue from the state that was shown last
   useEffect(() => {
-    if (!builderLegs && ver.current) { const st = ver.current.state; setLegs(st.legs); setDown(st.down); setUp(st.up); setTarget(st.target); setMaxLots(st.maxLots); if (st.legs[0]) setExpiry(st.legs[0].expiry); }
+    if (!builderLegs && ver.current) { const st = ver.current.state; setLegs(st.legs); setDown(st.down); setUp(st.up); setTarget(st.target); setMaxLots(st.maxLots); setManual(st.manual ?? []); if (st.legs[0]) setExpiry(st.legs[0].expiry); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -56,13 +64,13 @@ export default function Builder() {
       if (m.appliedLabel) ver.setNote(m.appliedLabel);
       if (m.params) { setDown(m.params.down); setUp(m.params.up); setTarget(m.params.target); }
     }
-    setLegs(builderLegs); setMaxLots((x) => Math.max(m?.params?.maxLots ?? x, lots));
+    setManual([]); setLegs(builderLegs); setMaxLots((x) => Math.max(m?.params?.maxLots ?? x, lots));
     if (builderLegs[0]) setExpiry(builderLegs[0].expiry);
     setBuilderLegs(null);
   }, [builderLegs, setBuilderLegs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // snapshot every settled change (legs or any parameter)
-  const bstate: BState = { legs, down, up, target, maxLots };
+  const bstate: BState = { legs, down, up, target, maxLots, manual };
   useEffect(() => {
     if (!legs.length && !ver.items.length) return;
     const t = setTimeout(() => ver.commit(bstate, describeB), 600);
@@ -75,9 +83,14 @@ export default function Builder() {
   const restore = (id: number) => {
     const st = ver.restore(id);
     if (!st) return;
-    setLegs(st.legs); setDown(st.down); setUp(st.up); setTarget(st.target); setMaxLots(st.maxLots);
+    setLegs(st.legs); setDown(st.down); setUp(st.up); setTarget(st.target); setMaxLots(st.maxLots); setManual(st.manual ?? []);
     if (st.legs[0]) setExpiry(st.legs[0].expiry);
   };
+
+  const originalItem = ver.items.find((v) => v.original) ?? null;
+  const isOriginalShown = originalItem !== null && ver.currentId === originalItem.id;
+  const fromPlan = !!originalItem?.label.includes("from Plan");
+  const recalc = () => { force.current = true; setTick((t) => t + 1); };
 
   // evaluate whenever legs/range change (debounced)
   useEffect(() => {
@@ -86,12 +99,13 @@ export default function Builder() {
     setBusy(true);
     const t = setTimeout(() => {
       api.evaluate({ legs, down_pct: down, up_pct: up, target_profit: target, max_lots_per_strike: maxLots })
-        .then((a) => { if (!cancel) { setAnalysis(a); setAnalysisKey(JSON.stringify({ legs, down, up, target, maxLots })); setErr(null); } })
+        .then((a) => { if (!cancel) { setAnalysis(a); setAnalysisKey(JSON.stringify({ legs, down, up, target, maxLots, manual })); setOkAt(Date.now()); setErr(null); } })
         .catch((e) => !cancel && setErr(String(e.message)))
         .finally(() => !cancel && setBusy(false));
-    }, 350);
+    }, force.current ? 0 : 350);
+    force.current = false;
     return () => { cancel = true; clearTimeout(t); };
-  }, [JSON.stringify(legs), down, up, target, maxLots]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(legs), down, up, target, maxLots, tick, JSON.stringify(manual)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const spot = chain?.spot ?? status?.spot ?? null;
   const strikes = useMemo(() => {
@@ -108,6 +122,7 @@ export default function Builder() {
   /** Click bid = sell, click ask = buy. One net position per instrument; the lot limit is enforced here and on the server. */
   const add = (k: number, r: Right, dir: 1 | -1) => {
     if (!expiry) return;
+    touch(legKey({ expiry, strike: k, right: r }));
     setLegs((ls) => {
       const i = ls.findIndex((l) => l.expiry === expiry && l.strike === k && l.right === r);
       if (i < 0) return [...ls, { expiry, strike: k, right: r, lots: dir }];
@@ -220,7 +235,11 @@ export default function Builder() {
       </div>
 
       <div className="flex min-w-0 flex-col gap-4">
-        <Card title="Your strategy" right={<div className="flex gap-2"><Button kind="ghost" onClick={() => setLegs([])} disabled={!legs.length}>Clear</Button></div>}>
+        <Card title="Your strategy" right={<div className="flex flex-wrap justify-end gap-2">
+          {originalItem && <Button onClick={() => restore(originalItem.id)} disabled={isOriginalShown} title="Load the strategy exactly as we gave it to you, without your additions">↺ {fromPlan ? "Reset to our strategy" : "Reset to original"}</Button>}
+          <Button kind="primary" onClick={recalc} disabled={!legs.length || busy} title="Re-run every section for the strategy as it is now">{busy ? <><Spinner /> Recalculating</> : "⟳ Recalculate all"}</Button>
+          <Button kind="ghost" onClick={() => setLegs([])} disabled={!legs.length}>Clear</Button>
+        </div>}>
           <div className="mb-3 flex flex-wrap gap-1">
             <span className="self-center text-xs text-[var(--ink-2)]">Quick start:</span>
             {["Iron condor", "Iron butterfly", "Bull put spread", "Bear call spread", "Long straddle", "Short strangle (naked)"].map((t) => (
@@ -230,29 +249,33 @@ export default function Builder() {
           {legs.length === 0 && <p className="py-3 text-sm text-[var(--ink-2)]">No legs yet. Pick a quick start or click prices in the chain.</p>}
           {legs.map((l, i) => (
             <div key={`${l.expiry}${l.strike}${l.right}`} className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] py-2 text-sm">
-              <button onClick={() => setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: -x.lots } : x)))}
+              <button onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: -x.lots } : x))); }}
                 className={`w-12 rounded px-1 py-0.5 text-xs font-bold ${l.lots > 0 ? "bg-[var(--accent)] text-white" : "bg-[var(--ink)] text-[var(--surface)]"}`} title="Flip buy/sell">
                 {l.lots > 0 ? "BUY" : "SELL"}
               </button>
               <div className="flex items-center rounded-md border border-[var(--line)]">
-                <button className="px-2" onClick={() => setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.max(1, Math.abs(x.lots) - 1) } : x)))}>−</button>
+                <button className="px-2" onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.max(1, Math.abs(x.lots) - 1) } : x))); }}>−</button>
                 <span className="num w-6 text-center">{Math.abs(l.lots)}</span>
-                <button className="px-2 disabled:opacity-30" disabled={Math.abs(l.lots) >= maxLots} onClick={() => setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.abs(x.lots) + 1) } : x)))}>+</button>
+                <button className="px-2 disabled:opacity-30" disabled={Math.abs(l.lots) >= maxLots} onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.abs(x.lots) + 1) } : x))); }}>+</button>
               </div>
               <span className="num font-medium">{l.strike} {l.right}E</span>
               <span className="num text-xs text-[var(--ink-2)]">{l.expiry}</span>
+              {manual.includes(legKey(l)) && <span className="rounded-md border border-[var(--warn)] bg-[var(--warn-fill,rgba(251,179,21,0.15))] px-1.5 py-0.5 text-xs font-bold text-[var(--warn-ink)]" title="Added or changed by you">MANUAL</span>}
               <input className="num ml-auto w-24 px-2 py-0.5 text-xs" placeholder="auto price" title="Manual price override (marks the result indicative)"
-                value={l.price ?? ""} onChange={(e) => setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, price: e.target.value === "" ? null : Number(e.target.value) } : x)))} />
+                value={l.price ?? ""} onChange={(e) => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, price: e.target.value === "" ? null : Number(e.target.value) } : x))); }} />
               <button className="text-[var(--ink-2)] hover:text-[var(--bad-ink)]" onClick={() => setLegs((ls) => ls.filter((_, j) => j !== i))} aria-label="Remove leg">✕</button>
             </div>
           ))}
+          <ManualLegForm expiries={expiries} defaultExpiry={expiry} defaultStrike={atmStrike} maxLots={maxLots} existing={legs}
+            onAdd={(leg) => { touch(legKey(leg)); ver.setNote(`Manual leg: ${leg.lots > 0 ? "BUY" : "SELL"} ${Math.abs(leg.lots)} lot${Math.abs(leg.lots) > 1 ? "s" : ""} ${leg.strike} ${leg.right}E`); setLegs((ls) => [...ls, leg]); }} />
           <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
             <Field label="Range down"><NumberInput value={down} step={0.25} suffix="%" onChange={(v) => setDown(Math.min(0, v ?? 0))} /></Field>
             <Field label="Range up"><NumberInput value={up} step={0.25} suffix="%" onChange={(v) => setUp(Math.max(0, v ?? 0))} /></Field>
             <Field label="Target profit"><NumberInput value={target} prefix="₹" step={1000} allowEmpty onChange={setTarget} /></Field>
             <Field label="Max lots / strike"><NumberInput value={maxLots} min={1} onChange={(v) => setMaxLots(Math.max(1, v ?? 1))} /></Field>
           </div>
-          {busy && <div className="mt-2 flex items-center gap-2 text-xs text-[var(--ink-2)]"><Spinner /> recalculating…</div>}
+          {busy ? <div className="mt-2 flex items-center gap-2 text-xs text-[var(--ink-2)]"><Spinner /> recalculating every section…</div>
+            : okAt && analysis ? <div className="mt-2 text-xs text-[var(--good-ink)]">✓ All sections are up to date for the legs above ({new Date(okAt).toLocaleTimeString("en-IN")}){manual.length ? ` · ${manual.length} manual change${manual.length > 1 ? "s" : ""}` : ""}</div> : null}
           {err && <div className="mt-2"><ErrorNote>{err}</ErrorNote></div>}
           {analysis && analysis.target !== null && (
             <p className={`mt-2 text-sm font-medium ${analysis.meets_target ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>
@@ -262,7 +285,7 @@ export default function Builder() {
         </Card>
         <VersionHistory items={ver.items} currentId={ver.currentId} onRestore={restore} onClear={ver.clear}
           describe={(st: BState) => `${st.legs.length} legs · ${st.down}% … +${st.up}% · target ${st.target ?? "none"} · max ${st.maxLots} lots`} />
-        {analysis && <StrategyDetail a={analysis} onMap={mapLegs} onApplyHedge={(h) => { ver.setNote(`Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E`); setLegs((ls) => [...ls, { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }]); }} />}
+        {analysis && <StrategyDetail key={tick} a={analysis} onMap={mapLegs} onApplyHedge={(h) => { ver.setNote(`Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E`); setLegs((ls) => [...ls, { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }]); }} />}
       </div>
     </div>
     </div>

@@ -75,9 +75,9 @@ export function Field({ label, hint, children, className = "" }: { label: string
   );
 }
 
-export function NumberInput({ value, onChange, step = 1, min, max, prefix, suffix, className = "", allowEmpty }: {
+export function NumberInput({ value, onChange, step = 1, min, max, prefix, suffix, className = "", allowEmpty, placeholder }: {
   value: number | null; onChange: (v: number | null) => void; step?: number; min?: number; max?: number;
-  prefix?: string; suffix?: string; className?: string; allowEmpty?: boolean;
+  prefix?: string; suffix?: string; className?: string; allowEmpty?: boolean; placeholder?: string;
 }) {
   return (
     <div className={`flex items-center rounded-lg border border-[var(--line)] bg-[var(--surface)] ${className}`}>
@@ -86,7 +86,7 @@ export function NumberInput({ value, onChange, step = 1, min, max, prefix, suffi
         type="number" inputMode="decimal" step={step} min={min} max={max}
         className="num w-full border-0 bg-transparent px-2 py-1.5 text-sm outline-none"
         value={value ?? ""}
-        placeholder={allowEmpty ? "no limit" : undefined}
+        placeholder={placeholder ?? (allowEmpty ? "no limit" : undefined)}
         onChange={(e) => {
           const v = e.target.value;
           if (v === "") onChange(allowEmpty ? null : 0);

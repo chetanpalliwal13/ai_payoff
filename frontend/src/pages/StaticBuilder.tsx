@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, summaryOf, type Analysis, type Right } from "../api";
 import { useApp } from "../App";
 import VersionHistory from "../components/VersionHistory";
@@ -9,7 +9,7 @@ import { Button, Card, ErrorNote, Field, NumberInput, Spinner } from "../compone
 import { bsPrice } from "../lib/bs";
 import { daysTo } from "../lib/format";
 
-interface Row { id: number; side: "BUY" | "SELL"; right: Right; strike: number; lots: number; premium: number | null }
+interface Row { id: number; side: "BUY" | "SELL"; right: Right; strike: number; lots: number; premium: number | null; manual?: boolean }
 
 function nextTuesday(): string {
   const d = new Date();
@@ -65,6 +65,9 @@ export default function StaticBuilder() {
   const [rows, setRows] = useState<Row[]>([]);
   const [a, setA] = useState<Analysis | null>(null);
   const [aKey, setAKey] = useState("");
+  const [tick, setTick] = useState(0);
+  const force = useRef(false);
+  const [okAt, setOkAt] = useState<number | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const ver = useVersions<SState>("qd_versions_static", fetchS);
@@ -73,11 +76,13 @@ export default function StaticBuilder() {
   const T = Math.max(daysTo(expiry), 0.01) / 365;
   const model = (k: number, r: Right) => Math.max(0.05, Math.round(bsPrice(spot, k, T, 0.065, iv / 100, r) * 20) / 20);
 
-  const update = (id: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch } : r)));
-  const addRow = () => setRows((rs) => [...rs, { id: nextId++, side: "SELL", right: "C", strike: atm, lots: 1, premium: null }]);
+  const update = (id: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch, manual: true } : r)));
+  const addRow = () => { ver.setNote("Manual leg added"); setRows((rs) => [...rs, { id: nextId++, side: "SELL", right: "C", strike: atm, lots: 1, premium: null, manual: true }]); };
   const template = (name: string) => setRows(TEMPLATES[name].map(([o, r, side]) => ({ id: nextId++, side, right: r, strike: atm + o * step, lots: 1, premium: null })));
   const fillModel = (onlyEmpty: boolean) => setRows((rs) => rs.map((r) => (onlyEmpty && r.premium !== null ? r : { ...r, premium: model(r.strike, r.right) })));
 
+  const originalItem = ver.items.find((v) => v.original) ?? null;
+  const isOriginalShown = originalItem !== null && ver.currentId === originalItem.id;
   const ready = rows.length > 0 && rows.every((r) => r.premium !== null && r.premium >= 0 && r.lots > 0 && r.strike > 0);
   const dupes = useMemo(() => {
     const seen = new Set<string>();
@@ -114,16 +119,20 @@ export default function StaticBuilder() {
       api.analyzeStatic({
         legs: rows.map((r) => ({ expiry, strike: r.strike, right: r.right, lots: r.side === "BUY" ? r.lots : -r.lots, entry_price: r.premium, iv: iv / 100 })),
         reference_spot: spot, lot_size: lot, down_pct: down, up_pct: up, target_profit: target, max_lots_per_strike: maxLots,
-      }).then((x) => { if (!cancel) { setA(x); setAKey(JSON.stringify({ rows, spot, expiry, lot, step, iv, down, up, target, maxLots })); setErr(null); } })
+      }).then((x) => { if (!cancel) { setA(x); setAKey(JSON.stringify({ rows, spot, expiry, lot, step, iv, down, up, target, maxLots })); setOkAt(Date.now()); setErr(null); } })
         .catch((e) => !cancel && setErr(String(e.message)))
         .finally(() => !cancel && setBusy(false));
-    }, 350);
+    }, force.current ? 0 : 350);
+    force.current = false;
     return () => { cancel = true; clearTimeout(t); };
-  }, [JSON.stringify(rows), spot, expiry, lot, down, up, target, maxLots, iv]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(rows), spot, expiry, lot, down, up, target, maxLots, iv, tick]); // eslint-disable-line react-hooks/exhaustive-deps
 
   return (
     <div className="flex flex-col gap-5">
-      <Card title="Static strategy builder" right={<span className="text-sm text-[var(--ink-2)]">No live data needed: type the premiums you see in any app</span>}>
+      <Card title="Static strategy builder" right={<div className="flex flex-wrap justify-end gap-2">
+        {originalItem && <Button onClick={() => restore(originalItem.id)} disabled={isOriginalShown} title="Load the strategy as it was when you started, without your changes">↺ Reset to original</Button>}
+        <Button kind="primary" onClick={() => { force.current = true; setTick((t) => t + 1); }} disabled={!rows.length} title="Re-run every section for the strategy as it is now">{busy ? <><Spinner /> Recalculating</> : "⟳ Recalculate all"}</Button>
+      </div>}>
         <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
           <Field label="NIFTY spot"><NumberInput value={spot} step={step} onChange={(v) => setSpot(v ?? 0)} /></Field>
           <Field label="Expiry"><input type="date" className="num px-2 py-1.5 text-sm" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></Field>
@@ -151,6 +160,7 @@ export default function StaticBuilder() {
               {rows.map((r) => (
                 <tr key={r.id} className="border-t border-[var(--line)]">
                   <td className="py-2 pr-2">
+                    {r.manual && <span className="mb-1 block w-fit rounded-md border border-[var(--warn)] px-1.5 py-0.5 text-xs font-bold text-[var(--warn-ink)]" title="Added or changed by you">MANUAL</span>}
                     <button onClick={() => update(r.id, { side: r.side === "BUY" ? "SELL" : "BUY" })}
                       className={`w-16 rounded-lg px-2 py-1 text-sm font-bold ${r.side === "BUY" ? "brand-gradient text-white" : "bg-[var(--ink)] text-[var(--surface)]"}`}>{r.side}</button>
                   </td>
@@ -187,6 +197,7 @@ export default function StaticBuilder() {
         <p className="mt-2 text-sm text-[var(--ink-2)]">Premium = the price per unit you expect to get (sell) or pay (buy). Model estimates use Black-Scholes with the IV above; they are not market prices. Each strike + type can appear once.</p>
         {dupes && <div className="mt-2"><ErrorNote>The same strike and type appears twice. Combine them into one leg.</ErrorNote></div>}
         {err && <div className="mt-2"><ErrorNote>{err}</ErrorNote></div>}
+        {a && okAt && !busy && <div className="mt-2 text-xs text-[var(--good-ink)]">✓ All sections are up to date for the legs above ({new Date(okAt).toLocaleTimeString("en-IN")}){rows.some((r) => r.manual) ? ` · ${rows.filter((r) => r.manual).length} manual leg${rows.filter((r) => r.manual).length > 1 ? "s" : ""}` : ""}</div>}
         {!ready && rows.length > 0 && !dupes && <p className="mt-2 text-sm text-[var(--warn-ink)]">Enter a premium for every leg to see the payoff.</p>}
       </Card>
 
@@ -194,7 +205,7 @@ export default function StaticBuilder() {
         describe={(st: SState) => `${st.rows.length} legs · spot ${st.spot} · ${st.down}% … +${st.up}% · target ${st.target ?? "none"}`} />
       {a && (
         <StrategySection
-          a={a} title="Your static strategy" lotSize={lot}
+          key={tick} a={a} title="Your static strategy" lotSize={lot}
           onMap={(add, title) => { ver.setNote(`Suggestion: ${title ?? "added legs"}`); setRows((rs) => [...rs, ...add.filter((n) => !rs.some((r) => r.strike === n.strike && r.right === n.right)).map((n) => ({ id: nextId++, side: (n.lots > 0 ? "BUY" : "SELL") as "BUY" | "SELL", right: n.right, strike: n.strike, lots: Math.abs(n.lots), premium: n.price }))]); }}
           onApplyHedge={(h) => { ver.setNote(`Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E`); setRows((rs) => [...rs, { id: nextId++, side: "BUY", right: h.right, strike: h.strike, lots: h.lots, premium: h.price }]); }}
         />

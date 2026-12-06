@@ -13,7 +13,7 @@ const MAX_KEPT = 60;   // the Original is always kept in addition
  *   - restoring an entry sets the builder back to exactly that state; nothing is ever deleted by a restore
  * Stored in localStorage so it survives a page reload.
  */
-export function useVersions<S>(storageKey: string, fetchSummary?: (state: S) => Promise<VersionSummary | null>) {
+export function useVersions<S>(storageKey: string, fetchSummary?: (state: S) => Promise<VersionSummary | null>, normalize: (s: S) => S = (x) => x) {
   const [items, setItems] = useState<Version<S>[]>(() => {
     try { return JSON.parse(localStorage.getItem(storageKey) ?? "[]") as Version<S>[]; } catch { return []; }
   });
@@ -45,7 +45,7 @@ export function useVersions<S>(storageKey: string, fetchSummary?: (state: S) => 
   const commit = useCallback((state: S, describe: (prev: S | null, next: S) => string) => {
     setItems((its) => {
       const cur = its.find((v) => v.id === currentId) ?? its[its.length - 1] ?? null;
-      if (cur && JSON.stringify(cur.state) === JSON.stringify(state)) return its;
+      if (cur && JSON.stringify(normalize(cur.state)) === JSON.stringify(normalize(state))) return its;
       const label = note.current ?? (cur ? describe(cur.state, state) : "Original: starting point");
       note.current = null;
       const v: Version<S> = { id: ++seq.current, at: Date.now(), label, state, original: cur ? undefined : true };
@@ -68,7 +68,7 @@ export function useVersions<S>(storageKey: string, fetchSummary?: (state: S) => 
     setItems((its) => {
       let changed = false;
       const out = its.map((v) => {
-        if (JSON.stringify(v.state) !== stateJson || JSON.stringify(v.summary) === JSON.stringify(summary)) return v;
+        if (JSON.stringify(normalize(v.state)) !== JSON.stringify(normalize(JSON.parse(stateJson))) || JSON.stringify(v.summary) === JSON.stringify(summary)) return v;
         changed = true;
         return { ...v, summary };
       });
