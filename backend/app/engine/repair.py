@@ -91,7 +91,12 @@ def suggest_repairs(legs: list[Leg], lot_size: int, costs: CostConfig, spot: flo
 
     base_v = base_eng.pnl(G)
     base_min = float(base_v[in_range].min())
-    floor = base_min if target is None else min(float(target), base_min)
+    if target is None or base_min >= float(target):
+        floor = base_min if target is None else float(target)
+        if target is None:
+            floor = base_min - max(500.0, 0.03 * abs(base_min))
+    else:   # the strategy already misses the target: do not make the range result noticeably worse
+        floor = base_min - max(500.0, 0.05 * abs(base_min))
     base_ext = base_eng.extremes()
     base_net = base_eng.net_lots()
 

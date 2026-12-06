@@ -69,7 +69,7 @@ export default function Explorer({ legs, reference, range, compact, lotSize }: P
     if (!curve) return [];
     const s: Series[] = [{ name: "At expiry", x: curve.x, y: curve.expiry, color: "var(--series-1)", primary: true, width: 2.25 }];
     if (showMtm && curve.mtm) s.push({ name: mtmDays ? `Est. MTM in ${mtmDays}d` : "Est. MTM today", x: curve.x, y: curve.mtm, color: "var(--series-2)", dashed: true });
-    if (showLegs) curve.legs.forEach((ys, i) => {
+    if (showLegs && curve.legs.length === legs.length) curve.legs.forEach((ys, i) => {
       const l = legs[i];
       s.push({ name: `${l.lots > 0 ? "Buy" : "Sell"} ${Math.abs(l.lots)}× ${l.strike} ${l.right}E`, x: curve.x, y: ys, color: LEG_COLORS[i % LEG_COLORS.length], width: 1, faint: true });
     });
@@ -188,13 +188,13 @@ export default function Explorer({ legs, reference, range, compact, lotSize }: P
       </div>
 
       {/* leg contributions */}
-      {curve && !compact && (
+      {curve && !compact && curve.legs.length === legs.length && (   // skip while the curve for the new leg set is loading
         <div className="overflow-x-auto">
           <table className="num w-full text-sm">
             <thead><tr className="text-left text-xs text-[var(--ink-2)]"><th className="py-1">Leg</th><th>Entry</th><th className="text-right">P&amp;L at {lvl(level)}</th></tr></thead>
             <tbody>
               {legs.map((l, i) => {
-                const v = interp(curve.x, curve.legs[i], level);
+                const v = curve.legs[i] ? interp(curve.x, curve.legs[i], level) : NaN;
                 return (
                   <tr key={i} className="border-t border-[var(--line)]">
                     <td className="py-1">{l.lots > 0 ? "BUY" : "SELL"} {Math.abs(l.lots)} lot{Math.abs(l.lots) > 1 ? "s" : ""} · {l.strike} {l.right}E · {l.expiry}</td>
