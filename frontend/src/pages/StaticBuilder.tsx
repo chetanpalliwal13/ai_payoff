@@ -64,7 +64,7 @@ const TEMPLATE_HINT: Record<string, string> = {
 };
 
 export default function StaticBuilder() {
-  const { status } = useApp();
+  const { status, capital, setCapital } = useApp();
   const [spot, setSpot] = useState<number>(Math.round(status?.spot ?? 26000));
   const [expiry, setExpiry] = useState(nextTuesday());
   const [lot, setLot] = useState(65);
@@ -145,7 +145,7 @@ export default function StaticBuilder() {
         {originalItem && <Button onClick={() => restore(originalItem.id)} disabled={isOriginalShown} title="Load the strategy as it was when you started, without your changes">↺ Reset to original</Button>}
         <Button kind="primary" onClick={() => { force.current = true; setTick((t) => t + 1); }} disabled={!rows.length} title="Re-run every section for the strategy as it is now">{busy ? <><Spinner /> Recalculating</> : "⟳ Recalculate all"}</Button>
       </div>}>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-9">
           <Field label="NIFTY spot"><NumberInput value={spot} step={step} onChange={(v) => setSpot(v ?? 0)} /></Field>
           <Field label="Expiry"><input type="date" className="num px-2 py-1.5 text-sm" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></Field>
           <Field label="Lot size"><NumberInput value={lot} onChange={(v) => setLot(Math.max(1, v ?? 1))} /></Field>
@@ -154,6 +154,7 @@ export default function StaticBuilder() {
           <Field label="Range up"><NumberInput value={up} step={0.25} suffix="%" onChange={(v) => setUp(Math.max(0, v ?? 0))} /></Field>
           <Field label="Target profit"><NumberInput value={target} prefix="₹" step={1000} allowEmpty onChange={setTarget} /></Field>
           <Field label="Max lots / strike"><NumberInput value={maxLots} onChange={(v) => setMaxLots(Math.max(1, v ?? 1))} /></Field>
+          <Field label="Trading capital"><NumberInput value={capital} prefix="₹" step={50000} allowEmpty onChange={setCapital} /></Field>
         </div>
 
         <div className={`mt-4 flex flex-wrap items-center gap-2 ${rows.length === 0 ? "hidden" : ""}`}>

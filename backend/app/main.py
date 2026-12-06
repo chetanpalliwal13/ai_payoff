@@ -449,13 +449,14 @@ class ReportIn(BaseModel):
     analysis: dict
     title: str = "QuantDrift strategy report"
     curve: dict | None = None
+    capital: float | None = None
 
 
 @app.post("/api/report", dependencies=[api], response_class=HTMLResponse)
 async def report(body: ReportIn):
     from app.report import render_report
     a = body.analysis
-    doc = render_report(a, body.title, body.curve, f"{datetime.now(IST):%d %b %Y, %H:%M} IST", DISCLAIMER)
+    doc = render_report(a, body.title, body.curve, f"{datetime.now(IST):%d %b %Y, %H:%M} IST", DISCLAIMER, body.capital)
     audit("report.export", name=a.get("name"))
     return HTMLResponse(doc, headers={"Content-Disposition": 'attachment; filename="quantdrift-report.html"'})
 

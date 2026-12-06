@@ -38,6 +38,9 @@ interface AppState {
   backTo: Page | null;
   mapToBuilder: (legs: LegIn[], from: Page, meta?: BuilderMeta) => void;
   builderMeta: BuilderMeta | null;
+  /** trading capital the user plans to use; stress tests and reports show P&L as a % of it */
+  capital: number | null;
+  setCapital: (c: number | null) => void;
   goBack: () => void;
 }
 const Ctx = createContext<AppState>(null as unknown as AppState);
@@ -54,6 +57,8 @@ export default function App() {
   const [planRange, setPlanRange] = useState<{ down: number; up: number } | null>(null);
   const [builderLegs, setBuilderLegs] = useState<LegIn[] | null>(null);
   const [backTo, setBackTo] = useState<Page | null>(null);
+  const [capital, setCapitalState] = useState<number | null>(() => { const v = localStorage.getItem("qd_capital"); return v === null ? 500000 : v === "" ? null : Number(v); });
+  const setCapital = (c: number | null) => { setCapitalState(c); localStorage.setItem("qd_capital", c === null ? "" : String(c)); };
   const scrollAt = useRef(0);
   const { status, socketUp } = useMarket(null);
   const [, tick] = useState(0);
@@ -73,7 +78,7 @@ export default function App() {
   };
 
   return (
-    <Ctx.Provider value={{ status, go, planRange, setPlanRange, builderLegs, setBuilderLegs, backTo, mapToBuilder, builderMeta, goBack }}>
+    <Ctx.Provider value={{ status, go, planRange, setPlanRange, builderLegs, setBuilderLegs, backTo, mapToBuilder, builderMeta, goBack, capital, setCapital }}>
       <div className="flex min-h-full flex-col">
         <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--surface)_80%,transparent)] backdrop-blur-xl">
           <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">

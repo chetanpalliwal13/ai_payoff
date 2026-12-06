@@ -162,7 +162,7 @@ export const api = {
   save: (body: Record<string, unknown>) => post<{ id: number }>("/api/strategies", body),
   remove: (id: number) => req<{ ok: boolean }>(`/api/strategies/${id}`, { method: "DELETE" }),
   compare: (ids: number[]) => post<{ reference_spot: number; items: { id: number; name: string; analysis: Analysis; curve: Curve }[] }>("/api/strategies/compare", { ids }),
-  report: (analysis: Analysis, title?: string, curve?: Curve | null) => post<string>("/api/report", { analysis, title, curve }),
+  report: (analysis: Analysis, title?: string, curve?: Curve | null, capital?: number | null) => post<string>("/api/report", { analysis, title, curve, capital }),
   historyStats: (convention: string) => req<HistoryReport>(`/api/history/stats?convention=${convention}`),
   historyFetch: () => post<{ symbol: string; bars: number; source: string }>("/api/history/fetch?years=10", {}),
   historyImport: (csv: string) => post<{ bars: number }>("/api/history/import-csv", { csv }),

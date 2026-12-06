@@ -39,11 +39,11 @@ function RangeStrip({ spot, down, up }: { spot: number | null; down: number; up:
 }
 
 export default function Plan() {
-  const { status, planRange, setPlanRange, mapToBuilder, go } = useApp();
+  const { status, planRange, setPlanRange, mapToBuilder, go, capital, setCapital } = useApp();
   const [openSet, setOpenSet] = useState<Set<number>>(new Set());
   const toggleOpen = (r: number) => setOpenSet((o) => { const n = new Set(o); if (n.has(r)) n.delete(r); else n.add(r); return n; });
   const [comboSel, setComboSel] = useState<Record<number, number>>({});
-  const [req, setReq] = useState<OptimizeRequest>(DEFAULT_REQ);
+  const [req, setReq] = useState<OptimizeRequest>(() => ({ ...DEFAULT_REQ, capital }));
   const [profile, setProfile] = useState<Profile>("balanced");
   const [expiries, setExpiries] = useState<string[]>([]);
   const [chosen, setChosen] = useState<string[] | null>(null);
@@ -52,7 +52,7 @@ export default function Plan() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [advanced, setAdvanced] = useState(false);
-  const set = <K extends keyof OptimizeRequest>(k: K, v: OptimizeRequest[K]) => setReq((r) => ({ ...r, [k]: v }));
+  const set = <K extends keyof OptimizeRequest>(k: K, v: OptimizeRequest[K]) => { if (k === "capital") setCapital(v as number | null); setReq((r) => ({ ...r, [k]: v })); };
 
   useEffect(() => { api.expiries().then((e) => setExpiries(e.expiries)).catch(() => setExpiries([])); }, [status?.adapter, status?.connected]);
   useEffect(() => { api.historyStats("expiry").then(setHist).catch(() => setHist(null)); }, []);

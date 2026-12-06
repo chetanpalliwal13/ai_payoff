@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { Fragment, useState } from "react";
+import { useApp } from "../App";
 import { api, toPricedLegs, type Analysis, type RepairLeg } from "../api";
 import { inr, lvl, pct } from "../lib/format";
 import Explorer from "./Explorer";
@@ -92,7 +93,14 @@ export function CostPanel({ a }: { a: Analysis }) {
 }
 
 export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg[], title?: string) => void }) {
+  const { capital } = useApp();
   const pop = useRowPopover();
+  // P&L as a % of the trading capital the user entered; falls back to the margin estimate when no capital is set
+  const base = capital && capital > 0 ? capital : a.margin.estimate;
+  const baseLabel = capital && capital > 0 ? "capital" : "margin";
+  const pc = (v: number) => (base > 0 ? (v / base) * 100 : 0);
+  const inR = a.stress.filter((x) => x.pct >= a.range.down_pct - 1e-6 && x.pct <= a.range.up_pct + 1e-6).map((x) => x.expiry_pnl);
+  const worstIn = Math.min(...inR, a.min_profit_in_range), bestIn = Math.max(...inR, a.max_profit_in_range);
   const r = a.repairs;
   const open = pop.state ? a.stress.find((x) => String(x.pct) === pop.state!.key) : null;
   const dn = a.range.down_pct, upp = a.range.up_pct;
@@ -104,10 +112,18 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
         <span className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-sm border-l-4 border-[var(--accent)] bg-[var(--accent-soft)]" /> Your range {pct(dn)} … {pct(upp)}</span>
         <span className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-full bg-[var(--accent)]" /> You are here: current NIFTY {lvl(a.reference_spot)}</span>
       </div>
+      <div className="mb-3 flex flex-wrap items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2 text-sm">
+        <span className="font-semibold">Risk on your {baseLabel} {inr(base)}</span>
+        <span className="rounded-lg bg-[var(--bad-fill)] px-2 py-0.5 font-bold text-[var(--bad-ink)]" title="Worst result inside your range">{worstIn < 0 ? `worst in range ${pct(pc(worstIn), 1)}` : `lowest in range ${pct(pc(worstIn), 1)}`}</span>
+        <span className="rounded-lg bg-[var(--good-fill)] px-2 py-0.5 font-bold text-[var(--good-ink)]" title="Best result inside your range">{`best in range ${pct(pc(bestIn), 1)}`}</span>
+        {a.max_loss !== null && !a.max_loss_unlimited && <span className="rounded-lg bg-[var(--bad-fill)] px-2 py-0.5 font-bold text-[var(--bad-ink)]" title="Largest possible loss at expiry, any NIFTY level">absolute worst {pct(pc(a.max_loss), 1)}</span>}
+        {a.max_loss_unlimited && <span className="rounded-lg bg-[var(--bad-fill)] px-2 py-0.5 font-bold text-[var(--bad-ink)]">loss unlimited</span>}
+        <span className="text-xs text-[var(--ink-2)]">Change it under “Trading capital” (Plan or builders).</span>
+      </div>
       <div className="overflow-x-auto">
         <table className="num w-full text-sm">
           <thead>
-            <tr className="text-left text-xs text-[var(--ink-2)]"><th className="py-1">Move</th><th>NIFTY</th><th className="text-right">At expiry</th><th className="text-right">If today (est.)</th><th className="text-right">Today, IV +5</th><th className="pl-4 text-right">Reduce loss</th></tr>
+            <tr className="text-left text-xs text-[var(--ink-2)]"><th className="py-1">Move</th><th>NIFTY</th><th className="text-right">At expiry</th><th className="text-right" title={`At-expiry P&L as % of your ${baseLabel}`}>% of {baseLabel}</th><th className="text-right">If today (est.)</th><th className="text-right">Today, IV +5</th><th className="pl-4 text-right">Reduce loss</th></tr>
           </thead>
           <tbody>
             {a.stress.map((row) => {
@@ -123,7 +139,10 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
                     {row.pct !== 0 && (Math.abs(row.pct - dn) < eps || Math.abs(row.pct - upp) < eps) && <span className="ml-2 rounded-md border border-[var(--accent)] px-1.5 py-0.5 text-xs font-semibold text-[var(--accent)]">range edge</span>}
                   </td><td>{lvl(row.nifty)}</td>
                   {[row.expiry_pnl, row.mtm_now_pnl, row.mtm_now_iv_plus5].map((v, i) => (
-                    <td key={i} className={`text-right ${v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{inr(v, { sign: true })}</td>
+                    <Fragment key={i}>
+                      <td className={`text-right ${v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{inr(v, { sign: true })}</td>
+                      {i === 0 && <td className="text-right"><span className={`rounded-md px-1.5 py-0.5 font-bold ${v < 0 ? "bg-[var(--bad-fill)] text-[var(--bad-ink)]" : "bg-[var(--good-fill)] text-[var(--good-ink)]"}`}>{pct(pc(v), 1)}</span></td>}
+                    </Fragment>
                   ))}
                   <td className="pl-4 text-right text-sm">
                     {loss && r ? <span className="rounded-lg border border-[var(--accent)] bg-[var(--accent-soft)] px-2 py-0.5 text-[var(--accent)]">{n ? `💡 ${n} fix${n > 1 ? "es" : ""}` : "no fix"}</span> : <span className="text-[var(--ink-2)]">—</span>}
@@ -214,6 +233,7 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
   const [openState, setOpenState] = useState(false);
   const open = !collapsible || (openProp ?? openState);
   const toggle = () => (onToggle ? onToggle() : setOpenState((v) => !v));
+  const { capital } = useApp();
   const [saved, setSaved] = useState<string | null>(null);
   const [showStress, setShowStress] = useState(true);
   const legs = toPricedLegs(a);
@@ -226,7 +246,7 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
   };
   const exportReport = async () => {
     const curve = await api.curve({ legs, reference_spot: a.reference_spot, center: a.reference_spot, window_pct: 15, step_pct: 0.25, include_mtm: true, mtm_days_forward: 0, lot_size: a.lot_size }).catch(() => null);
-    const html = await api.report(a, `QuantDrift · ${a.name}`, curve);
+    const html = await api.report(a, `QuantDrift · ${a.name}`, curve, capital);
     const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
     const link = document.createElement("a");
     link.href = url; link.download = `quantdrift-${a.name.replace(/\s+/g, "-").toLowerCase()}.html`; link.click();

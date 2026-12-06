@@ -134,7 +134,8 @@ def _kpi(label: str, value: str, cls: str = "", sub: str = "") -> str:
             f"{f'<div class=ks>{sub}</div>' if sub else ''}</div>")
 
 
-def render_report(a: dict[str, Any], title: str, curve: dict[str, Any] | None, generated: str, disclaimer: str) -> str:
+def render_report(a: dict[str, Any], title: str, curve: dict[str, Any] | None, generated: str, disclaimer: str,
+                  capital: float | None = None) -> str:
     naked = bool(a.get("naked"))
     meets = a.get("meets_target")
     target = a.get("target")
@@ -194,6 +195,24 @@ def render_report(a: dict[str, Any], title: str, curve: dict[str, Any] | None, g
     # ---- stress
     lo_pct, hi_pct = rg["down_pct"], rg["up_pct"]
     st = a.get("stress", [])
+    use_cap = bool(capital and capital > 0)
+    base = float(capital) if use_cap else float(a["margin"]["estimate"] or 0)
+    base_lbl = "capital" if use_cap else "margin"
+
+    def pc(v: float) -> str:
+        if base <= 0:
+            return "&ndash;"
+        p = v / base * 100
+        return f"{'&minus;' if p < 0 else '+' if p > 0 else ''}{abs(p):.1f}%"
+
+    in_vals = [s["expiry_pnl"] for s in st if lo_pct - 1e-9 <= s["pct"] <= hi_pct + 1e-9] + [a["min_profit_in_range"]]
+    worst_in, best_in = min(in_vals), max(in_vals + [a["max_profit_in_range"]])
+    risk_strip = (f"<div class='riskstrip'><b>Risk on your {base_lbl} {inr(base)}</b>"
+                  f"<span class='pill {tone(worst_in)}p'>{'worst' if worst_in < 0 else 'lowest'} in range {pc(worst_in)}</span>"
+                  f"<span class='pill gainp'>best in range {pc(best_in)}</span>"
+                  + ("" if a.get("max_loss") is None or a.get("max_loss_unlimited") else f"<span class='pill lossp'>absolute worst {pc(a['max_loss'])}</span>")
+                  + ("<span class='pill lossp'>loss unlimited</span>" if a.get("max_loss_unlimited") else "")
+                  + "</div>")
     mx = max([abs(s["expiry_pnl"]) for s in st] + [1])
     stress_rows = ""
     for s in st:
@@ -206,6 +225,7 @@ def render_report(a: dict[str, Any], title: str, curve: dict[str, Any] | None, g
         stress_rows += (f"<tr class='{'in' if inside else ''} {'hl' if (here or edge) else ''}'>"
                         f"<td class='strong'>{s['pct']:+g}% {badge}</td><td class='r'>{num(s['nifty'])}</td>"
                         f"<td class='r strong {tone(s['expiry_pnl'])}c'>{inr(s['expiry_pnl'], True)}</td>"
+                        f"<td class='r'><span class='pcpill {tone(s['expiry_pnl'])}p'>{pc(s['expiry_pnl'])}</span></td>"
                         f"<td class='barcell'><div class='bar {side}' style='width:{w:.0f}%'></div></td>"
                         f"<td class='r {tone(s['mtm_now_pnl'])}c'>{inr(s['mtm_now_pnl'], True)}</td></tr>")
 
@@ -280,7 +300,10 @@ tr.hl td{{background:#eff6ff;border-bottom-color:#bfdbfe}}
 .chip.edge{{background:#dbeafe;border-color:#93c5fd;color:#1e40af;font-size:10px;margin-left:6px}}
 .chip.risklo{{background:#dcfce7;border-color:#86efac;color:#14532d}}
 .chip.riskhi{{background:#fee2e2;border-color:#fca5a5;color:#7f1d1d}}
-.barcell{{width:26%}}
+.barcell{{width:22%}}
+.riskstrip{{display:flex;flex-wrap:wrap;gap:8px;align-items:center;background:#f8fafc;border:1px solid var(--line);border-radius:12px;padding:10px 14px;margin:0 0 14px;font-size:14px}}
+.pill,.pcpill{{border-radius:8px;padding:2px 9px;font-weight:800}}.pcpill{{display:inline-block;min-width:64px;text-align:right;font-size:13px}}
+.gainp{{background:var(--gainbg);color:var(--gain)}}.lossp{{background:var(--lossbg);color:var(--loss)}}.flatp{{background:#e2e8f0;color:var(--mut)}}
 .bar{{height:10px;border-radius:6px}}.gainbar{{background:linear-gradient(90deg,#4ade80,#16a34a)}}.lossbar{{background:linear-gradient(90deg,#fca5a5,#dc2626)}}
 .hgrid{{display:grid;grid-template-columns:1fr 1fr;gap:14px}}
 .hcard{{border:2px solid var(--line);border-radius:14px;padding:14px 16px}}
@@ -319,8 +342,8 @@ footer{{font-size:12px;color:var(--mut);padding:6px 4px}}
 <div><span class="k">Brokerage ({cs['orders']} orders, open + close)</span>{inr(cs['brokerage_total'])}</div>
 <div><span class="k">Slippage (already in prices)</span>{inr(cs.get('slippage_total'))}</div>
 <div><span class="k">Close-out charges at spot</span>{inr(cs.get('close_at_reference', {}).get('total'))}</div></div></section>
-<section class="card"><h2>Stress test</h2>
-<table><tr><th>NIFTY move</th><th class="r">NIFTY</th><th class="r">P&amp;L at expiry</th><th></th><th class="r">If it happened today (est.)</th></tr>{stress_rows}</table>
+<section class="card"><h2>Stress test</h2>{risk_strip}
+<table><tr><th>NIFTY move</th><th class="r">NIFTY</th><th class="r">P&amp;L at expiry</th><th class="r">% of {base_lbl}</th><th></th><th class="r">If it happened today (est.)</th></tr>{stress_rows}</table>
 <p class="mut small">Shaded rows are inside your selected range. Expiry P&amp;L is exact after costs; &ldquo;today&rdquo; is a Black-Scholes estimate.</p></section>
 {hedge_html}
 {f"<section class='card'><h2>Notes</h2><ul class='notes'>{notes}</ul></section>" if notes else ""}
