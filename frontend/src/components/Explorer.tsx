@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type Curve, type PricedLeg } from "../api";
 import { daysTo, inr, lvl, pct } from "../lib/format";
 import { interp, snapPct } from "../lib/interp";
 import PayoffChart, { type Series } from "./PayoffChart";
 import { Button, ErrorNote, Segmented, Spinner, Toggle } from "./ui";
 
+const ZOOMS = [15, 10, 7, 5, 3, 2, 1];   // visible half-width in % (smaller = zoomed in)
 const QUICK = [-15, -10, -7, -5, -3, -2, 0, 2, 3, 5, 7, 10, 15];
 const LEG_COLORS = ["var(--series-3)", "var(--series-4)", "var(--series-5)", "var(--series-2)"];
 
@@ -51,6 +52,22 @@ export default function Explorer({ legs, reference, range, compact, lotSize }: P
   const level = center * (1 + movePct / 100);
   const fromRef = (level / reference - 1) * 100;
   const atEdge = Math.abs(movePct) >= 15 - 1e-9;
+
+  const chartBox = useRef<HTMLDivElement>(null);
+  const zoomBy = (dir: 1 | -1) => setZoom((z) => {
+    const i = ZOOMS.findIndex((v) => v <= z);
+    const at = i < 0 ? ZOOMS.length - 1 : (ZOOMS[i] === z ? i : i - 1);
+    return ZOOMS[Math.max(0, Math.min(ZOOMS.length - 1, at + dir))];
+  });
+
+  // Ctrl/⌘ + scroll (or pinch) zooms the chart; plain scrolling still scrolls the page
+  useEffect(() => {
+    const el = chartBox.current;
+    if (!el) return;
+    const f = (e: WheelEvent) => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomBy(e.deltaY < 0 ? 1 : -1); } };
+    el.addEventListener("wheel", f, { passive: false });
+    return () => el.removeEventListener("wheel", f);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goLevel = (x: number) => {
     const p = (x / center - 1) * 100;
@@ -126,12 +143,18 @@ export default function Explorer({ legs, reference, range, compact, lotSize }: P
       </div>
 
       {/* chart */}
-      <div className="relative">
+      <div className="relative" ref={chartBox}>
+        <div className="absolute left-24 top-2 z-10 flex items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-1 shadow-md">
+          <button className="h-8 w-8 rounded-lg text-xl font-bold hover:bg-[var(--surface-2)] disabled:opacity-30" onClick={() => zoomBy(1)} disabled={zoom <= ZOOMS[ZOOMS.length - 1]} title="Zoom in (Ctrl + scroll)" aria-label="Zoom in">＋</button>
+          <button className="h-8 w-8 rounded-lg text-xl font-bold hover:bg-[var(--surface-2)] disabled:opacity-30" onClick={() => zoomBy(-1)} disabled={zoom >= 15} title="Zoom out (Ctrl + scroll)" aria-label="Zoom out">−</button>
+          <button className="h-8 rounded-lg px-2 text-sm font-medium hover:bg-[var(--surface-2)]" onClick={() => setZoom(15)} title="Show the whole ±15% window">Fit</button>
+          <span className="num px-1 text-sm text-[var(--ink-2)]">±{zoom}%</span>
+        </div>
         {loading && <div className="absolute right-2 top-2 z-10"><Spinner /></div>}
         {curve && (
           <PayoffChart
             series={series} reference={reference} range={range} breakevens={curve.breakevens}
-            marker={level} domain={zoomDomain} onPick={goLevel} height={compact ? 280 : 360}
+            marker={level} domain={zoomDomain} onPick={goLevel} height={compact ? 300 : 480}
           />
         )}
       </div>
@@ -166,7 +189,7 @@ export default function Explorer({ legs, reference, range, compact, lotSize }: P
             <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Go to NIFTY level" inputMode="decimal" className="num w-36 px-2 py-1 text-sm" />
             <Button type="submit">Go</Button>
           </form>
-          <Segmented size="sm" value={zoom} onChange={setZoom} options={[15, 10, 5, 3].map((z) => ({ value: z, label: `±${z}%`, title: "Zoom" }))} />
+          <Segmented size="sm" value={zoom} onChange={setZoom} options={[15, 10, 5, 3, 1].map((z) => ({ value: z, label: `±${z}%`, title: "Zoom" }))} />
           {atEdge && <Button kind="primary" onClick={() => { setCenter(level); setMovePct(0); }} title="Open a new ±15% window around this level; the original spot stays marked">Recentre ±15% here</Button>}
           {(center !== reference || movePct !== 0) && <Button onClick={() => { setCenter(reference); setMovePct(0); }} title="Home">Reset to spot</Button>}
         </div>
