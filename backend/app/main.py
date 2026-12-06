@@ -198,16 +198,21 @@ class EvaluateIn(BaseModel):
     limit_scope: str = "instrument"
     stress_points: list[float] = Field(default_factory=list)
     costs: CostConfig | None = None
+    light: bool = False     # background scoring: cached prices only, no hedge/repair search, never touches the live feed
 
 
-async def _price_legs(legs_in: list[LegIn], costs: CostConfig) -> tuple[list[Leg], list[str]]:
+async def _price_legs(legs_in: list[LegIn], costs: CostConfig, cache_only: bool = False) -> tuple[list[Leg], list[str]]:
     svc = service()
     legs, notes = [], []
     for li in legs_in:
         q = None
         try:
-            ch = await svc.chain(li.expiry, max_age=5.0)
-            q = next((x for x in ch.quotes if x.strike == li.strike and x.right == li.right), None)
+            if cache_only:
+                hit = svc._cache.get(li.expiry)
+                ch = hit[0] if hit else None
+            else:
+                ch = await svc.chain(li.expiry, max_age=5.0)
+            q = next((x for x in ch.quotes if x.strike == li.strike and x.right == li.right), None) if ch else None
         except Exception as e:  # noqa: BLE001
             notes.append(f"Could not load chain for {li.expiry}: {e}")
         if li.price is not None:
@@ -240,7 +245,7 @@ async def _price_legs(legs_in: list[LegIn], costs: CostConfig) -> tuple[list[Leg
 @app.post("/api/strategy/evaluate", dependencies=[api])
 async def strategy_evaluate(body: EvaluateIn):
     costs = body.costs or get_costs()
-    legs, notes = await _price_legs(body.legs, costs)
+    legs, notes = await _price_legs(body.legs, costs, cache_only=body.light)
     validate_legs(legs, body.max_lots_per_strike, body.limit_scope)
     px, st, _ = await service().adapter.get_spot()
     ref = body.reference_spot or px
@@ -251,6 +256,8 @@ async def strategy_evaluate(body: EvaluateIn):
     a["notes"] = notes
     a["priced_legs"] = [l.model_dump(mode="json") for l in legs]
     svc = service()
+    if body.light:
+        return a
 
     def quote(expiry, strike, right):
         hit = svc._cache.get(expiry)
@@ -282,6 +289,7 @@ class StaticIn(BaseModel):
     max_lots_per_strike: int | None = None
     stress_points: list[float] = Field(default_factory=list)
     costs: CostConfig | None = None
+    light: bool = False     # background scoring: skip the hedge / repair search
 
 
 @app.post("/api/strategy/analyze", dependencies=[api])
@@ -292,6 +300,8 @@ async def strategy_analyze_static(body: StaticIn):
     eng = PayoffEngine(legs, body.lot_size, costs, body.reference_spot, settings.risk_free_rate)
     a = analyze(eng, body.reference_spot, body.down_pct, body.up_pct, body.target_profit, body.stress_points, "MANUAL")
     a["priced_legs"] = [l.model_dump(mode="json") for l in legs]
+    if body.light:
+        return a
     a["hedges"] = suggest_hedges(legs, body.lot_size, costs, body.reference_spot, body.down_pct, body.up_pct, None,
                                  body.max_lots_per_strike or 3)
     a["repairs"] = suggest_repairs(legs, body.lot_size, costs, body.reference_spot, body.down_pct, body.up_pct,

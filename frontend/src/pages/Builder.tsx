@@ -21,8 +21,11 @@ const describeB = (a: BState | null, b: BState) => a === null ? "Original: start
 ]);
 
 const normB = (st: BState): BState => ({ ...st, manual: st.manual ?? [] });
-const fetchB = (st: BState) =>
-  api.evaluate({ legs: st.legs, down_pct: st.down, up_pct: st.up, target_profit: st.target, max_lots_per_strike: st.maxLots }).then(summaryOf);
+const fetchB = (st: BState) => {
+  const today = new Date().toISOString().slice(0, 10);
+  if (!st.legs.length || st.legs.some((l) => l.expiry < today)) return Promise.resolve(null);   // expired: nothing to price
+  return api.evaluate({ legs: st.legs, down_pct: st.down, up_pct: st.up, target_profit: st.target, max_lots_per_strike: st.maxLots, light: true }).then(summaryOf);
+};
 
 export default function Builder() {
   const { builderLegs, setBuilderLegs, builderMeta, backTo, goBack } = useApp();

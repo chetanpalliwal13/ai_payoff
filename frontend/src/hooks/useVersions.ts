@@ -2,9 +2,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RiskMetrics } from "../lib/best";
 
 export interface VersionSummary extends RiskMetrics { legs: number }
-export interface Version<S> { id: number; at: number; label: string; state: S; original?: boolean; summary?: VersionSummary }
+export interface Version<S> { id: number; at: number; label: string; state: S; original?: boolean; summary?: VersionSummary; failed?: boolean }
 
-const MAX_KEPT = 60;   // the Original is always kept in addition
+const MAX_KEPT = 30;
+const SCORE_NEWEST = 8;       // only the newest unscored steps are scored
+const SCORE_IDLE_MS = 2500;   // wait for this much quiet before scoring anything   // the Original is always kept in addition
 
 /**
  * Linear version history of a builder's whole state (legs + every parameter).
@@ -15,7 +17,11 @@ const MAX_KEPT = 60;   // the Original is always kept in addition
  */
 export function useVersions<S>(storageKey: string, fetchSummary?: (state: S) => Promise<VersionSummary | null>, normalize: (s: S) => S = (x) => x) {
   const [items, setItems] = useState<Version<S>[]>(() => {
-    try { return JSON.parse(localStorage.getItem(storageKey) ?? "[]") as Version<S>[]; } catch { return []; }
+    try {
+      const all = JSON.parse(localStorage.getItem(storageKey) ?? "[]") as Version<S>[];
+      const orig = all.filter((v) => v.original);
+      return [...orig, ...all.filter((v) => !v.original).slice(-MAX_KEPT)];   // old, longer histories are trimmed
+    } catch { return []; }
   });
   const [currentId, setCurrentId] = useState<number | null>(() => {
     try { const v = JSON.parse(localStorage.getItem(storageKey + ":cur") ?? "null"); return typeof v === "number" ? v : null; } catch { return null; }
@@ -76,18 +82,24 @@ export function useVersions<S>(storageKey: string, fetchSummary?: (state: S) => 
     });
   }, []);
 
-  /** Steps that were never shown get their numbers computed in the background, one at a time, so they can be compared. */
-  const tried = useRef(new Set<number>());
+  /** Steps that were never shown get their numbers computed quietly in the background, so they can be compared.
+   *  It waits until you have been idle for a moment, does one step at a time, only looks at the newest few
+   *  steps plus the Original, and never retries a step that failed. */
   const busy = useRef(false);
   useEffect(() => {
     if (!fetchSummary || busy.current) return;
-    const next = items.find((v) => !v.summary && !tried.current.has(v.id) && v.id !== currentId);
+    const todo = items.filter((v) => !v.summary && !v.failed && v.id !== currentId);
+    const next = todo.find((v) => v.original) ?? todo.slice(-SCORE_NEWEST)[0];
     if (!next) return;
-    busy.current = true; tried.current.add(next.id);
-    fetchSummary(next.state)
-      .then((sm) => { if (sm) setItems((its) => its.map((v) => (v.id === next.id && !v.summary ? { ...v, summary: sm } : v))); })
-      .catch(() => { /* leave it unscored */ })
-      .finally(() => { busy.current = false; setItems((its) => [...its]); });
+    const t = setTimeout(() => {
+      if (busy.current || document.hidden) return;
+      busy.current = true;
+      fetchSummary(next.state)
+        .then((sm) => setItems((its) => its.map((v) => (v.id === next.id ? (sm ? { ...v, summary: sm } : { ...v, failed: true }) : v))))
+        .catch(() => setItems((its) => its.map((v) => (v.id === next.id ? { ...v, failed: true } : v))))
+        .finally(() => { busy.current = false; });
+    }, SCORE_IDLE_MS);
+    return () => clearTimeout(t);
   }, [items, currentId, fetchSummary]);
 
   /** Drop every step except the Original and the state currently shown. */

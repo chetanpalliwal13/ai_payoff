@@ -38,7 +38,7 @@ const fetchS = (st: SState) => {
   if (!st.rows.length || st.rows.some((r) => r.premium === null || names.has(`${r.strike}${r.right}`) || !names.add(`${r.strike}${r.right}`))) return Promise.resolve(null);
   return api.analyzeStatic({
     legs: st.rows.map((r) => ({ expiry: st.expiry, strike: r.strike, right: r.right, lots: r.side === "BUY" ? r.lots : -r.lots, entry_price: r.premium, iv: st.iv / 100 })),
-    reference_spot: st.spot, lot_size: st.lot, down_pct: st.down, up_pct: st.up, target_profit: st.target, max_lots_per_strike: st.maxLots,
+    reference_spot: st.spot, lot_size: st.lot, down_pct: st.down, up_pct: st.up, target_profit: st.target, max_lots_per_strike: st.maxLots, light: true,
   }).then(summaryOf);
 };
 const describeS = (a: SState | null, b: SState) => {
