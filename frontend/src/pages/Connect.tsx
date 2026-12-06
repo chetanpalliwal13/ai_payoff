@@ -34,8 +34,8 @@ export default function Connect() {
 
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <Card title="Market data source" right={<DataBadge status={status?.status} />}>
-        <div className="flex flex-col gap-4">
+      <Card className="flex flex-col" bodyClassName="flex flex-1 flex-col" title="Market data source" right={<DataBadge status={status?.status} />}>
+        <div className="flex flex-1 flex-col gap-4">
           <Segmented value={src} onChange={setSrc} options={[
             { value: "ibkr", label: "IBKR TWS" }, { value: "mock", label: "Mock (testing)" },
             { value: "replay", label: "Replay" }, { value: "angelone", label: "Angel One (soon)" },
@@ -73,7 +73,7 @@ export default function Connect() {
           {msg && <p className="text-sm text-[var(--good-ink)]">{msg}</p>}
           {err && <ErrorNote>{err}</ErrorNote>}
           {status && (
-            <div className="rounded-lg bg-[var(--surface-2)] p-3 text-sm">
+            <div className="rounded-xl bg-[var(--surface-2)] p-4 text-sm">
               <div className="flex flex-wrap items-center gap-2"><b>{status.adapter.toUpperCase()}</b><DataBadge status={status.status} />{status.connected ? <Pill tone="good">● Connected</Pill> : <Pill tone="bad">○ Disconnected</Pill>}</div>
               <div className="num mt-1">NIFTY {lvl(status.spot)} · updated {ago(status.spot_updated_at)} · feed: {status.market_data_type ?? "—"}</div>
               <div className="mt-1 text-xs text-[var(--ink-2)]">{status.message}</div>
@@ -85,6 +85,13 @@ export default function Connect() {
               )}
             </div>
           )}
+          <div className="mt-auto grid gap-3 pt-2 sm:grid-cols-3">
+            {[["🔒", "Read-only", "QuantDrift cannot place, change or cancel orders."], ["🏷", "Honest labels", "Every price shows LIVE, DELAYED, MOCK or REPLAY."], ["💻", "Stays local", "Prices come from your own TWS; nothing leaves your PC."]].map(([i, t, d]) => (
+              <div key={t} className="rounded-xl border border-[var(--line)] p-3">
+                <div className="text-lg">{i}</div><div className="text-sm font-semibold">{t}</div><div className="text-xs text-[var(--ink-2)]">{d}</div>
+              </div>
+            ))}
+          </div>
         </div>
       </Card>
 

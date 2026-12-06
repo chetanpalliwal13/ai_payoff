@@ -189,7 +189,7 @@ export default function Builder() {
     )}
     <div className="grid gap-5 xl:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-4">
-        <Card
+        <Card className="flex flex-1 flex-col" bodyClassName="flex min-h-0 flex-1 flex-col"
           title={<span className="flex items-center gap-2">Option chain <DataBadge status={chain?.status} /></span>}
           right={<span className="num text-xs text-[var(--ink-2)]">NIFTY {lvl(spot)} · lot {chain?.lot_size ?? "—"} · {ago(chain?.as_of)}</span>}
         >
@@ -204,7 +204,8 @@ export default function Builder() {
           {chainError && <ErrorNote>{chainError}</ErrorNote>}
           {chain?.notes.map((n, i) => <p key={i} className="mb-1 text-sm text-[var(--ink-2)]">{n}</p>)}
           <p className="mb-2 text-sm text-[var(--ink-2)]">Click a <b>bid</b> to sell 1 lot, an <b>ask</b> to buy 1 lot. Click again to add lots (max {maxLots} per strike), or the opposite side to reduce.</p>
-          <div className="max-h-[720px] overflow-auto rounded-lg border border-[var(--line)]">
+          <div className="relative h-[640px] min-h-[420px] xl:h-auto xl:min-h-[520px] xl:flex-1">
+          <div className="absolute inset-0 overflow-auto rounded-lg border border-[var(--line)]">
             <table className="w-full text-[15px]">
               <thead className="sticky top-0 bg-[var(--surface)] text-[var(--ink-2)]">
                 <tr><th colSpan={5} className="py-1 text-center">CALLS</th><th /><th colSpan={5} className="text-center">PUTS</th></tr>
@@ -229,6 +230,7 @@ export default function Builder() {
                 })}
               </tbody>
             </table>
+          </div>
           </div>
           <div className="mt-2 flex justify-between text-sm">
             <button className="text-[var(--accent)] underline" onClick={() => setRows((r) => r + 6)}>Show more strikes</button>

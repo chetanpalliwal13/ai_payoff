@@ -176,8 +176,8 @@ export default function Plan() {
       <section className="flex min-w-0 flex-col gap-4">
         {err && <ErrorNote>{err}</ErrorNote>}
         {!res && !busy && (
-          <section className="card hero-bg fade-in overflow-hidden">
-            <div className="flex flex-col gap-5 px-6 py-10 sm:px-10">
+          <section className="card hero-bg fade-in flex flex-1 flex-col overflow-hidden">
+            <div className="flex flex-1 flex-col justify-center gap-6 px-6 py-10 sm:px-10">
               <span className="w-fit rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-xs font-medium text-[var(--ink-2)]">NIFTY options · optimizer + exact payoff engine</span>
               <h1 className="max-w-3xl text-3xl font-semibold leading-tight tracking-tight sm:text-4xl">
                 Tell us where NIFTY is heading. <span className="text-gradient">Get strategies proven to pay across that whole range.</span>
@@ -197,6 +197,19 @@ export default function Plan() {
                     <div className="brand-gradient mb-2 flex h-7 w-7 items-center justify-center rounded-lg text-sm font-semibold text-white">{n}</div>
                     <div className="font-semibold">{t}</div>
                     <div className="text-sm text-[var(--ink-2)]">{d}</div>
+                  </div>
+                ))}
+              </div>
+              <div className="grid max-w-4xl grid-cols-2 gap-3 sm:grid-cols-4">
+                {([
+                  ["NIFTY now", status?.spot ? lvl(status.spot) : "—"],
+                  ["Data feed", status?.status ?? "—"],
+                  ["Expiries found", expiries.length ? String(expiries.length) : "—"],
+                  ["Nearest expiry", expiries[0] ? fmtDate(expiries[0]) : "—"],
+                ] as [string, string][]).map(([k, v]) => (
+                  <div key={k} className="rounded-xl bg-[var(--surface-2)] px-4 py-3">
+                    <div className="text-xs font-medium uppercase tracking-wide text-[var(--ink-2)]">{k}</div>
+                    <div className="num mt-0.5 text-xl font-semibold">{v}</div>
                   </div>
                 ))}
               </div>

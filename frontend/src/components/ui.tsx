@@ -150,3 +150,26 @@ export function ErrorNote({ children }: { children: ReactNode }) {
 export function Spinner() {
   return <span className="inline-block h-4 w-4 animate-spin rounded-full border-2 border-[var(--line)] border-t-[var(--accent)]" aria-label="loading" />;
 }
+
+/** Friendly, full-width empty state: icon, headline, text, optional action. Fills its space so pages never look blank. */
+export function EmptyState({ icon, title, children, action, className = "" }: { icon: ReactNode; title: string; children?: ReactNode; action?: ReactNode; className?: string }) {
+  return (
+    <section className={`card hero-bg fade-in flex flex-col items-center justify-center gap-3 px-6 py-14 text-center ${className}`}>
+      <div className="brand-gradient flex h-14 w-14 items-center justify-center rounded-2xl text-2xl text-white shadow-lg shadow-blue-900/20">{icon}</div>
+      <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
+      {children && <p className="max-w-xl text-base leading-relaxed text-[var(--ink-2)]">{children}</p>}
+      {action && <div className="mt-2 flex flex-wrap justify-center gap-2">{action}</div>}
+    </section>
+  );
+}
+
+/** Small icon + title + text tile used in "what you will get" grids. */
+export function FeatureTile({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
+  return (
+    <div className="card flex flex-col gap-1.5 p-5">
+      <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-xl text-[var(--accent)]">{icon}</div>
+      <div className="text-base font-semibold">{title}</div>
+      <div className="text-sm leading-relaxed text-[var(--ink-2)]">{children}</div>
+    </div>
+  );
+}

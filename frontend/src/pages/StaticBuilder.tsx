@@ -51,6 +51,17 @@ const describeS = (a: SState | null, b: SState) => {
 };
 
 /** Static strategy builder: type strikes and premiums yourself. Works with no market connection. */
+const TEMPLATE_HINT: Record<string, string> = {
+  "Iron condor": "Sell a call spread and a put spread. Profits if NIFTY stays in a range; risk is capped.",
+  "Iron butterfly": "Sell the middle strike, buy wings. Higher premium, narrower profit zone.",
+  "Bull put spread": "Sell a put, buy a lower put. Profits if NIFTY holds or rises; risk is capped.",
+  "Bear call spread": "Sell a call, buy a higher call. Profits if NIFTY holds or falls; risk is capped.",
+  "Bull call spread": "Buy a call, sell a higher call. A cheaper way to bet on a rise.",
+  "Long straddle": "Buy a call and a put at the same strike. Profits from a big move either way.",
+  "Short strangle (naked)": "Sell a call and a put. Collects premium, but the loss is not capped.",
+  "Call butterfly": "Buy, sell two, buy. Cheap bet that NIFTY ends near the middle strike.",
+};
+
 export default function StaticBuilder() {
   const { status } = useApp();
   const [spot, setSpot] = useState<number>(Math.round(status?.spot ?? 26000));
@@ -144,14 +155,29 @@ export default function StaticBuilder() {
           <Field label="Max lots / strike"><NumberInput value={maxLots} onChange={(v) => setMaxLots(Math.max(1, v ?? 1))} /></Field>
         </div>
 
-        <div className="mt-4 flex flex-wrap items-center gap-2">
+        <div className={`mt-4 flex flex-wrap items-center gap-2 ${rows.length === 0 ? "hidden" : ""}`}>
           <span className="text-sm text-[var(--ink-2)]">Start from:</span>
           {Object.keys(TEMPLATES).map((t) => (
             <button key={t} onClick={() => template(t)} className="rounded-xl border border-[var(--line)] px-3 py-1 text-sm hover:bg-[var(--surface-2)]">{t}</button>
           ))}
         </div>
 
-        <div className="mt-4 overflow-x-auto">
+        {rows.length === 0 && (
+          <div className="mt-5">
+            <div className="mb-2 text-base font-semibold">Pick a starting point, or add your own legs</div>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+              {Object.keys(TEMPLATES).map((t) => (
+                <button key={t} onClick={() => template(t)}
+                  className="card flex flex-col items-start gap-1 p-4 text-left transition hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-md">
+                  <span className="brand-gradient flex h-9 w-9 items-center justify-center rounded-xl text-lg text-white">＋</span>
+                  <span className="mt-1 text-base font-semibold">{t}</span>
+                  <span className="text-sm text-[var(--ink-2)]">{TEMPLATE_HINT[t] ?? "Loads the legs so you can adjust strikes and premiums."}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        <div className={`mt-4 overflow-x-auto ${rows.length === 0 ? "hidden" : ""}`}>
           <table className="num w-full text-sm">
             <thead>
               <tr className="text-left text-xs text-[var(--ink-2)]"><th className="py-1">Buy / Sell</th><th>Type</th><th>Strike</th><th>Lots</th><th>Premium (₹ per unit)</th><th>Model estimate</th><th /></tr>

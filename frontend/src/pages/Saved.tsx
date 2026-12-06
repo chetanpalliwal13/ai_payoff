@@ -2,19 +2,22 @@ import { useEffect, useState } from "react";
 import { api, type Analysis, type Curve, type SavedRow } from "../api";
 import PayoffChart, { type Series } from "../components/PayoffChart";
 import { StrategyDetail } from "../components/Strategy";
-import { Button, Card, ErrorNote, Pill } from "../components/ui";
+import { useApp } from "../App";
+import { Button, Card, EmptyState, ErrorNote, FeatureTile, Pill } from "../components/ui";
 import { inr } from "../lib/format";
 
 const COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)"]; // max 3 compared: palette stays distinguishable
 
 export default function Saved() {
+  const { go } = useApp();
   const [rows, setRows] = useState<SavedRow[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [picked, setPicked] = useState<number[]>([]);
   const [cmp, setCmp] = useState<{ reference_spot: number; items: { id: number; name: string; analysis: Analysis; curve: Curve }[] } | null>(null);
   const [open, setOpen] = useState<Analysis | null>(null);
   const [err, setErr] = useState<string | null>(null);
 
-  const load = () => api.strategies().then(setRows).catch((e) => setErr(String(e.message)));
+  const load = () => api.strategies().then((r) => { setRows(r); setLoaded(true); }).catch((e) => { setErr(String(e.message)); setLoaded(true); });
   useEffect(() => { load(); }, []);
   useEffect(() => {
     if (!picked.length) { setCmp(null); return; }
@@ -28,8 +31,20 @@ export default function Saved() {
   return (
     <div className="flex flex-col gap-4">
       {err && <ErrorNote>{err}</ErrorNote>}
-      <Card title="Saved strategies" right={<span className="text-xs text-[var(--ink-2)]">Tick up to 3 to compare</span>}>
-        {rows.length === 0 && <p className="text-sm text-[var(--ink-2)]">Nothing saved yet. Use “Save” on any strategy.</p>}
+      {loaded && rows.length === 0 && (
+        <>
+          <EmptyState icon="★" title="No saved strategies yet"
+            action={<><Button kind="primary" onClick={() => go("plan")}>Find my 5 best strategies</Button><Button onClick={() => go("build")}>Open the live builder</Button></>}>
+            Press <b>Save</b> on any strategy and it shows up here, so you can reopen it later and lay up to three payoff charts on top of each other.
+          </EmptyState>
+          <div className="grid gap-4 md:grid-cols-3">
+            <FeatureTile icon="💾" title="Keep your best ideas">Every saved strategy keeps its legs, prices, costs and the numbers you saw when you saved it.</FeatureTile>
+            <FeatureTile icon="⚖" title="Compare up to 3">Tick three strategies to overlay their payoff at expiry and see which one holds up best across your range.</FeatureTile>
+            <FeatureTile icon="↺" title="Reopen any time">Open a saved strategy to see its full analysis again: stress test, hedges, orders and margin.</FeatureTile>
+          </div>
+        </>
+      )}
+      {(!loaded || rows.length > 0) && <Card title="Saved strategies" right={<span className="text-xs text-[var(--ink-2)]">Tick up to 3 to compare</span>}>
         <div className="overflow-x-auto">
           <table className="num w-full text-sm">
             <tbody>
@@ -49,7 +64,7 @@ export default function Saved() {
             </tbody>
           </table>
         </div>
-      </Card>
+      </Card>}
 
       {cmp && cmp.items.length > 0 && (
         <Card title="Compare payoffs at expiry">

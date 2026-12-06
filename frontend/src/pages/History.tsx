@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type HistoryReport } from "../api";
 import { useApp } from "../App";
-import { Button, Card, ErrorNote, Pill, Segmented, Spinner, Stat } from "../components/ui";
+import { Button, Card, EmptyState, ErrorNote, FeatureTile, Pill, Segmented, Spinner, Stat } from "../components/ui";
 import { pct } from "../lib/format";
 
 const P = ["50", "60", "70", "80", "90", "95", "99"];
@@ -62,7 +62,7 @@ export default function History() {
           <span className="text-xs text-[var(--ink-2)]">CSV with Date, Open, High, Low, Close (e.g. downloaded from niftyindices.com historical data).</span>
         </div>
         {err && <div className="mt-2"><ErrorNote>{err}</ErrorNote></div>}
-        {rep && !rep.available && <p className="mt-3 text-sm">{rep.reason}</p>}
+        {rep && !rep.available && rep.reason && <p className="mt-3 text-sm text-[var(--ink-2)]">{rep.reason}</p>}
         {rep?.available && (
           <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[var(--ink-2)]">
             {rep.synthetic ? <Pill tone="bad">SYNTHETIC demo data: not real NIFTY history</Pill> : <Pill>Source</Pill>}
@@ -71,6 +71,21 @@ export default function History() {
           </div>
         )}
       </Card>
+
+      {!rep?.available && (
+        <>
+          <EmptyState icon="📈" title="See how far NIFTY really moves in a week"
+            action={<><Button kind="primary" onClick={fetchIbkr} disabled={busy}>{busy ? <Spinner /> : null} Fetch 10 years from {status?.adapter === "ibkr" ? "IBKR" : "current source"}</Button><Button onClick={() => file.current?.click()} disabled={busy}>Import CSV…</Button></>}>
+            Load NIFTY history once and the Plan page can suggest a realistic range for each risk profile, instead of a default guess.
+          </EmptyState>
+          <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+            <FeatureTile icon="🎯" title="Suggested ranges">Down and up limits for conservative, balanced and aggressive views, with how many past weeks stayed inside them.</FeatureTile>
+            <FeatureTile icon="📊" title="Move distribution">A histogram of weekly moves, so you can see how fat the tails really are.</FeatureTile>
+            <FeatureTile icon="🌡" title="Volatility regime">Is the market calmer or wilder than usual right now, using rolling windows.</FeatureTile>
+            <FeatureTile icon="⚠" title="How often weeks exceed a move">The share of past weeks that broke out of ±1%, ±2%, ±3% and beyond.</FeatureTile>
+          </div>
+        </>
+      )}
 
       {rep?.available && (
         <>
