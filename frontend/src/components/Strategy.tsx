@@ -158,11 +158,11 @@ export function HedgePanel({ a, onApply }: { a: Analysis; onApply?: (leg: HedgeL
     <div className="flex flex-col gap-3">
       {h.suggestions.length === 0 && h.no_hedge_reason && <p className="text-sm text-[var(--ink-2)]">✓ {h.no_hedge_reason}</p>}
       <div className="grid gap-3 md:grid-cols-2">
-        {h.suggestions.map((s, i) => (
-          <div key={i} className="rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-4">
+        {[...h.suggestions].sort((x, y) => (Math.abs(y.worst_after - x.worst_after) > 100 ? y.worst_after - x.worst_after : y.after.min_profit_in_range - x.after.min_profit_in_range)).map((s, i) => (
+          <div key={s.title} className={`rounded-2xl p-4 ${i === 0 ? "border-2 border-[var(--good)] bg-[var(--good-fill)] shadow-md" : "border border-[var(--line)] bg-[var(--surface-2)]"}`}>
             <div className="flex items-start justify-between gap-2">
               <div>
-                <div className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-2)]">{s.side === "upside" ? "▲ If NIFTY rallies" : "▼ If NIFTY falls"}</div>
+                <div className="text-xs font-semibold uppercase tracking-wide text-[var(--ink-2)]">{i === 0 && h.suggestions.length > 1 && <span className="mr-2 rounded-md bg-[var(--good)] px-2 py-0.5 text-xs font-bold normal-case text-white">★ BEST</span>}{s.side === "upside" ? "▲ If NIFTY rallies" : "▼ If NIFTY falls"}</div>
                 <div className="mt-0.5 font-semibold">{s.title}</div>
                 <div className="num text-sm text-[var(--ink-2)]">@ ₹{s.add_leg.price.toFixed(2)} · cost {inr(s.hedge_cost)} · {s.pricing}</div>
               </div>

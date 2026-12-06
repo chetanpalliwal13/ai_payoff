@@ -13,6 +13,21 @@ function measure(s: RepairSuggestion, a: Analysis, key: string): { before: numbe
   return { before: r.before.levels[key], after: s.after.levels[key], unlimitedBefore: false, unlimitedAfter: false };
 }
 
+/** Best first: highest resulting profit (or smallest loss) at the measure, then highest minimum profit in your range. */
+export function sortRepairIds(a: Analysis, keyName: string, ids: string[]): string[] {
+  const r = a.repairs;
+  if (!r) return ids;
+  const score = (id: string) => {
+    const m = measure(r.pool[id], a, keyName);
+    return m.unlimitedAfter ? -Infinity : (m.after ?? -Infinity);
+  };
+  return [...ids].filter((i) => r.pool[i]).sort((x, y) => {
+    const d = score(y) - score(x);
+    if (Math.abs(d) > 100 || Number.isNaN(d)) return d > 0 ? 1 : -1;   // within ₹100 counts as a tie
+    return r.pool[y].after.min_profit_in_range - r.pool[x].after.min_profit_in_range;
+  });
+}
+
 const fmtM = (v: number | null, unl: boolean) => (unl ? "Unlimited" : v === null ? "—" : inr(v, { sign: true }));
 
 export function RepairList({ a, keyName, ids, onMap, heading }: {
@@ -21,7 +36,7 @@ export function RepairList({ a, keyName, ids, onMap, heading }: {
   const r = a.repairs;
   const [pick, setPick] = useState<string | null>(null);
   if (!r) return null;
-  const shown = ids.map((i) => r.pool[i]).filter(Boolean);
+  const shown = sortRepairIds(a, keyName, ids).map((i) => r.pool[i]);
   return (
     <div className="flex flex-col gap-2">
       <div className="text-sm font-semibold">{heading}</div>
@@ -36,9 +51,10 @@ export function RepairList({ a, keyName, ids, onMap, heading }: {
             const good = m.after !== null && m.after >= 0;
             const open = pick === s.id;
             return (
-              <li key={s.id} className={`rounded-xl border p-3 ${open ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--line)] bg-[var(--surface)]"}`}>
+              <li key={s.id} className={`rounded-xl p-3 ${i === 0 ? "border-2 border-[var(--good)] bg-[var(--good-fill)] shadow-md" : open ? "border border-[var(--accent)] bg-[var(--accent-soft)]" : "border border-[var(--line)] bg-[var(--surface)]"}`}>
                 <button className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 text-left" onClick={() => setPick(open ? null : s.id)}>
                   <span className="brand-gradient rounded-md px-2 py-0.5 text-xs font-bold text-white">Sug{i + 1}</span>
+                  {i === 0 && <span className="rounded-md bg-[var(--good)] px-2 py-0.5 text-xs font-bold text-white">★ BEST</span>}
                   <span className="font-medium">{s.title}</span>
                   <span className={`num ml-auto font-semibold ${good ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>
                     {m.unlimitedAfter ? "Unlimited" : `${good ? "profit" : "loss"} ${m.after !== null ? inr(m.after, { sign: true }) : "—"}`}
@@ -128,7 +144,7 @@ export function MaxLossSugs({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
   const r = a.repairs;
   const [open, setOpen] = useState(false);
   if (!r || (a.max_loss !== null && !a.max_loss_unlimited && a.max_loss >= 0)) return null;
-  const ids = r.max_loss;
+  const ids = sortRepairIds(a, "max", r.max_loss);
   return (
     <div className="flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -139,8 +155,8 @@ export function MaxLossSugs({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
           const ml = s.after.max_loss_unlimited ? "Unlimited" : s.after.max_loss === null ? "—" : inr(s.after.max_loss);
           return (
             <button key={id} onClick={() => setOpen(true)} title={s.title}
-              className="num rounded-lg border border-[var(--accent)] bg-[var(--accent-soft)] px-2 py-0.5 text-[var(--accent)] hover:underline">
-              Sug{i + 1} → {ml}
+              className={`num rounded-lg border px-2 py-0.5 hover:underline ${i === 0 ? "border-[var(--good)] bg-[var(--good-fill)] font-semibold text-[var(--good-ink)]" : "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"}`}>
+              {i === 0 && "★ "}Sug{i + 1} → {ml}
             </button>
           );
         })}
