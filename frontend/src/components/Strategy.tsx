@@ -225,7 +225,8 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
     setSaved(`Saved as #${r.id}`);
   };
   const exportReport = async () => {
-    const html = await api.report(a, `QuantDrift · ${a.name}`);
+    const curve = await api.curve({ legs, reference_spot: a.reference_spot, center: a.reference_spot, window_pct: 15, step_pct: 0.25, include_mtm: true, mtm_days_forward: 0, lot_size: a.lot_size }).catch(() => null);
+    const html = await api.report(a, `QuantDrift · ${a.name}`, curve);
     const url = URL.createObjectURL(new Blob([html], { type: "text/html" }));
     const link = document.createElement("a");
     link.href = url; link.download = `quantdrift-${a.name.replace(/\s+/g, "-").toLowerCase()}.html`; link.click();

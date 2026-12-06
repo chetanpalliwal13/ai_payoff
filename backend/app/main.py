@@ -448,39 +448,14 @@ async def compare(body: CompareIn):
 class ReportIn(BaseModel):
     analysis: dict
     title: str = "QuantDrift strategy report"
+    curve: dict | None = None
 
 
 @app.post("/api/report", dependencies=[api], response_class=HTMLResponse)
 async def report(body: ReportIn):
+    from app.report import render_report
     a = body.analysis
-    e = html.escape
-
-    def inr(x):
-        return "-" if x is None else f"&#8377;{x:,.0f}"
-
-    rows = "".join(
-        f"<tr><td>{e(l['side'])}</td><td>{l['lots']}</td><td>{l['quantity']}</td><td>{e(l['expiry'])}</td>"
-        f"<td>{l['strike']:g} {e(l['right'])}E</td><td>{l.get('bid') or '-'}</td><td>{l.get('ask') or '-'}</td>"
-        f"<td>{l['entry_price']:.2f}</td><td>{e(l['price_basis'])}</td></tr>" for l in a["legs"])
-    stress = "".join(f"<tr><td>{s['pct']:+g}%</td><td>{s['nifty']:,.0f}</td><td>{inr(s['expiry_pnl'])}</td>"
-                     f"<td>{inr(s['mtm_now_pnl'])}</td></tr>" for s in a.get("stress", []))
-    warn = (f"<div class='warn'><b>HIGH RISK - UNCOVERED.</b> {e(a['naked_safety']['warning'])}</div>"
-            if a.get("naked") else "")
-    doc = f"""<!DOCTYPE html><html><head><meta charset="utf-8"><title>{e(body.title)}</title>
-<style>body{{font-family:system-ui,Segoe UI,sans-serif;max-width:900px;margin:24px auto;color:#191919}}
-table{{border-collapse:collapse;width:100%;margin:8px 0 20px}}td,th{{border-bottom:1px solid #e7e7e7;padding:6px;text-align:left;font-variant-numeric:tabular-nums}}
-.warn{{border:2px solid #dc3c3d;padding:10px;margin:12px 0}}.muted{{color:#666}}</style></head><body>
-<h1>{e(body.title)}</h1><p class="muted">Generated {datetime.now(IST):%d %b %Y %H:%M} IST &middot; data: {e(str(a.get('data_status')))} &middot; pricing: {e(a.get('pricing_label',''))}</p>
-<h2>{e(a['name'])} &middot; {e(a['risk_label'])}</h2><p>{e(a['summary'])}</p>{warn}
-<table><tr><th>Reference NIFTY</th><td>{a['reference_spot']:,.2f}</td><th>Range</th><td>{a['range']['low']:,.0f} - {a['range']['high']:,.0f}</td></tr>
-<tr><th>Min profit in range</th><td>{inr(a['min_profit_in_range'])}</td><th>Net premium</th><td>{inr(a['net_premium'])}</td></tr>
-<tr><th>Max profit</th><td>{'Unlimited' if a['max_profit_unlimited'] else inr(a['max_profit'])}</td><th>Max loss</th><td>{'Unlimited' if a['max_loss_unlimited'] else inr(a['max_loss'])}</td></tr>
-<tr><th>Breakevens</th><td colspan=3>{', '.join(f"{b['level']:,.0f} ({b['pct']:+.2f}%)" for b in a['breakevens']) or 'none'}</td></tr>
-<tr><th>Margin (estimate)</th><td colspan=3>{inr(a['margin']['estimate'])} &middot; {e(a['margin']['method'])}</td></tr>
-<tr><th>Costs</th><td colspan=3>{a['costs']['orders']} orders, brokerage {inr(a['costs']['brokerage_total'])}, entry charges {inr(a['costs']['entry']['total'])}</td></tr></table>
-<h3>Orders (manual execution)</h3><table><tr><th>Side</th><th>Lots</th><th>Qty</th><th>Expiry</th><th>Contract</th><th>Bid</th><th>Ask</th><th>Price used</th><th>Basis</th></tr>{rows}</table>
-<h3>Stress test</h3><table><tr><th>Move</th><th>NIFTY</th><th>Expiry P&amp;L</th><th>MTM if today (est.)</th></tr>{stress}</table>
-<p class="muted">{e(DISCLAIMER)}</p></body></html>"""
+    doc = render_report(a, body.title, body.curve, f"{datetime.now(IST):%d %b %Y, %H:%M} IST", DISCLAIMER)
     audit("report.export", name=a.get("name"))
     return HTMLResponse(doc, headers={"Content-Disposition": 'attachment; filename="quantdrift-report.html"'})
 
