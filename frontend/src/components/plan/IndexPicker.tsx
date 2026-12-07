@@ -61,7 +61,7 @@ export default function IndexPicker({ indices, quotes, value, onChange }: { indi
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-2.5">
       <div role="radiogroup" aria-label="Index" className="flex flex-wrap gap-1.5" onKeyDown={onKeyDown}>
         {pills.map((i) => {
           const on = i.code === value;
@@ -70,10 +70,10 @@ export default function IndexPicker({ indices, quotes, value, onChange }: { indi
             <button key={i.code} type="button" role="radio" aria-checked={on} tabIndex={on || (!pills.some((p) => p.code === value) && i === pills[0]) ? 0 : -1}
               disabled={!i.available} onClick={() => pick(i)}
               title={i.available ? `${i.name} · lot ${i.lot_size ?? "?"}` : `${i.name}: ${unavailableWhy(i)}`}
-              className={cn("flex h-9 items-center gap-2 rounded-full px-3.5 text-[13px] font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-40",
-                on ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface-2)] hover:bg-[var(--line)]")}>
+              className={cn("flex h-10 items-center gap-2 rounded-[10px] border px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-40",
+                on ? "border-[var(--ink)] bg-[var(--surface-2)] font-semibold text-[var(--ink)]" : "border-[var(--line)] text-[var(--ink)] hover:border-[var(--ink-2)]")}>
               {i.code}
-              {!on && <Change q={qq} />}
+              <Change q={qq} />
             </button>
           );
         })}
@@ -81,7 +81,7 @@ export default function IndexPicker({ indices, quotes, value, onChange }: { indi
           <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
             <PopoverPrimitive.Trigger asChild>
               <button type="button" aria-haspopup="listbox" aria-expanded={open}
-                className="flex h-9 items-center gap-1 rounded-full border border-dashed border-[var(--line)] px-3.5 text-[13px] font-semibold text-[var(--ink-2)] transition-colors hover:bg-[var(--surface-2)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]">
+                className="flex h-10 items-center gap-1 rounded-[10px] border border-dashed border-[var(--line)] px-3.5 text-[13px] font-medium text-[var(--ink-2)] transition-colors hover:border-[var(--ink-2)] hover:text-[var(--ink)] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]">
                 More <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
               </button>
             </PopoverPrimitive.Trigger>

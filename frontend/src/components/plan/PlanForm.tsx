@@ -2,9 +2,9 @@ import { useState, type ReactNode } from "react";
 import { ChevronDown, Info } from "lucide-react";
 import type { IndexInfo, IndexQuote, OptimizeRequest } from "../../api";
 import IndexPicker from "./IndexPicker";
-import RangeInput from "./RangeInput";
-import ExpiryPicker from "./ExpiryPicker";
-import { Button, Chip, Kbd, NumberInput, Segmented, Toggle } from "../ui";
+import RangeInput, { CONTROL, Seg } from "./RangeInput";
+import ExpiryPicker, { chipCls } from "./ExpiryPicker";
+import { Button, Kbd, NumberInput, Toggle } from "../ui";
 import { lvl, pct } from "../../lib/format";
 import { cn } from "@/lib/utils";
 
@@ -27,52 +27,56 @@ export interface PlanFormProps {
   indices: IndexInfo[]; quotes: IndexQuote[]; underlying: string; setUnderlying: (c: string) => void;
 }
 
-function Block({ title, aside, children }: { title: string; aside?: ReactNode; children: ReactNode }) {
+/** Numbered form section: hairline above, small heading (marker + title) on the left at wide widths, on top when narrow. */
+function Section({ n, title, aside, children }: { n: number; title: string; aside?: ReactNode; children: ReactNode }) {
   return (
-    <section className="flex flex-col gap-2.5">
-      <div className="flex items-center justify-between">
-        <h3 className="text-[15px] font-medium text-[var(--ink)]">{title}</h3>
-        {aside && <span className="text-xs text-[var(--ink-2)]">{aside}</span>}
-      </div>
-      {children}
+    <section className="grid gap-4 border-t border-[var(--line)] py-6 first:border-t-0 first:pt-0 @2xl:grid-cols-[9.5rem_minmax(0,1fr)] @2xl:gap-8">
+      <header className="flex flex-col gap-1">
+        <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
+          <span aria-hidden className="num inline-flex size-5 items-center justify-center rounded-full border border-[var(--line)] text-[11px] font-medium text-[var(--ink-2)]">{n}</span>
+          {title}
+        </h3>
+        {aside && <p className="text-xs text-[var(--ink-2)] @2xl:pl-7">{aside}</p>}
+      </header>
+      <div className="flex min-w-0 flex-col gap-5">{children}</div>
     </section>
   );
 }
 
-/** Labelled input tile: small caption on top, big number below. */
-function Tile({ label, hint, tip, presets, children }: { label: string; hint?: string; tip?: string; presets?: ReactNode; children: ReactNode }) {
+/** Label above, control below; optional info tip and preset chips. */
+function Field({ label, hint, tip, presets, children }: { label: string; hint?: string; tip?: string; presets?: ReactNode; children: ReactNode }) {
   return (
-    <div className="flex flex-col gap-1 rounded-2xl bg-[var(--surface-2)] px-4 py-3" title={hint}>
-      <label className="flex flex-col gap-0.5">
+    <div className="flex min-w-0 flex-col gap-1.5" title={hint}>
+      <label className="flex flex-col gap-1.5">
         <span className="flex items-center gap-1 text-[13px] text-[var(--ink-2)]">
           {label}
           {tip && <span title={tip} aria-label={tip} tabIndex={0} className="inline-flex cursor-help text-[var(--ink-2)] hover:text-[var(--ink)]"><Info className="size-3.5" /></span>}
         </span>
         {children}
       </label>
-      {presets && <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label={`${label} presets`}>{presets}</div>}
+      {presets && <div className="flex flex-wrap gap-1.5" role="group" aria-label={`${label} presets`}>{presets}</div>}
     </div>
   );
 }
 
-/** Quick preset chips under a numeric tile; the one matching the current value is highlighted. */
+/** Quick preset chips under a numeric field; the one matching the current value is highlighted. */
 function Presets({ values, current, onPick, fmt }: { values: number[]; current: number | null; onPick: (v: number) => void; fmt: (v: number) => string }) {
-  return <>{values.map((v) => <Chip key={v} on={current === v} onClick={() => onPick(v)} className="!h-7 !px-3">{fmt(v)}</Chip>)}</>;
+  return <>{values.map((v) => <button key={v} type="button" aria-pressed={current === v} onClick={() => onPick(v)} className={chipCls(current === v)}>{fmt(v)}</button>)}</>;
 }
 const CAPITAL_PRESETS = [100000, 200000, 500000, 1000000, 2500000];
 const LOT_PRESETS = [1, 2, 3, 5, 10];
 const lakh = (v: number) => (v >= 10000000 ? `₹${v / 10000000}Cr` : `₹${v / 100000}L`);
-const BIG = "!h-9 !rounded-none !bg-transparent !border-0 !shadow-none !px-0 text-xl font-semibold focus-within:!ring-0";
+const FIELDS = "grid grid-cols-1 items-start gap-x-4 gap-y-5 @xl:grid-cols-2";
 
 /** Range as one picture: shaded band on a ±8% track, level labels under each end. */
 function RangeTrack({ spot, down, up, code }: { spot: number | null; down: number; up: number; code: string }) {
   const span = 8;
   const pos = (p: number) => ((Math.max(-span, Math.min(span, p)) + span) / (2 * span)) * 100;
   return (
-    <div>
-      <div className="relative h-10 rounded-2xl bg-[var(--surface-2)]">
-        {[-6, -4, -2, 2, 4, 6].map((t) => <span key={t} className="absolute inset-y-3 w-px bg-[var(--axis)]/50" style={{ left: `${pos(t)}%` }} />)}
-        <div className="absolute inset-y-1.5 rounded-xl bg-[var(--accent)]/20 ring-1 ring-[var(--ink)]/50" style={{ left: `${pos(down)}%`, width: `${pos(up) - pos(down)}%` }} />
+    <div aria-hidden>
+      <div className="relative h-8 rounded-[10px] bg-[var(--surface-2)]">
+        {[-6, -4, -2, 2, 4, 6].map((t) => <span key={t} className="absolute inset-y-2.5 w-px bg-[var(--axis)]/50" style={{ left: `${pos(t)}%` }} />)}
+        <div className="absolute inset-y-1 rounded-lg bg-[var(--accent)]/15 ring-1 ring-[var(--ink)]/40" style={{ left: `${pos(down)}%`, width: `${pos(up) - pos(down)}%` }} />
         <div className="absolute inset-y-0 w-0.5 bg-[var(--ink)]" style={{ left: `${pos(0)}%` }} />
       </div>
       {spot ? (
@@ -84,77 +88,82 @@ function RangeTrack({ spot, down, up, code }: { spot: number | null; down: numbe
   );
 }
 
-/** The whole "your view" form. Same component in the hero card and in the edit drawer; stacks in one column in narrow rails (~420px) and goes 2 columns once the container is >= 42rem. */
+/** The whole "your view" form, in three numbered sections. Same component in the main card and in the edit drawer: one column in narrow rails (~440px), heading-left / fields-right once the container is >= 42rem. */
 export default function PlanForm({ req, set, profile, applyProfile, setProfile, spot, expiries, chosen, setChosen, histNote, busy, onRun, indices, quotes, underlying, setUnderlying }: PlanFormProps) {
   const [advanced, setAdvanced] = useState(false);
   const info = indices.find((i) => i.code === underlying);
   const step = info?.strike_step ?? 50;
   return (
     <div className="@container" onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT" && !busy && spot) onRun(); }}>
-      <div className="grid gap-6 @2xl:grid-cols-2">
-        <div className="flex flex-col gap-6">
-          <Block title="Index" aside={info?.lot_size ? `lot ${req.lot_size ?? info.lot_size}` : undefined}>
-            <IndexPicker indices={indices} quotes={quotes} value={underlying} onChange={setUnderlying} />
-          </Block>
-          <Block title="Risk profile">
-            <Segmented value={profile} onChange={applyProfile} cols={4} options={[
-              { value: "conservative", label: "Conservative", title: "Wider range, defined risk only" },
-              { value: "balanced", label: "Balanced" },
-              { value: "aggressive", label: "Aggressive", title: "Narrower range, more legs; still within your limits" },
-              { value: "custom", label: "Custom" },
-            ]} />
-          </Block>
-          <Block title={`Where will ${underlying} be at expiry?`}>
-            <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick views">
-              {QUICK_VIEWS.map((v) => (
-                <Chip key={v.label} title={v.title} on={req.down_pct === v.down && req.up_pct === v.up}
-                  onClick={() => { set("down_pct", v.down); set("up_pct", v.up); setProfile("custom"); }}>{v.label}</Chip>
-              ))}
-            </div>
-            <RangeInput downPct={req.down_pct} upPct={req.up_pct} spot={spot} step={step}
-              onChange={(d, u) => { set("down_pct", d); set("up_pct", u); setProfile("custom"); }} />
-            <RangeTrack spot={spot} down={req.down_pct} up={req.up_pct} code={underlying} />
-            <p className="text-xs leading-relaxed text-[var(--ink-2)]">{histNote}</p>
-          </Block>
+      <Section n={1} title="Market" aside={info?.lot_size ? `Lot size ${req.lot_size ?? info.lot_size}` : undefined}>
+        <IndexPicker indices={indices} quotes={quotes} value={underlying} onChange={setUnderlying} />
+        <div className="flex flex-col gap-2">
+          <span className="text-[13px] text-[var(--ink-2)]">Expiries to search</span>
+          <ExpiryPicker expiries={expiries} chosen={chosen} setChosen={setChosen} auto={req.auto_expiries} setAuto={(n) => set("auto_expiries", n)} />
         </div>
-        <div className="flex flex-col gap-6">
-          <Block title="Target & limits">
-            <div className="grid grid-cols-1 gap-2 @xl:grid-cols-2">
-              <Tile label="Min profit in range" hint="Least you make at any index level in your range, after all costs."><NumberInput className={BIG} value={req.target_profit} step={1000} prefix="₹" onChange={(v) => set("target_profit", v ?? 0)} /></Tile>
-              <Tile label="Capital" hint="Strategies needing more margin are skipped." presets={<Presets values={CAPITAL_PRESETS} current={req.capital} fmt={lakh} onPick={(v) => set("capital", v)} />}><NumberInput className={BIG} value={req.capital} step={50000} prefix="₹" allowEmpty onChange={(v) => set("capital", v)} /></Tile>
-              <Tile label="Max lots per strike" tip="Most lots you will hold on any single strike (per CE or PE, depending on the limit scope in Advanced)." presets={<Presets values={LOT_PRESETS} current={req.max_lots_per_strike} fmt={String} onPick={(v) => set("max_lots_per_strike", v)} />}><NumberInput className={BIG} value={req.max_lots_per_strike} min={1} onChange={(v) => set("max_lots_per_strike", Math.max(1, v ?? 1))} /></Tile>
-              <Tile label="Max legs (orders)" tip="Most option orders (legs) in one strategy. More legs can shape the payoff better but cost more in fees and slippage."><NumberInput className={BIG} value={req.max_legs} min={1} max={8} onChange={(v) => set("max_legs", Math.min(8, Math.max(1, v ?? 1)))} /></Tile>
-            </div>
-            <Toggle checked={req.defined_risk_only} onChange={(v) => set("defined_risk_only", v)} label="Defined-risk only (no naked)" />
-          </Block>
-          <Block title="Expiries" aside={chosen?.length ? `${chosen.length} selected` : `auto · nearest ${req.auto_expiries}`}>
-            <ExpiryPicker expiries={expiries} chosen={chosen} setChosen={setChosen} auto={req.auto_expiries} setAuto={(n) => set("auto_expiries", n)} />
-          </Block>
-          <div>
-            <button className="flex items-center gap-1 text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)]" aria-expanded={advanced} onClick={() => setAdvanced((a) => !a)}>
-              Advanced limits <ChevronDown className={cn("size-4 transition-transform", advanced && "rotate-180")} />
-            </button>
-            {advanced && (
-              <div className="mt-2.5 grid grid-cols-1 gap-2 @xl:grid-cols-2">
-                <Tile label={`Lot size (default ${info?.lot_size ?? "?"})`} hint="Lot sizes change. Verify with your broker and override here if different."><NumberInput className={BIG} value={req.lot_size} min={1} allowEmpty onChange={(v) => set("lot_size", v)} /></Tile>
-                <Tile label="Max total lots"><NumberInput className={BIG} value={req.max_total_lots} allowEmpty onChange={(v) => set("max_total_lots", v)} /></Tile>
-                <Tile label="Max loss"><NumberInput className={BIG} value={req.max_loss} prefix="₹" allowEmpty step={5000} onChange={(v) => set("max_loss", v)} /></Tile>
-                <Tile label="Skip spread above"><NumberInput className={BIG} value={Math.round(req.max_spread_pct * 100)} suffix="%" onChange={(v) => set("max_spread_pct", (v ?? 35) / 100)} /></Tile>
-                <Tile label="Stress points %"><input className="num h-9 border-0 bg-transparent px-0 text-xl font-semibold outline-none" placeholder="-6, 8" onChange={(e) => set("stress_points", e.target.value.split(",").map(Number).filter((x) => !Number.isNaN(x) && x !== 0))} /></Tile>
-                <div className="@xl:col-span-2"><Segmented size="sm" cols={2} value={req.limit_scope} onChange={(v) => set("limit_scope", v)} options={[
+      </Section>
+
+      <Section n={2} title="Your view" aside={`Where will ${underlying} be at expiry?`}>
+        <Seg label="Risk profile" value={profile} onChange={applyProfile} cols={4} options={[
+          { value: "conservative", label: "Conservative", title: "Wider range, defined risk only" },
+          { value: "balanced", label: "Balanced" },
+          { value: "aggressive", label: "Aggressive", title: "Narrower range, more legs; still within your limits" },
+          { value: "custom", label: "Custom" },
+        ]} />
+        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick views">
+          {QUICK_VIEWS.map((v) => {
+            const on = req.down_pct === v.down && req.up_pct === v.up;
+            return (
+              <button key={v.label} type="button" title={v.title} aria-pressed={on} className={chipCls(on)}
+                onClick={() => { set("down_pct", v.down); set("up_pct", v.up); setProfile("custom"); }}>{v.label}</button>
+            );
+          })}
+        </div>
+        <RangeInput downPct={req.down_pct} upPct={req.up_pct} spot={spot} step={step}
+          onChange={(d, u) => { set("down_pct", d); set("up_pct", u); setProfile("custom"); }}>
+          <RangeTrack spot={spot} down={req.down_pct} up={req.up_pct} code={underlying} />
+        </RangeInput>
+        <p className="text-xs leading-relaxed text-[var(--ink-2)]">{histNote}</p>
+      </Section>
+
+      <Section n={3} title="Goal and limits">
+        <div className={FIELDS}>
+          <Field label="Min profit in range" hint="Least you make at any index level in your range, after all costs."><NumberInput className={CONTROL} value={req.target_profit} step={1000} prefix="₹" onChange={(v) => set("target_profit", v ?? 0)} /></Field>
+          <Field label="Capital" hint="Strategies needing more margin are skipped." presets={<Presets values={CAPITAL_PRESETS} current={req.capital} fmt={lakh} onPick={(v) => set("capital", v)} />}><NumberInput className={CONTROL} value={req.capital} step={50000} prefix="₹" allowEmpty onChange={(v) => set("capital", v)} /></Field>
+          <Field label="Max lots per strike" tip="Most lots you will hold on any single strike (per CE or PE, depending on the limit scope in Advanced)." presets={<Presets values={LOT_PRESETS} current={req.max_lots_per_strike} fmt={String} onPick={(v) => set("max_lots_per_strike", v)} />}><NumberInput className={CONTROL} value={req.max_lots_per_strike} min={1} onChange={(v) => set("max_lots_per_strike", Math.max(1, v ?? 1))} /></Field>
+          <Field label="Max legs (orders)" tip="Most option orders (legs) in one strategy. More legs can shape the payoff better but cost more in fees and slippage."><NumberInput className={CONTROL} value={req.max_legs} min={1} max={8} onChange={(v) => set("max_legs", Math.min(8, Math.max(1, v ?? 1)))} /></Field>
+        </div>
+        <Toggle checked={req.defined_risk_only} onChange={(v) => set("defined_risk_only", v)} label="Defined-risk only (no naked)" />
+        <div>
+          <button type="button" className="flex items-center gap-1 text-[13px] font-medium text-[var(--ink-2)] hover:text-[var(--ink)]" aria-expanded={advanced} onClick={() => setAdvanced((a) => !a)}>
+            Advanced limits <ChevronDown className={cn("size-4 transition-transform", advanced && "rotate-180")} />
+          </button>
+          {advanced && (
+            <div className={cn(FIELDS, "mt-4")}>
+              <Field label={`Lot size (default ${info?.lot_size ?? "?"})`} hint="Lot sizes change. Verify with your broker and override here if different."><NumberInput className={CONTROL} value={req.lot_size} min={1} allowEmpty onChange={(v) => set("lot_size", v)} /></Field>
+              <Field label="Max total lots"><NumberInput className={CONTROL} value={req.max_total_lots} allowEmpty onChange={(v) => set("max_total_lots", v)} /></Field>
+              <Field label="Max loss"><NumberInput className={CONTROL} value={req.max_loss} prefix="₹" allowEmpty step={5000} onChange={(v) => set("max_loss", v)} /></Field>
+              <Field label="Skip spread above"><NumberInput className={CONTROL} value={Math.round(req.max_spread_pct * 100)} suffix="%" onChange={(v) => set("max_spread_pct", (v ?? 35) / 100)} /></Field>
+              <Field label="Stress points %"><input className="num h-10 w-full rounded-[10px] border border-[var(--line)] bg-transparent px-2.5 text-[15px] font-medium outline-none transition focus:border-[var(--ink)]" placeholder="-6, 8" onChange={(e) => set("stress_points", e.target.value.split(",").map(Number).filter((x) => !Number.isNaN(x) && x !== 0))} /></Field>
+              <div className="flex flex-col gap-1.5 @xl:col-span-2">
+                <span className="text-[13px] text-[var(--ink-2)]">Limit scope</span>
+                <Seg label="Limit scope" cols={2} value={req.limit_scope} onChange={(v) => set("limit_scope", v)} options={[
                   { value: "instrument", label: "Each CE / PE", title: "3 lots on 26000 CE and 3 lots on 26000 PE allowed" },
                   { value: "strike", label: "CE + PE per strike", title: "CE and PE lots at the same strike share the limit" },
-                ]} /></div>
-                <div className="@xl:col-span-2"><Toggle checked={!req.require_bid_ask} onChange={(v) => set("require_bid_ask", !v)} label="Allow LTP-priced (indicative) legs" /></div>
+                ]} />
               </div>
-            )}
-          </div>
+              <div className="@xl:col-span-2"><Toggle checked={!req.require_bid_ask} onChange={(v) => set("require_bid_ask", !v)} label="Allow LTP-priced (indicative) legs" /></div>
+            </div>
+          )}
         </div>
+      </Section>
+
+      <div className="border-t border-[var(--line)] pt-5">
+        <Button kind="primary" size="lg" loading={busy} onClick={onRun} disabled={!spot} className="w-full">
+          {busy ? "Searching…" : <>Find my 5 best strategies <Kbd>↵</Kbd></>}
+        </Button>
+        {!spot && <p className="mt-2 text-xs text-[var(--bad-ink)]">No {underlying} price yet. Check the connection.</p>}
       </div>
-      <Button kind="primary" size="lg" loading={busy} onClick={onRun} disabled={!spot} className="mt-6 w-full">
-        {busy ? "Searching…" : <>Find my 5 best strategies <Kbd>↵</Kbd></>}
-      </Button>
-      {!spot && <p className="mt-2 text-sm text-[var(--bad-ink)]">No {underlying} price yet. Check the connection.</p>}
     </div>
   );
 }
