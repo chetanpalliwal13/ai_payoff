@@ -2,7 +2,6 @@ import { useId, useState, type ReactNode } from "react";
 import { motion } from "framer-motion";
 import { spring } from "../../lib/motion";
 import { NumberInput } from "../ui";
-import { pct } from "../../lib/format";
 import { cn } from "@/lib/utils";
 
 type Mode = "pct" | "pts" | "level";
@@ -89,11 +88,6 @@ export default function RangeInput({ downPct, upPct, spot, step, onChange, child
         </>)}
       </div>
       {children}
-      {usable && (
-        <p className="num t-caption">
-          {pct(downPct)} / {pct(upPct)} · {Math.round((spot! * downPct) / 100)} / +{Math.round((spot! * upPct) / 100)} pts
-        </p>
-      )}
     </div>
   );
 }

@@ -89,10 +89,18 @@ function RangeTrack({ spot, down, up, code, onChange }: { spot: number | null; d
         {[down, up].map((v, k) => <span key={k} className="absolute inset-y-3.5 w-1.5 -translate-x-1/2 rounded-full bg-[var(--accent)] shadow-[0_0_0_4px_var(--surface-2)]" style={{ left: `${pos(v)}%` }} />)}
         <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-[var(--ink)]" style={{ left: `${pos(0)}%` }} />
       </div>
-      <div className="num grid grid-cols-3 items-end">
-        <div><div className="t-caption">Low</div><div className="font-display text-[22px] font-semibold leading-7 tracking-tight">{lo ? lvl(lo) : "—"}</div><div className="t-caption">{pct(down)}</div></div>
-        <div className="text-center"><div className="t-caption">{code} now</div><div className="font-display text-[22px] font-semibold leading-7 tracking-tight">{spot ? lvl(spot) : "—"}</div></div>
-        <div className="text-right"><div className="t-caption">High</div><div className="font-display text-[22px] font-semibold leading-7 tracking-tight">{hi ? lvl(hi) : "—"}</div><div className="t-caption">{pct(up)}</div></div>
+      <div className="num grid grid-cols-3 items-start gap-2 rounded-xl bg-[var(--surface-2)] px-4 py-3">
+        {([
+          ["Low", lo, `${pct(down)} · ${spot ? Math.round((spot * down) / 100) : 0} pts`, "text-left"],
+          [`${code} now`, spot, "today", "text-center"],
+          ["High", hi, `${pct(up)} · +${spot ? Math.round((spot * up) / 100) : 0} pts`, "text-right"],
+        ] as const).map(([label, v, sub, al]) => (
+          <div key={label} className={al}>
+            <div className="t-caption">{label}</div>
+            <div className="font-display text-[22px] font-semibold leading-7 tracking-tight">{v ? lvl(v) : "—"}</div>
+            <div className="t-caption whitespace-nowrap">{sub}</div>
+          </div>
+        ))}
       </div>
     </div>
   );
