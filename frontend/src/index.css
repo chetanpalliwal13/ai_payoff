@@ -140,7 +140,7 @@
 .btn-primary { background: var(--accent); color: var(--accent-ink); border: 0; transition: background .15s, transform .15s; }
 .btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, var(--page)); }
 .btn-primary:disabled { opacity: .4; }
-.kbd { font: 600 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 5px; border-radius: 6px; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
+.kbd { font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 5px; border-radius: 6px; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
 .brand-gradient { background: var(--accent); color: var(--accent-ink); }
 .text-gradient { color: var(--ink-2); }
 .hero-bg { background: var(--surface); }

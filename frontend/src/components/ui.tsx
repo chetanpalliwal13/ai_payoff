@@ -31,7 +31,7 @@ export function Button({ children, onClick, kind = "default", size = "md", disab
   icon?: ReactNode; title?: string; className?: string; type?: "button" | "submit";
 }) {
   const variant = kind === "default" ? "outline" : kind === "ghost" ? "ghost" : "default";
-  const sizes = { sm: "h-8 rounded-full px-3.5 text-xs", md: "h-10 rounded-full px-5 text-sm", lg: "h-12 rounded-full px-6 text-[15px]" };
+  const sizes = { sm: "h-9 rounded-[10px] px-3.5 text-[13px]", md: "h-10 rounded-[10px] px-4 text-sm", lg: "h-12 rounded-[10px] px-6 text-[15px]" };
   const looks: Record<BtnKind, string> = {
     primary: "btn-primary hover:bg-transparent",
     default: "border-0 bg-[var(--surface-2)] text-[var(--ink)] hover:bg-[var(--line)]",
@@ -122,13 +122,13 @@ export function Segmented<T extends string | number>({ options, value, onChange,
 }) {
   return (
     <div role="radiogroup" style={cols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } : undefined}
-      className={cn("gap-1.5", cols ? "grid w-full" : "flex flex-wrap")}>
+      className={cn("gap-0.5 rounded-[10px] bg-[var(--surface-2)] p-0.5", cols ? "grid w-full" : "inline-flex flex-wrap")}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <button key={String(o.value)} role="radio" aria-checked={on} title={o.title} onClick={() => onChange(o.value)}
-            className={cn("whitespace-nowrap rounded-full font-medium transition-colors active:scale-[0.98]", size === "sm" ? "h-8 px-3.5 text-xs" : "h-9 px-4 text-sm",
-              on ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface-2)] text-[var(--ink)] hover:bg-[var(--line)]")}>
+            className={cn("whitespace-nowrap rounded-lg font-medium transition-colors", size === "sm" ? "h-8 px-3 text-[13px]" : "h-9 px-4 text-sm",
+              on ? "bg-[var(--accent)] text-[var(--accent-ink)] shadow-sm" : "text-[var(--ink-2)] hover:text-[var(--ink)]")}>
             {o.label}
           </button>
         );
@@ -141,7 +141,7 @@ export function Segmented<T extends string | number>({ options, value, onChange,
 export function Chip({ on, onClick, title, children, className = "" }: { on?: boolean; onClick?: () => void; title?: string; children: ReactNode; className?: string }) {
   return (
     <button type="button" aria-pressed={on} title={title} onClick={onClick}
-      className={cn("inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold transition-colors active:scale-[0.98]",
+      className={cn("inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border px-3 text-[13px] font-medium transition-colors",
         on ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]" : "border-[var(--line)] text-[var(--ink)] hover:bg-[var(--surface-2)]", className)}>
       {children}
     </button>
