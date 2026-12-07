@@ -7,7 +7,7 @@ import Explorer from "../Explorer";
 import { UnderlyingCtx } from "../../lib/underlying";
 import { MaxLossSugs } from "../Repairs";
 import { CostPanel, HedgePanel, NakedWarning, StressTable, type HedgeLeg } from "../Strategy";
-import { Button, DataBadge, Pill } from "../ui";
+import { Button, DataBadge } from "../ui";
 import CompareTable, { type CompareRow } from "./CompareTable";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/shadcn/tabs";
 import { cn } from "@/lib/utils";
@@ -17,12 +17,20 @@ export type { CompareRow };
 const good = "text-[var(--good-ink)]";
 const bad = "text-[var(--bad-ink)]";
 
+/** Quiet outlined 8px tag: status, never a coloured pill. Only risk tones tint the text. */
+function Tag({ children, tone, title }: { children: ReactNode; tone?: "bad" | "warn"; title?: string }) {
+  return (
+    <span title={title} className={cn("t-caption inline-flex items-center gap-1 rounded-lg border border-[var(--line)] px-2 py-0.5 font-medium",
+      tone === "bad" ? "border-[var(--bad)] !text-[var(--bad-ink)]" : tone === "warn" ? "!text-[var(--warn-ink)]" : "!text-[var(--ink)]")}>{children}</span>
+  );
+}
+
 /** One card: title row, hairline, content. The only container style on this screen. */
 function Panel({ title, right, children, className = "" }: { title: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={cn("card overflow-hidden", className)}>
       <header className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-6 py-4">
-        <h3 className="text-base font-semibold">{title}</h3>
+        <h3 className="t-title">{title}</h3>
         {right}
       </header>
       <div className="p-6">{children}</div>
@@ -36,7 +44,7 @@ function OrdersTable({ a }: { a: Analysis }) {
   const text = a.legs.map((l) => `${l.side} ${l.lots} lot (${l.quantity} qty) ${a.underlying ?? "NIFTY"} ${l.expiry} ${l.strike} ${l.right}E @ limit ${l.entry_price.toFixed(2)}`).join("\n");
   const charges = Object.values(a.costs.entry).reduce((s, v) => s + (typeof v === "number" ? v : 0), 0);
   const credit = a.net_premium >= 0;
-  const th = "px-3 py-2 text-xs font-normal text-[var(--ink-2)]";
+  const th = "t-label px-3 py-2";
   const r = "text-right";
   return (
     <Panel title="Orders to place" right={
@@ -44,7 +52,7 @@ function OrdersTable({ a }: { a: Analysis }) {
         {copied ? "Copied" : "Copy orders"}
       </Button>}>
       <div className="-mx-3 overflow-x-auto">
-        <table className="num w-full text-sm">
+        <table className="num t-small w-full">
           <thead><tr className="border-b border-[var(--line)] text-left">
             <th className={th}>Action</th><th className={th}>Contract</th><th className={cn(th, r)}>Lots</th><th className={cn(th, r)}>Qty</th>
             <th className={cn(th, r)}>Bid / Ask</th><th className={cn(th, r)}>Limit price</th><th className={cn(th, r)}>Cashflow</th>
@@ -52,7 +60,7 @@ function OrdersTable({ a }: { a: Analysis }) {
           <tbody>
             {a.legs.map((l, i) => (
               <tr key={i} className="border-b border-[var(--line)]">
-                <td className={cn("px-3 py-3 text-[13px] font-semibold", l.side === "BUY" ? good : bad)}>{l.side}</td>
+                <td className={cn("px-3 py-3 font-semibold", l.side === "BUY" ? good : bad)}>{l.side}</td>
                 <td className="px-3 py-3 font-medium">{a.underlying ?? "NIFTY"} {l.strike} {l.right === "C" ? "CE" : "PE"} <span className="font-normal text-[var(--ink-2)]">{l.expiry}</span></td>
                 <td className={cn("px-3 py-3", r)}>{l.lots}</td>
                 <td className={cn("px-3 py-3", r)}>{l.quantity}</td>
@@ -68,13 +76,13 @@ function OrdersTable({ a }: { a: Analysis }) {
               <td className={cn("px-3 pb-1 pt-3 font-semibold", r, credit ? good : bad)}>{inr(a.net_premium, { sign: true })}</td>
             </tr>
             <tr className="text-[var(--ink-2)]">
-              <td colSpan={6} className="px-3 py-1 text-[13px]">Estimated charges to open (brokerage, taxes, fees)</td>
-              <td className={cn("px-3 py-1 text-[13px]", r)}>{inr(charges)}</td>
+              <td colSpan={6} className="px-3 py-1">Estimated charges to open (brokerage, taxes, fees)</td>
+              <td className={cn("px-3 py-1", r)}>{inr(charges)}</td>
             </tr>
           </tfoot>
         </table>
       </div>
-      <p className="mt-4 text-xs text-[var(--ink-2)]">Manual execution. QuantDrift never sends orders.</p>
+      <p className="t-caption mt-4">Manual execution. QuantDrift never sends orders.</p>
     </Panel>
   );
 }
@@ -92,10 +100,10 @@ function Outcome({ a }: { a: Analysis }) {
   return (
     <p className="max-w-4xl text-base leading-relaxed text-[var(--ink-2)]">
       {ok ? "Makes at least " : "Loses up to "}
-      <b className={cn("num font-semibold", ok ? good : bad)}>{inr(Math.abs(a.min_profit_in_range))}</b>
-      {" "}anywhere between <b className="num font-medium text-[var(--ink)]">{lvl(a.range.low)}</b> and <b className="num font-medium text-[var(--ink)]">{lvl(a.range.high)}</b>
+      <b className={cn("num font-bold", ok ? good : bad)}>{inr(Math.abs(a.min_profit_in_range))}</b>
+      {" "}anywhere between <b className="num font-bold text-[var(--ink)]">{lvl(a.range.low)}</b> and <b className="num font-bold text-[var(--ink)]">{lvl(a.range.high)}</b>
       <span className="num"> ({pct(a.range.down_pct)} to {pct(a.range.up_pct)})</span>.
-      {" "}Worst case <b className={cn("num font-semibold", bad)}>{loss}</b>, on <b className="num font-medium text-[var(--ink)]">{inr(a.margin.estimate)}</b> margin.
+      {" "}Worst case <b className={cn("num font-bold", bad)}>{loss}</b>, on <b className="num font-bold text-[var(--ink)]">{inr(a.margin.estimate)}</b> margin.
     </p>
   );
 }
@@ -115,8 +123,8 @@ function RiskBar({ a }: { a: Analysis }) {
         <div className="h-full flex-1 rounded-r-full bg-[var(--bad)]" />
       </div>
       <div className="mt-2 flex items-baseline justify-between gap-3">
-        <div><div className="text-xs text-[var(--ink-2)]">Max profit</div><div className={cn("num text-base font-semibold", good)}>{p === null ? "Unlimited" : inr(p)}</div></div>
-        <div className="text-right"><div className="text-xs text-[var(--ink-2)]">Max loss</div><div className={cn("num text-base font-semibold", bad)}>{l === null ? "Unlimited" : inr(l)}</div></div>
+        <div><div className="t-caption">Max profit</div><div className={cn("num t-small font-medium", good)}>{p === null ? "Unlimited" : inr(p)}</div></div>
+        <div className="text-right"><div className="t-caption">Max loss</div><div className={cn("num t-small font-medium", bad)}>{l === null ? "Unlimited" : inr(l)}</div></div>
       </div>
     </div>
   );
@@ -125,8 +133,8 @@ function RiskBar({ a }: { a: Analysis }) {
 function Row({ k, v, tone }: { k: ReactNode; v: ReactNode; tone?: "good" | "bad" }) {
   return (
     <div className="flex items-baseline justify-between gap-4 py-2.5">
-      <dt className="shrink-0 whitespace-nowrap text-[13px] text-[var(--ink-2)]">{k}</dt>
-      <dd className={cn("num text-right text-sm font-medium", tone === "good" && good, tone === "bad" && bad)}>{v}</dd>
+      <dt className="t-caption shrink-0 whitespace-nowrap">{k}</dt>
+      <dd className={cn("num t-small text-right font-medium", tone === "good" && good, tone === "bad" && bad)}>{v}</dd>
     </div>
   );
 }
@@ -145,17 +153,17 @@ function RiskReward({ a, capital }: { a: Analysis; capital: number | null | unde
   const used = capital ? a.margin.estimate / capital : null;
   return (
     <section className="card flex flex-col gap-5 p-6">
-      <h3 className="text-base font-semibold">Risk and reward</h3>
+      <h3 className="t-title">Risk and reward</h3>
       <div>
-        <div className="text-[13px] text-[var(--ink-2)]">Min profit in your range</div>
-        <div className={cn("num-hero text-[28px] font-semibold leading-tight", ok ? good : bad)}>{inr(a.min_profit_in_range)}</div>
-        <div className="num mt-0.5 text-xs text-[var(--ink-2)]">at {lvl(a.min_profit_at)}{a.target !== null && <> · target {inr(a.target)}</>}</div>
+        <div className="t-label mb-1">Min profit in your range</div>
+        <div className={cn("t-display", ok ? good : bad)}>{inr(a.min_profit_in_range)}</div>
+        <div className="num t-caption mt-1">at {lvl(a.min_profit_at)}{a.target !== null && <> · target {inr(a.target)}</>}</div>
       </div>
       <RiskBar a={a} />
       <dl className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
         <Row k="Return on margin" v={a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`} />
         <Row k="Reward : risk" v={rr} />
-        <Row k="Breakevens" v={a.breakevens.length ? a.breakevens.map((b) => <span key={b.level} className="ml-2 inline-block">{lvl(b.level)} <span className="text-xs text-[var(--ink-2)]">{pct(b.pct)}</span></span>) : "none"} />
+        <Row k="Breakevens" v={a.breakevens.length ? a.breakevens.map((b) => <span key={b.level} className="ml-2 inline-block">{lvl(b.level)} <span className="t-caption">{pct(b.pct)}</span></span>) : "none"} />
         <Row k="Margin (est.)" v={inr(a.margin.estimate)} />
         {used !== null && <Row k="Share of your capital" v={`${(used * 100).toFixed(0)}%`} />}
         {low !== undefined && <Row k={`At ${lvl(a.range.low)} (range low)`} v={inr(low, { sign: true })} tone={tn(low)} />}
@@ -187,7 +195,7 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
     URL.revokeObjectURL(url);
   };
   const u = a.underlying ?? "NIFTY";
-  const tab = "h-auto flex-none rounded-none px-0 py-3 text-sm font-medium group-data-[orientation=horizontal]/tabs:after:bottom-[-1px]";
+  const tab = "t-body h-auto flex-none rounded-none px-0 py-3 font-medium group-data-[orientation=horizontal]/tabs:after:bottom-[-1px]";
   return (
     <UnderlyingCtx.Provider value={u}>
     <div className="flex flex-col gap-6">
@@ -195,39 +203,39 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center gap-2 text-[13px] text-[var(--ink-2)]">
+            <div className="t-label flex flex-wrap items-center gap-2">
               <span className="num">#{rank}</span><span>{title}</span>
-              {best && <span title={best} className="inline-flex items-center gap-1 text-xs font-medium text-[var(--good-ink)]"><Star className="size-3 fill-current" /> Best on risk</span>}
+              {best && <span title={best} className="t-caption inline-flex items-center gap-1 font-medium text-[var(--good-ink)]"><Star className="size-3 fill-current" /> Best on risk</span>}
             </div>
-            <h2 className="mt-1 text-xl font-semibold tracking-tight">{a.name}</h2>
+            <h2 className="t-heading mt-1">{a.name}</h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            {note && <span className={cn("text-sm", good)}>{note}</span>}
+            {note && <span className={cn("t-body", good)}>{note}</span>}
             <Button icon={<Save className="size-4" />} onClick={save}>Save</Button>
             <Button icon={<Download className="size-4" />} onClick={exportReport}>Report</Button>
             <Button kind="primary" icon={<Pencil className="size-4" />} onClick={onEdit} disabled={!onEdit} title={onEdit ? undefined : "The builders are NIFTY-only for now. Use Save or Report."}>Edit in builder</Button>
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          {a.naked ? <Pill tone="bad">High risk, uncovered</Pill> : <Pill tone="accent">Defined risk</Pill>}
-          {a.target !== null && (a.meets_target ? <Pill tone="good">Meets target</Pill> : <Pill tone="warn">Target not met</Pill>)}
-          <DataBadge status={a.data_status?.split("/")[0]} />
-          {!a.executable && <Pill tone="warn" title={a.pricing_label}>Indicative</Pill>}
-          <span className="num text-[13px] text-[var(--ink-2)]">{a.legs.length} legs · {a.expiries.join(", ")} · spot {lvl(a.reference_spot)}</span>
+          {a.naked ? <Tag tone="bad">High risk, uncovered</Tag> : <Tag>Defined risk</Tag>}
+          {a.target !== null && (a.meets_target ? <Tag>Meets target</Tag> : <Tag tone="warn">Target not met</Tag>)}
+          <DataBadge status={a.data_status?.split("/")[0]} className="t-caption rounded-lg px-2 font-medium tracking-normal" />
+          {!a.executable && <Tag tone="warn" title={a.pricing_label}>Indicative</Tag>}
+          <span className="num t-small text-[var(--ink-2)]">{a.legs.length} legs · {a.expiries.join(", ")} · spot {lvl(a.reference_spot)}</span>
         </div>
         <Outcome a={a} />
-        {a.summary && <p className="max-w-4xl text-[13px] leading-relaxed text-[var(--ink-2)]">{a.summary}</p>}
+        {a.summary && <p className="t-small max-w-4xl leading-relaxed text-[var(--ink-2)]">{a.summary}</p>}
       </header>
 
       {combos.length > 1 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <span className="text-[13px] text-[var(--ink-2)]">Ways to reach your target</span>
-          <div role="radiogroup" className="inline-flex rounded-lg bg-[var(--surface-2)] p-0.5">
+          <span className="t-label">Ways to reach your target</span>
+          <div role="radiogroup" className="inline-flex gap-1">
             {combos.map((c, i) => (
               <button key={i} role="radio" aria-checked={i === comboIdx} onClick={() => onCombo(i)}
                 title={c.legs.map((l) => `${l.side === "BUY" ? "+" : "−"}${l.lots}×${l.strike}${l.right}`).join(" ")}
-                className={cn("num h-7 whitespace-nowrap rounded-md px-3 text-xs font-medium transition-colors",
-                  i === comboIdx ? "bg-[var(--surface)] text-[var(--ink)] shadow-sm" : "text-[var(--ink-2)] hover:text-[var(--ink)]")}>
+                className={cn("num t-small h-8 whitespace-nowrap rounded-lg border px-3 font-medium transition-colors",
+                  i === comboIdx ? "border-[var(--ink)] bg-[var(--surface-2)] text-[var(--ink)]" : "border-[var(--line)] text-[var(--ink-2)] hover:text-[var(--ink)]")}>
                 Combo {i + 1} · {inr(c.min_profit_in_range)}
               </button>
             ))}
@@ -239,7 +247,7 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
 
       {/* 12-col grid: chart 8 / risk and reward 4 */}
       <div className="grid items-start gap-6 xl:grid-cols-12">
-        <Panel className="min-w-0 xl:col-span-8" title="Payoff at expiry" right={<span className="hidden text-xs text-[var(--ink-2)] md:block">Click the chart or drag the slider to test any level</span>}>
+        <Panel className="min-w-0 xl:col-span-8" title="Payoff at expiry" right={<span className="t-caption hidden md:block">Click the chart or drag the slider to test any level</span>}>
           <Explorer hero legs={legs} reference={a.reference_spot} range={[a.range.low, a.range.high]} lotSize={a.lot_size} />
         </Panel>
         <aside className="min-w-0 xl:col-span-4"><RiskReward a={a} capital={capital} /></aside>
@@ -260,14 +268,14 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
         <TabsContent value="stress" className="pt-6"><StressTable a={a} onMap={onMap} /></TabsContent>
         {a.hedges && <TabsContent value="hedges" className="pt-6"><HedgePanel a={a} onApply={onApplyHedge} /></TabsContent>}
         <TabsContent value="costs" className="max-w-2xl pt-6"><CostPanel a={a} /></TabsContent>
-        {all && all.length > 1 && <TabsContent value="compare" className="pt-6"><CompareTable flat rows={all} selected={rank} bestRank={null} onSelect={(r) => onPick?.(r)} /></TabsContent>}
+        {all && all.length > 1 && <TabsContent value="compare" className="pt-6"><CompareTable flat rows={all} selected={rank} bestRank={best ? rank : null} onSelect={(r) => onPick?.(r)} /></TabsContent>}
         <TabsContent value="check" className="pt-6">
           {a.validation ? (
-            <p className="flex items-start gap-2 text-sm text-[var(--ink-2)]">
+            <p className="t-body flex items-start gap-2 text-[var(--ink-2)]">
               {a.validation.consistent ? <ShieldCheck className={cn("mt-0.5 size-4 shrink-0", good)} /> : <TriangleAlert className={cn("mt-0.5 size-4 shrink-0", bad)} />}
               Profit checked at both ends of the range and at every strike inside it. Optimizer {inr(a.validation.optimizer_min_profit)} vs. engine {inr(a.validation.engine_min_profit)}: {a.validation.consistent ? "consistent" : "mismatch"}.
             </p>
-          ) : <p className="text-sm text-[var(--ink-2)]">No validation data for this strategy.</p>}
+          ) : <p className="t-body text-[var(--ink-2)]">No validation data for this strategy.</p>}
         </TabsContent>
       </Tabs>
     </div>
