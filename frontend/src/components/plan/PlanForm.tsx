@@ -96,11 +96,11 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
           <Block title="Index" aside={info?.lot_size ? `lot ${req.lot_size ?? info.lot_size}` : undefined}>
             <IndexPicker indices={indices} quotes={quotes} value={underlying} onChange={setUnderlying} />
           </Block>
-          <Block title="Risk style">
+          <Block title="Risk profile">
             <Segmented value={profile} onChange={applyProfile} cols={4} options={[
-              { value: "conservative", label: "Safe", title: "Conservative: wider range, defined risk only" },
+              { value: "conservative", label: "Conservative", title: "Wider range, defined risk only" },
               { value: "balanced", label: "Balanced" },
-              { value: "aggressive", label: "Bold", title: "Aggressive: narrower range, more legs; still within your limits" },
+              { value: "aggressive", label: "Aggressive", title: "Narrower range, more legs; still within your limits" },
               { value: "custom", label: "Custom" },
             ]} />
           </Block>
