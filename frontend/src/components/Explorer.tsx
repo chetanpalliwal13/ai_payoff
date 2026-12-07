@@ -4,10 +4,10 @@ import { useUnderlying } from "../lib/underlying";
 import { daysTo, inr, lvl, pct } from "../lib/format";
 import { interp, snapPct } from "../lib/interp";
 import PayoffChart, { type Series } from "./PayoffChart";
-import { Button, ErrorNote, Segmented, Spinner, Toggle } from "./ui";
+import { Button, Chip, ErrorNote, Segmented, Spinner } from "./ui";
 
 const ZOOMS = [15, 10, 7, 5, 3, 2, 1];   // visible half-width in % (smaller = zoomed in)
-const QUICK = [-15, -10, -7, -5, -3, -2, 0, 2, 3, 5, 7, 10, 15];
+const QUICK = [-10, -5, -3, -2, 0, 2, 3, 5, 10];
 const LEG_COLORS = ["var(--series-3)", "var(--series-4)", "var(--series-5)", "var(--series-2)"];
 
 interface Props {
@@ -110,127 +110,108 @@ export default function Explorer({ legs, reference, range, compact, lotSize }: P
   const expAt = curve ? interp(curve.x, curve.expiry, level) : null;
   const mtmAt = curve?.mtm ? interp(curve.x, curve.mtm, level) : null;
 
+  const tile = "flex flex-col gap-0.5 rounded-2xl bg-[var(--surface-2)] px-4 py-3";
+  const cap = "text-[13px] text-[var(--ink-2)]";
+  const tone = (v: number | null) => (v !== null && v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]");
+  const step = (d: number) => setMovePct((m) => Math.max(-15, Math.min(15, snapPct(m + d))));
+
   return (
-    <div className="flex flex-col gap-3" onKeyDown={onKey}>
+    <div className="flex flex-col gap-4" onKeyDown={onKey} title="Keyboard: ← / → move 0.25% (Shift = 1%), Home resets. Ctrl/⌘ + scroll zooms.">
       {err && <ErrorNote>{err}</ErrorNote>}
 
-      {/* readout */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded-lg bg-[var(--surface-2)] p-3">
-          <div className="text-xs font-medium uppercase tracking-wide text-[var(--ink-2)]">{u} at expiry</div>
-          <div className="num text-xl font-semibold">{lvl(level)}</div>
-          <div className="num text-xs text-[var(--ink-2)]">{pct(fromRef)} from spot {lvl(reference)}</div>
+      {/* readout: what happens if the index ends at the marked level */}
+      <div className={`grid gap-2 ${compact ? "grid-cols-2" : "grid-cols-1 sm:grid-cols-3"}`}>
+        <div className={tile}>
+          <span className={cap}>{u} at expiry</span>
+          <span className="num text-2xl font-semibold">{lvl(level)}</span>
+          <span className="num text-xs text-[var(--ink-2)]">{pct(fromRef)} from spot {lvl(reference)}</span>
         </div>
-        <div className="rounded-lg bg-[var(--surface-2)] p-3">
-          <div className="text-xs font-medium uppercase tracking-wide text-[var(--ink-2)]">P&amp;L at expiry (after costs)</div>
-          <div className={`num text-xl font-semibold ${expAt !== null && expAt < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>
-            {expAt === null ? "—" : `${expAt < 0 ? "▼" : "▲"} ${inr(expAt, { sign: true })}`}
-          </div>
-          <div className="text-xs text-[var(--ink-2)]">{curve?.expiry_exact ? "Exact settlement value" : "Model value (mixed expiries)"}</div>
+        <div className={tile}>
+          <span className={cap}>P&amp;L at expiry, after costs</span>
+          <span className={`num text-2xl font-semibold ${tone(expAt)}`}>{expAt === null ? "—" : inr(expAt, { sign: true })}</span>
+          <span className="text-xs text-[var(--ink-2)]">{curve?.expiry_exact ? "Exact settlement value" : "Model value (mixed expiries)"}</span>
         </div>
-        <div className="rounded-lg bg-[var(--surface-2)] p-3">
-          <div className="text-xs font-medium uppercase tracking-wide text-[var(--ink-2)]">If it happened {mtmDays ? `in ${mtmDays}d` : "today"}</div>
-          <div className="num text-xl font-semibold">{mtmAt === null ? "—" : inr(mtmAt, { sign: true })}</div>
-          <div className="text-xs text-[var(--ink-2)]">Estimated MTM · Black-Scholes</div>
-        </div>
-        <div className="rounded-lg bg-[var(--surface-2)] p-3">
-          <div className="text-xs font-medium uppercase tracking-wide text-[var(--ink-2)]">Max profit / max loss</div>
-          <div className="num text-sm font-semibold">
-            <span className="text-[var(--good-ink)]">{curve?.max_profit_unlimited ? "Unlimited" : inr(curve?.max_profit)}</span>
-            {" / "}
-            <span className="text-[var(--bad-ink)]">{curve?.max_loss_unlimited ? "Unlimited" : inr(curve?.max_loss)}</span>
-          </div>
-          <div className="num text-xs text-[var(--ink-2)]">BE: {curve?.breakevens.length ? curve.breakevens.map(lvl).join(" · ") : "none in window"}</div>
+        <div className={tile}>
+          <span className={cap}>If it happened {mtmDays ? `in ${mtmDays}d` : "today"}</span>
+          <span className={`num text-2xl font-semibold ${tone(mtmAt)}`}>{mtmAt === null ? "—" : inr(mtmAt, { sign: true })}</span>
+          <span className="text-xs text-[var(--ink-2)]">Estimated mark-to-market (model)</span>
         </div>
       </div>
 
-      {/* chart */}
-      <div className="relative" ref={chartBox}>
-        <div className="absolute left-24 top-2 z-10 flex items-center gap-1 rounded-xl border border-[var(--line)] bg-[var(--surface)] p-1 shadow-md">
-          <button className="h-8 w-8 rounded-lg text-xl font-bold hover:bg-[var(--surface-2)] disabled:opacity-30" onClick={() => zoomBy(1)} disabled={zoom <= ZOOMS[ZOOMS.length - 1]} title="Zoom in (Ctrl + scroll)" aria-label="Zoom in">＋</button>
-          <button className="h-8 w-8 rounded-lg text-xl font-bold hover:bg-[var(--surface-2)] disabled:opacity-30" onClick={() => zoomBy(-1)} disabled={zoom >= 15} title="Zoom out (Ctrl + scroll)" aria-label="Zoom out">−</button>
-          <button className="h-8 rounded-lg px-2 text-sm font-medium hover:bg-[var(--surface-2)]" onClick={() => setZoom(15)} title="Show the whole ±15% window">Fit</button>
-          <span className="num px-1 text-sm text-[var(--ink-2)]">±{zoom}%</span>
+      {/* chart toolbar: zoom on the left, overlays on the right */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <Segmented size="sm" value={zoom} onChange={setZoom} options={[15, 10, 5, 3, 1].map((z) => ({ value: z, label: `±${z}%`, title: `Show ±${z}% around the level` }))} />
+        <div className="flex flex-wrap items-center gap-1.5">
+          <Chip on={showMtm} onClick={() => setShowMtm((v) => !v)} title="Dashed line: estimated value before expiry">Value today</Chip>
+          <Chip on={showLegs} onClick={() => setShowLegs((v) => !v)} title="Draw each leg on its own">Each leg</Chip>
+          {loading && <Spinner />}
         </div>
-        {loading && <div className="absolute right-2 top-2 z-10"><Spinner /></div>}
+      </div>
+
+      <div className="relative -mx-1" ref={chartBox}>
         {curve && (
           <PayoffChart
             series={series} reference={reference} range={range} breakevens={curve.breakevens}
-            marker={level} domain={zoomDomain} onPick={goLevel} height={compact ? 300 : 480}
+            marker={level} domain={zoomDomain} onPick={goLevel} height={compact ? 300 : 440}
           />
         )}
       </div>
 
-      {/* slider */}
-      <div className="flex flex-col gap-2">
+      {/* move the marker: slider, one-tap levels, exact entry */}
+      <div className="flex flex-col gap-3 rounded-2xl bg-[var(--surface-2)] p-4">
         <div className="flex items-center gap-3">
           <span className="num w-16 text-right text-xs text-[var(--ink-2)]">{lvl(center * 0.85)}</span>
-          <input
-            aria-label={`${u} move`} type="range" min={-15} max={15} step={0.25} value={movePct}
-            onChange={(e) => setMovePct(Number(e.target.value))}
-            className="h-2 flex-1"
-          />
+          <input aria-label={`${u} move`} type="range" min={-15} max={15} step={0.25} value={movePct}
+            onChange={(e) => setMovePct(Number(e.target.value))} className="h-2 flex-1" />
           <span className="num w-16 text-xs text-[var(--ink-2)]">{lvl(center * 1.15)}</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {QUICK.map((q) => {
             const target = reference * (1 + q / 100);
-            const active = Math.abs(level - target) < 0.5;
-            return (
-              <button key={q} onClick={() => goLevel(target)}
-                className={`num rounded-md border px-2 py-0.5 text-xs ${active ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--line)] hover:bg-[var(--surface-2)]"}`}>
-                {q > 0 ? `+${q}` : q}%
-              </button>
-            );
+            return <Chip key={q} on={Math.abs(level - target) < 0.5} onClick={() => goLevel(target)}><span className="num">{q > 0 ? `+${q}` : q}%</span></Chip>;
           })}
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <Button kind="ghost" onClick={() => setMovePct((m) => Math.max(-15, snapPct(m - 0.25)))} title="−0.25% (←)">−0.25%</Button>
-          <Button kind="ghost" onClick={() => setMovePct((m) => Math.min(15, snapPct(m + 0.25)))} title="+0.25% (→)">+0.25%</Button>
-          <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); const v = Number(typed); if (v > 0) goLevel(v); }}>
-            <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={`Go to ${u} level`} inputMode="decimal" className="num w-36 px-2 py-1 text-sm" />
-            <Button type="submit">Go</Button>
+          <Button size="sm" onClick={() => step(-0.25)} title="−0.25% (←)">−0.25%</Button>
+          <Button size="sm" onClick={() => step(0.25)} title="+0.25% (→)">+0.25%</Button>
+          <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); const v = Number(typed); if (v > 0) goLevel(v); }}>
+            <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={`Go to ${u} level`} inputMode="decimal" className="num h-9 w-40 px-3 text-sm" />
+            <Button size="sm" type="submit">Go</Button>
           </form>
-          <Segmented size="sm" value={zoom} onChange={setZoom} options={[15, 10, 5, 3, 1].map((z) => ({ value: z, label: `±${z}%`, title: "Zoom" }))} />
-          {atEdge && <Button kind="primary" onClick={() => { setCenter(level); setMovePct(0); }} title="Open a new ±15% window around this level; the original spot stays marked">Recentre ±15% here</Button>}
-          {(center !== reference || movePct !== 0) && <Button onClick={() => { setCenter(reference); setMovePct(0); }} title="Home">Reset to spot</Button>}
-        </div>
-        {center !== reference && (
-          <div className="text-xs text-[var(--ink-2)]">Window recentred on {lvl(center)} ({pct((center / reference - 1) * 100)}). Percentages and the dashed spot line still refer to the original spot {lvl(reference)}.</div>
-        )}
-        <div className="flex flex-wrap items-center gap-4 pt-1">
-          <Toggle checked={showMtm} onChange={setShowMtm} label={<span className="text-sm">Show estimated MTM <span className="muted">(dashed)</span></span>} />
-          <Toggle checked={showLegs} onChange={setShowLegs} label="Show each leg" />
           {showMtm && maxDays > 0 && (
-            <label className="flex items-center gap-2 text-sm">
-              <span className="muted">MTM date</span>
-              <input type="range" min={0} max={maxDays} step={1} value={mtmDays} onChange={(e) => setMtmDays(Number(e.target.value))} />
-              <span className="num w-20">{mtmDays === 0 ? "today" : `+${mtmDays} day${mtmDays > 1 ? "s" : ""}`}</span>
+            <label className="ml-auto flex items-center gap-2 text-sm">
+              <span className="text-[var(--ink-2)]">Value on</span>
+              <input type="range" min={0} max={maxDays} step={1} value={mtmDays} onChange={(e) => setMtmDays(Number(e.target.value))} className="w-28" />
+              <span className="num w-16">{mtmDays === 0 ? "today" : `+${mtmDays}d`}</span>
             </label>
           )}
+          {atEdge && <Button kind="primary" size="sm" onClick={() => { setCenter(level); setMovePct(0); }} title="Open a new ±15% window around this level; the original spot stays marked">Recentre here</Button>}
+          {(center !== reference || movePct !== 0) && <Button size="sm" onClick={() => { setCenter(reference); setMovePct(0); }} title="Home">Reset</Button>}
         </div>
-        <p className="text-xs text-[var(--ink-2)]">Keyboard: ← / → move 0.25% (Shift = 1%), Home resets. Solid line = expiry P&amp;L after all costs. Dashed line = estimated mark-to-market before expiry (model, not exact).</p>
+        {center !== reference && (
+          <p className="text-xs text-[var(--ink-2)]">Window recentred on {lvl(center)} ({pct((center / reference - 1) * 100)}). Percentages and the spot line still refer to the original spot {lvl(reference)}.</p>
+        )}
       </div>
 
       {/* leg contributions */}
       {curve && !compact && curve.legs.length === legs.length && (   // skip while the curve for the new leg set is loading
         <div className="overflow-x-auto">
           <table className="num w-full text-sm">
-            <thead><tr className="text-left text-xs text-[var(--ink-2)]"><th className="py-1">Leg</th><th>Entry</th><th className="text-right">P&amp;L at {lvl(level)}</th></tr></thead>
+            <thead><tr className="text-left text-xs text-[var(--ink-2)]"><th className="py-1.5 font-normal">Leg</th><th className="font-normal">Entry</th><th className="text-right font-normal">P&amp;L at {lvl(level)}</th></tr></thead>
             <tbody>
               {legs.map((l, i) => {
                 const v = curve.legs[i] ? interp(curve.x, curve.legs[i], level) : NaN;
                 return (
                   <tr key={i} className="border-t border-[var(--line)]">
-                    <td className="py-1">{l.lots > 0 ? "BUY" : "SELL"} {Math.abs(l.lots)} lot{Math.abs(l.lots) > 1 ? "s" : ""} · {l.strike} {l.right}E · {l.expiry}</td>
+                    <td className="py-2"><span className={l.lots > 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}>{l.lots > 0 ? "BUY" : "SELL"}</span> {Math.abs(l.lots)} lot{Math.abs(l.lots) > 1 ? "s" : ""} · {l.strike} {l.right}E · {l.expiry}</td>
                     <td>₹{l.entry_price.toFixed(2)}</td>
-                    <td className={`text-right ${v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{inr(v, { sign: true })}</td>
+                    <td className={`text-right ${tone(v)}`}>{inr(v, { sign: true })}</td>
                   </tr>
                 );
               })}
               <tr className="border-t-2 border-[var(--line)] font-semibold">
-                <td className="py-1">Portfolio (after all costs)</td><td />
-                <td className={`text-right ${expAt !== null && expAt < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{inr(expAt, { sign: true })}</td>
+                <td className="py-2">Portfolio, after all costs</td><td />
+                <td className={`text-right ${tone(expAt)}`}>{inr(expAt, { sign: true })}</td>
               </tr>
             </tbody>
           </table>

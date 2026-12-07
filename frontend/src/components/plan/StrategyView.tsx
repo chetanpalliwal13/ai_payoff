@@ -132,10 +132,12 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
             Breakevens
             {a.breakevens.length ? a.breakevens.map((b) => <span key={b.level} className="rounded-full bg-[var(--surface)] px-3 py-1 text-[var(--ink)]">{lvl(b.level)} <span className="text-[var(--ink-2)]">{pct(b.pct)}</span></span>) : "none"}
           </div>
-          <Scenarios a={a} />
-          {capital ? <CapitalBar margin={a.margin.estimate} capital={capital} /> : null}
+          <div className="grid gap-2 md:grid-cols-3">
+            <Scenarios a={a} />
+            {capital ? <CapitalBar margin={a.margin.estimate} capital={capital} /> : null}
+          </div>
           <MaxLossSugs a={a} onMap={onMap} />
-          <Panel title="Payoff explorer"><Explorer legs={legs} reference={a.reference_spot} range={[a.range.low, a.range.high]} lotSize={a.lot_size} /></Panel>
+          <Panel title="Payoff explorer" right={<span className="hidden text-xs text-[var(--ink-2)] md:block">Click the chart or drag the slider to test any level</span>}><Explorer legs={legs} reference={a.reference_spot} range={[a.range.low, a.range.high]} lotSize={a.lot_size} /></Panel>
         </div>
 
         <aside className="flex min-w-0 flex-col gap-4">
@@ -178,8 +180,8 @@ function CapitalBar({ margin, capital }: { margin: number; capital: number }) {
   const used = margin / capital;
   const tone = used > 0.9 ? "var(--bad)" : used > 0.6 ? "var(--warn)" : "var(--good)";
   return (
-    <div className="card flex flex-col gap-2 p-4">
-      <div className="flex items-baseline justify-between text-sm">
+    <div className="flex flex-col justify-center gap-2 rounded-2xl bg-[var(--surface)] px-4 py-3">
+      <div className="flex items-baseline justify-between text-[13px]">
         <span className="text-[var(--ink-2)]">Capital used</span>
         <span className="num"><b>{(used * 100).toFixed(0)}%</b> <span className="text-[var(--ink-2)]">{inr(margin)} of {inr(capital)}</span></span>
       </div>
@@ -198,11 +200,11 @@ function Scenarios({ a }: { a: Analysis }) {
   ].filter((p) => p.pnl !== undefined);
   if (!pts.length) return null;
   return (
-    <div className="grid grid-cols-2 gap-2">
+    <>
       {pts.map((p) => (
         <KpiTile key={p.label} label={`${p.label} · ${lvl(p.at)}`} value={inr(p.pnl!)} tone={p.pnl! >= 0 ? "good" : "bad"} />
       ))}
-    </div>
+    </>
   );
 }
 

@@ -84,7 +84,7 @@ export function CostPanel({ a }: { a: Analysis }) {
         </tbody>
       </table>
       <p className="text-xs text-[var(--ink-2)]">Closing charges shown if {a.underlying ?? "NIFTY"} settles at {lvl(a.reference_spot)}; the payoff chart recomputes them at every price. {c.note}</p>
-      <div className="mt-1 rounded-lg bg-[var(--surface-2)] p-2 text-xs">
+      <div className="mt-1 rounded-2xl bg-[var(--surface-2)] p-3 text-xs">
         <div className="font-medium">Margin estimate: {inr(a.margin.estimate)}</div>
         <div className="text-[var(--ink-2)]">{a.margin.method} {a.margin.label}.</div>
       </div>
