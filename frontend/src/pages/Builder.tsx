@@ -1,5 +1,6 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
+import { toast } from "sonner";
 import { api, summaryOf, type Analysis, type IndexInfo, type IndexQuote, type LegIn, type OptionChain, type OptionQuote, type Right } from "../api";
 import { useApp } from "../App";
 import VersionHistory from "../components/VersionHistory";
@@ -193,6 +194,9 @@ export default function Builder() {
   const ver = useVersions<BState>("qd_versions_build", fetchB, normB);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [saveOpen, setSaveOpen] = useState(false);
+  const [saveName, setSaveName] = useState("");
+  const [saving, setSaving] = useState(false);
   const adoptIndex = (c: string) => { setIndexState(c); localStorage.setItem("qd_live_index", c); };
   /** switching index starts a fresh strategy: legs from another index must never be priced against this chain */
   const switchIndex = (c: string) => {
@@ -247,6 +251,17 @@ export default function Builder() {
   const isOriginalShown = originalItem !== null && ver.currentId === originalItem.id;
   const fromPlan = !!originalItem?.label.includes("from Plan");
   const recalc = () => { force.current = true; setTick((t) => t + 1); };
+  const startSave = () => { setSaveName(`${index} ${legs.length}-leg · ${new Date().toLocaleDateString("en-IN", { day: "2-digit", month: "short" })}`); setSaveOpen(true); };
+  const doSave = async () => {
+    if (!analysis?.priced_legs?.length || !saveName.trim()) return;
+    setSaving(true);
+    try {
+      await api.save({ name: saveName.trim(), legs: analysis.priced_legs, reference_spot: analysis.reference_spot, down_pct: down, up_pct: up, target_profit: target });
+      toast.success(`Saved “${saveName.trim()}”`, { description: "Find it on the Saved page to compare or reopen." });
+      setSaveOpen(false);
+    } catch (e) { toast.error(`Could not save: ${e instanceof Error ? e.message : e}`); }
+    finally { setSaving(false); }
+  };
 
   // evaluate whenever legs/range change (debounced)
   useEffect(() => {
@@ -456,11 +471,21 @@ export default function Builder() {
             <Explorer compact legs={analysis.priced_legs} reference={analysis.reference_spot} range={[analysis.range.low, analysis.range.high]} lotSize={analysis.lot_size} />
           </Card>
         ) : null}
-        <Card title="Your strategy" right={<div className="flex flex-wrap justify-end gap-2">
-          {originalItem && <Button onClick={() => restore(originalItem.id)} disabled={isOriginalShown} title="Load the strategy exactly as we gave it to you, without your additions">↺ {fromPlan ? "Reset to our strategy" : "Reset to original"}</Button>}
-          <Button kind="primary" onClick={recalc} disabled={!legs.length || busy} title="Re-run every section for the strategy as it is now">{busy ? <><Spinner /> Recalculating</> : "⟳ Recalculate all"}</Button>
-          <Button kind="ghost" onClick={() => setLegs([])} disabled={!legs.length}>Clear</Button>
+        <Card title="Your strategy" right={<div className="flex flex-wrap justify-end gap-1.5">
+          <Button size="sm" kind="primary" onClick={startSave} disabled={!analysis?.priced_legs?.length || busy} title="Keep this strategy on the Saved page">Save</Button>
+          {originalItem && <Button size="sm" onClick={() => restore(originalItem.id)} disabled={isOriginalShown} title="Load the strategy exactly as we gave it to you, without your additions">↺ {fromPlan ? "Reset to ours" : "Reset"}</Button>}
+          <Button size="sm" onClick={recalc} disabled={!legs.length || busy} title="Re-run every section for the strategy as it is now">{busy ? <><Spinner /> Recalculating</> : "⟳ Recalculate"}</Button>
+          <Button size="sm" kind="ghost" onClick={() => setLegs([])} disabled={!legs.length}>Clear</Button>
         </div>}>
+          {saveOpen && (
+            <form onSubmit={(e) => { e.preventDefault(); void doSave(); }} className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-[var(--accent-soft)] p-2.5">
+              <input autoFocus value={saveName} onChange={(e) => setSaveName(e.target.value)} aria-label="Strategy name" placeholder="Name this strategy"
+                onKeyDown={(e) => { if (e.key === "Escape") setSaveOpen(false); }}
+                className="h-9 min-w-[10rem] flex-1 rounded-[10px] bg-[var(--surface)] px-3 text-sm" />
+              <Button size="sm" kind="primary" type="submit" loading={saving} disabled={!saveName.trim()}>Save strategy</Button>
+              <Button size="sm" kind="ghost" onClick={() => setSaveOpen(false)}>Cancel</Button>
+            </form>
+          )}
           {legs.length === 0 ? (
             <div className="mb-3">
               <StrategyGallery compact onPick={template} title="Start from an idea, or click prices in the chain" />
@@ -523,7 +548,12 @@ export default function Builder() {
           )}
         </Card>
         <VersionHistory items={ver.items} currentId={ver.currentId} onRestore={restore} onClear={ver.clear}
-          describe={(st: BState) => `${st.legs.length} legs · ${st.down}% … +${st.up}% · target ${st.target ?? "none"} · max ${st.maxLots} lots`} />
+          describe={(st: BState) => `${st.legs.length} legs · ${st.down}% … +${st.up}% · target ${st.target ?? "none"} · max ${st.maxLots} lots`}
+          detail={(st: BState, prev: BState | null) => ({
+            changes: prev ? [...describeLegs(prev.legs, st.legs), ...describeParams([["Range down", prev.down, st.down], ["Range up", prev.up, st.up], ["Target", prev.target, st.target], ["Max lots", prev.maxLots, st.maxLots]])] : [],
+            legs: st.legs.map((l) => ({ buy: l.lots > 0, lots: Math.abs(l.lots), text: `${l.strike} ${l.right}E · ${fmtDate(l.expiry)}`, price: l.price })),
+            params: `Range ${st.down}% … +${st.up}% · target ${st.target === null ? "none" : inr(st.target)} · max ${st.maxLots} lots per strike`,
+          })} />
       </div>
     </div>
     {analysis && <StrategyDetail key={tick} hideChart a={analysis} onMap={mapLegs} onApplyHedge={(h) => { ver.setNote(`Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E`); setLegs((ls) => [...ls, { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }]); }} />}

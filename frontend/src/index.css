@@ -165,7 +165,12 @@
   .tbl-wrap { overflow-x: auto; margin-inline: -12px; -webkit-overflow-scrolling: touch; }
   .tbl-wrap.is-flat { margin-inline: 0; }
   .tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; font-feature-settings: "tnum", "cv11"; }
-  .tbl thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); padding: 10px 12px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-2); text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  .tbl thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); padding: 9px 12px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .01em; color: var(--ink-2); text-align: left; white-space: nowrap; }
+  .tbl thead th:first-child { border-top-left-radius: 10px; border-bottom-left-radius: 10px; }
+  .tbl thead th:last-child { border-top-right-radius: 10px; border-bottom-right-radius: 10px; }
+  .tbl tbody td:first-child { font-weight: 500; }
+  .tbl tbody td { border-bottom-color: color-mix(in srgb, var(--line) 70%, transparent); }
+  .tbl thead + tbody tr:first-child td { padding-top: 14px; }
   .tbl tbody td, .tbl tfoot td { padding: 13px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   .tbl tbody tr:last-child td { border-bottom-color: transparent; }
   .tbl tbody tr { transition: background-color .12s; }
