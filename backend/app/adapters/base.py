@@ -36,9 +36,27 @@ class HistoryBar(BaseModel):
 class MarketDataAdapter(ABC):
     name: str = "base"
 
-    def require_nifty(self, underlying: str) -> None:
-        if underlying.upper() != "NIFTY":
-            raise ValueError(f"The {self.name} adapter only streams NIFTY so far. Use the Mock source to try {underlying}.")
+    # Index codes this adapter can serve real data for. None = every index in the registry (mock).
+    # Real-data adapters override this; enabling an index is a one-line change once its mapping is verified.
+    supported_indices: frozenset[str] | None = None
+
+    def supports(self, underlying: str) -> bool:
+        return self.supported_indices is None or underlying.strip().upper() in self.supported_indices
+
+    def unavailable_reason(self, underlying: str) -> str | None:
+        """None when this adapter can serve `underlying`, else a human-readable reason for the UI."""
+        if self.supports(underlying):
+            return None
+        return (f"Real-time data for {underlying.strip().upper()} is not wired to {self.name.upper()} yet; "
+                "use MOCK.")
+
+    def require_supported(self, underlying: str) -> None:
+        reason = self.unavailable_reason(underlying)
+        if reason:
+            raise ValueError(reason)
+
+    def require_nifty(self, underlying: str) -> None:  # backwards-compatible alias
+        self.require_supported(underlying)
 
     @abstractmethod
     async def connect(self) -> AdapterStatus: ...

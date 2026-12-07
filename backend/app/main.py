@@ -112,10 +112,12 @@ async def broker_disconnect():
 @app.get("/api/indices", dependencies=[api])
 async def indices():
     """Supported underlyings with default lot size / strike step / expiry rule, and what the active source can serve."""
-    only_nifty = service().adapter.name != "mock"
-    return {"indices": [{"code": s.code, "name": s.name, "exchange": s.exchange, "lot_size": s.lot_size,
+    ad = service().adapter
+    return {"indices": [{"code": s.code, "name": s.name, "exchange": s.exchange, "group": s.exchange,
+                         "popular": s.popular, "lot_size": s.lot_size,
                          "strike_step": s.strike_step, "weekly": s.weekly, "expiry_weekday": s.expiry_weekday,
-                         "available": (s.code == "NIFTY") or not only_nifty} for s in INDICES.values()],
+                         "available": ad.supports(s.code), "unavailable_reason": ad.unavailable_reason(s.code)}
+                        for s in INDICES.values()],
             "lot_size_note": "Default lot sizes change by exchange circular. Verify with your broker; override in Advanced."}
 
 

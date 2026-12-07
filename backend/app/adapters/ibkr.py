@@ -19,6 +19,7 @@ from __future__ import annotations
 import asyncio
 import logging
 import math
+from dataclasses import dataclass
 from datetime import date, datetime
 
 from app.adapters.base import AdapterStatus, HistoryBar, MarketDataAdapter
@@ -59,8 +60,36 @@ def _num(x) -> float | None:
     return x
 
 
+@dataclass(frozen=True)
+class IBKRIndexMapping:
+    """How an index is addressed at IBKR. Values are HINTS from IBKR's contract naming and are UNVERIFIED
+    against a live TWS session except NIFTY (which the QD_IBKR_* settings override). Confirm each with
+    Contract Description in TWS (or reqContractDetails) before enabling it in IBKR_ENABLED_INDICES."""
+    symbol: str              # Index symbol at IBKR
+    exchange: str            # index exchange
+    currency: str
+    option_exchange: str     # exchange the options trade on
+    trading_class_hint: str  # expected option tradingClass ("" = take whatever reqSecDefOptParams returns)
+
+
+IBKR_INDEX_MAP: dict[str, IBKRIndexMapping] = {
+    "NIFTY": IBKRIndexMapping("NIFTY50", "NSE", "INR", "NSE", "NIFTY"),
+    "BANKNIFTY": IBKRIndexMapping("BANKNIFTY", "NSE", "INR", "NSE", "BANKNIFTY"),       # unverified
+    "FINNIFTY": IBKRIndexMapping("FINNIFTY", "NSE", "INR", "NSE", "FINNIFTY"),          # unverified
+    "MIDCPNIFTY": IBKRIndexMapping("MIDCPNIFTY", "NSE", "INR", "NSE", "MIDCPNIFTY"),    # unverified
+    "NIFTYNXT50": IBKRIndexMapping("NIFTYNXT50", "NSE", "INR", "NSE", "NIFTYNXT50"),    # unverified
+    # BSE indexes (SENSEX, BANKEX) are not available through IBKR India market data as far as known: omitted.
+}
+
+# Indexes the IBKR adapter will serve. Only NIFTY is wired through connect()/chain code (single index
+# contract held in self.index). To enable another index: add its code here AFTER verifying its IBKR_INDEX_MAP
+# entry in TWS and extending connect()/_load_chain_params to qualify per-index contracts.
+IBKR_ENABLED_INDICES: frozenset[str] = frozenset({"NIFTY"})
+
+
 class IBKRAdapter(MarketDataAdapter):
     name = "ibkr"
+    supported_indices = IBKR_ENABLED_INDICES
 
     def __init__(self, settings: Settings):
         self.s = settings
@@ -178,7 +207,7 @@ class IBKRAdapter(MarketDataAdapter):
         )
 
     async def get_spot(self, underlying: str = "NIFTY"):
-        self.require_nifty(underlying)
+        self.require_supported(underlying)
         t = self.index_ticker
         if t is None:
             return None, DataStatus.UNAVAILABLE, None
@@ -190,7 +219,7 @@ class IBKRAdapter(MarketDataAdapter):
         return px, (st if px else DataStatus.UNAVAILABLE), ts
 
     async def get_expiries(self, underlying: str = "NIFTY") -> list[date]:
-        self.require_nifty(underlying)
+        self.require_supported(underlying)
         today = datetime.now(IST).date()
         return sorted(d for d in self.expiry_map if d >= today)
 
@@ -229,7 +258,7 @@ class IBKRAdapter(MarketDataAdapter):
         await asyncio.sleep(2.0)  # let the first ticks arrive
 
     async def get_chain(self, expiry: date, underlying: str = "NIFTY") -> OptionChain:
-        self.require_nifty(underlying)
+        self.require_supported(underlying)
         await self.ensure_connected()
         if not self._is_connected():
             raise ConnectionError("Not connected to TWS.")

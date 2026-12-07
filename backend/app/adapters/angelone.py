@@ -14,6 +14,7 @@ from app.core.models import DataStatus
 
 class AngelOneAdapter(MarketDataAdapter):
     name = "angelone"
+    supported_indices = frozenset({"NIFTY"})   # until symbol-token mappings exist
 
     async def connect(self) -> AdapterStatus:
         return AdapterStatus(adapter=self.name, connected=False, status=DataStatus.UNAVAILABLE,
@@ -26,13 +27,13 @@ class AngelOneAdapter(MarketDataAdapter):
         return await self.connect()
 
     async def get_spot(self, underlying: str = "NIFTY"):
-        self.require_nifty(underlying)
+        self.require_supported(underlying)
         return None, DataStatus.UNAVAILABLE, None
 
     async def get_expiries(self, underlying: str = "NIFTY"):
-        self.require_nifty(underlying)
+        self.require_supported(underlying)
         return []
 
     async def get_chain(self, expiry, underlying: str = "NIFTY"):
-        self.require_nifty(underlying)
+        self.require_supported(underlying)
         raise NotImplementedError("Angel One adapter not implemented yet")

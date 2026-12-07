@@ -11,7 +11,7 @@ import random
 from datetime import date, datetime, timedelta
 
 from app.adapters.base import AdapterStatus, HistoryBar, MarketDataAdapter
-from app.core.indices import IndexSpec, get_index
+from app.core.indices import INDICES, IndexSpec, get_index
 from app.core.models import DataStatus, OptionChain, OptionQuote
 from app.engine.bs import bs_price
 from app.engine.payoff import IST, years_to_expiry
@@ -85,7 +85,7 @@ class MockAdapter(MarketDataAdapter):
 
     async def get_index_quotes(self) -> list[dict]:
         out = []
-        for code, spec in __import__("app.core.indices", fromlist=["INDICES"]).INDICES.items():
+        for code, spec in INDICES.items():
             px = self._spot(code)
             _, base, _, _ = self._spec(code)
             prev = round(base * 0.9965, 2)               # synthetic previous close

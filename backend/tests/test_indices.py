@@ -55,3 +55,61 @@ def test_api_indices_and_optimize_banknifty():
         assert r.status_code == 200, r.text
         assert r.json()["underlying"] == "BANKNIFTY"
         assert c.post("/api/optimize", json={"underlying": "DOGE"}).status_code == 422
+
+
+def test_new_indexes_registered():
+    nxt, bkx = get_index("NIFTYNXT50"), get_index("BANKEX")
+    assert (nxt.exchange, nxt.lot_size, nxt.expiry_weekday, nxt.weekly) == ("NSE", 25, 1, False)
+    assert (bkx.exchange, bkx.lot_size, bkx.expiry_weekday, bkx.weekly) == ("BSE", 30, 3, False)
+    assert not nxt.popular and not bkx.popular
+    assert {c for c, s in INDICES.items() if s.popular} == {"NIFTY", "BANKNIFTY", "FINNIFTY", "MIDCPNIFTY", "SENSEX"}
+
+
+def test_bankex_monthly_thursday_expiry():
+    ex = expiries_for(get_index("BANKEX"), date(2026, 12, 7), 4)
+    assert len(ex) == 4 and all(d.weekday() == 3 for d in ex)
+    assert all((d + timedelta(days=7)).month != d.month for d in ex)   # last Thursday of month
+    assert ex == sorted(ex) and len({(d.year, d.month) for d in ex}) == 4
+
+
+def test_mock_quotes_include_new_indexes():
+    import asyncio
+    q = asyncio.run(MockAdapter(frozen=True).get_index_quotes())
+    assert {"NIFTYNXT50", "BANKEX"} <= {x["code"] for x in q}
+
+
+def test_adapter_support_per_adapter():
+    from app.adapters.angelone import AngelOneAdapter
+    from app.adapters.ibkr import IBKR_ENABLED_INDICES, IBKR_INDEX_MAP, IBKRAdapter
+    from app.core.config import Settings
+    m = MockAdapter(frozen=True)
+    assert all(m.supports(c) for c in INDICES) and m.unavailable_reason("BANKEX") is None
+    for ad in (IBKRAdapter(Settings()), AngelOneAdapter()):
+        assert ad.supports("nifty") and not ad.supports("BANKEX")
+        assert "BANKEX" in ad.unavailable_reason("BANKEX") and "MOCK" in ad.unavailable_reason("BANKEX")
+        ad.require_supported("NIFTY")
+        ad.require_nifty("NIFTY")  # backwards-compatible alias
+        for fn in (ad.require_supported, ad.require_nifty):
+            try:
+                fn("BANKEX")
+            except ValueError:
+                pass
+            else:
+                raise AssertionError("expected ValueError")
+    assert IBKR_ENABLED_INDICES <= set(IBKR_INDEX_MAP) and IBKR_INDEX_MAP["NIFTY"].symbol == "NIFTY50"
+
+
+def test_api_indices_shape_mock_and_real(monkeypatch):
+    import app.main as main
+    from app.adapters.replay import ReplayAdapter
+    with TestClient(app) as c:
+        idx = {i["code"]: i for i in c.get("/api/indices").json()["indices"]}
+        assert {"NIFTYNXT50", "BANKEX"} <= set(idx)
+        assert all(i["available"] and i["unavailable_reason"] is None for i in idx.values())
+        assert idx["BANKEX"]["group"] == "BSE" and idx["NIFTY"]["group"] == "NSE"
+        assert idx["NIFTY"]["popular"] and not idx["BANKEX"]["popular"]
+        svc = main.service()
+        monkeypatch.setattr(svc, "adapter", ReplayAdapter("nonexistent.json"))
+        idx = {i["code"]: i for i in c.get("/api/indices").json()["indices"]}
+        assert idx["NIFTY"]["available"] and idx["NIFTY"]["unavailable_reason"] is None
+        assert not idx["BANKEX"]["available"] and "BANKEX" in idx["BANKEX"]["unavailable_reason"]
