@@ -13,8 +13,8 @@ import { Button, Card, Chip, DataBadge, ErrorNote, Field, NumberInput, Spinner }
 import { useMarket } from "../hooks/useMarket";
 import { ago, daysTo, fmtDate, inr, lvl } from "../lib/format";
 import { cn } from "@/lib/utils";
+import { Change, Level, Px } from "../components/Live";
 
-const fmt = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? "—" : x.toFixed(d));
 const fmtOI = (x: number | null) => (x === null ? "—" : x >= 1e5 ? `${(x / 1e5).toFixed(1)}L` : x.toLocaleString("en-IN"));
 
 interface BState { legs: LegIn[]; down: number; up: number; target: number | null; maxLots: number; manual?: string[]; underlying?: string }
@@ -67,14 +67,13 @@ function IndexBar({ infos, quotes, value, onChange, chain, spot, info }: {
           const on = q.code === value;
           const inf = infos.find((i) => i.code === q.code);
           const off = inf ? !inf.available : false;
-          const up = (q.change_pct ?? 0) >= 0;
           return (
             <button key={q.code} role="radio" aria-checked={on} disabled={off} onClick={() => onChange(q.code)} title={off ? inf?.unavailable_reason : q.name}
               className={cn("flex min-w-[8.5rem] shrink-0 flex-col items-start rounded-xl px-3.5 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40",
                 on ? "bg-[var(--accent-soft)] shadow-[inset_0_0_0_1.5px_var(--accent)]" : "hover:bg-[var(--surface-2)]")}>
               <span className={cn("text-[13px] font-semibold", on && "text-[var(--accent)]")}>{q.code}</span>
-              <span className="num text-[15px] font-medium">{lvl(q.spot)}</span>
-              {q.change_pct !== null && <span className={cn("num text-xs font-medium", up ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{up ? "+" : "−"}{Math.abs(q.change_pct).toFixed(2)}%</span>}
+              <Level value={q.spot} className="text-[15px] font-medium" />
+              {q.change_pct !== null && <Change value={q.change_pct} className="text-xs" />}
             </button>
           );
         })}
@@ -225,17 +224,17 @@ export default function Builder() {
     const sold = !!pos && pos.lots < 0, bought = !!pos && pos.lots > 0;
     const bidBtn = (
       <button disabled={!quote?.bid && !quote?.ltp} onClick={() => add(k, r, -1)} title="Sell at bid"
-        className={cn("num w-full rounded-md px-2 py-1.5 text-right transition-colors hover:bg-[var(--bad-fill)] disabled:opacity-40", sold && `${SELL_CLS} font-semibold`)}>{fmt(quote?.bid)}</button>
+        className={cn("num w-full rounded-md px-2 py-1.5 text-right transition-colors hover:bg-[var(--bad-fill)] disabled:opacity-40", sold && `${SELL_CLS} font-semibold`)}><Px value={quote?.bid} /></button>
     );
     const askBtn = (
       <button disabled={!quote?.ask && !quote?.ltp} onClick={() => add(k, r, 1)} title="Buy at ask"
-        className={cn("num w-full rounded-md px-2 py-1.5 text-right transition-colors hover:bg-[var(--accent-soft)] disabled:opacity-40", bought && `${BUY_CLS} font-semibold`)}>{fmt(quote?.ask)}</button>
+        className={cn("num w-full rounded-md px-2 py-1.5 text-right transition-colors hover:bg-[var(--accent-soft)] disabled:opacity-40", bought && `${BUY_CLS} font-semibold`)}><Px value={quote?.ask} /></button>
     );
     const bg = itm ? "bg-[var(--surface-2)]/60" : "";
     const cols = [
       <td key="oi" className={`num px-2 py-1.5 text-right text-[var(--ink-2)] ${bg}`}>{fmtOI(quote?.open_interest ?? null)}</td>,
       <td key="iv" className={`num px-1.5 py-1.5 text-right text-[var(--ink-2)] ${bg}`}>{quote?.iv ? (quote.iv * 100).toFixed(1) : "—"}</td>,
-      <td key="ltp" className={`num px-1.5 py-1.5 text-right ${bg}`}>{fmt(quote?.ltp)}</td>,
+      <td key="ltp" className={`num px-1.5 py-1.5 text-right ${bg}`}><Px value={quote?.ltp} /></td>,
       <td key="bid" className={`px-0.5 ${bg}`}>{bidBtn}</td>,
       <td key="ask" className={`px-0.5 ${bg}`}>{askBtn}</td>,
     ];

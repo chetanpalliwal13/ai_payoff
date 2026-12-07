@@ -1,19 +1,14 @@
 import type { IndexQuote } from "../api";
-import { lvl } from "../lib/format";
+import { Level, Change } from "./Live";
 import { cn } from "@/lib/utils";
 
 function Item({ q, active, onPick }: { q: IndexQuote; active: boolean; onPick: (code: string) => void }) {
-  const up = (q.change ?? 0) >= 0;
   return (
     <button onClick={() => onPick(q.code)} title={`Plan strategies for ${q.name}`}
       className={cn("flex shrink-0 items-center gap-1.5 rounded-lg px-1.5 py-1 text-[13px] transition-colors hover:bg-[var(--surface-2)]", active && "bg-[var(--surface-2)]")}>
       <span className="font-semibold">{q.code}</span>
-      <span className="num">{lvl(q.spot)}</span>
-      {q.change_pct !== null && (
-        <span className={cn("num text-xs font-medium", up ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>
-          {up ? "+" : "−"}{Math.abs(q.change_pct).toFixed(2)}%
-        </span>
-      )}
+      <Level value={q.spot} />
+      {q.change_pct !== null && <Change value={q.change_pct} className="text-xs" />}
     </button>
   );
 }
