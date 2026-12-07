@@ -10,6 +10,7 @@ import { CostPanel, HedgePanel, NakedWarning, StressTable, type HedgeLeg } from 
 import { Button, DataBadge } from "../ui";
 import CompareTable, { type CompareRow } from "./CompareTable";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/shadcn/tabs";
+import { CountUp, Reveal } from "../../lib/motion";
 import { cn } from "@/lib/utils";
 
 export type { CompareRow };
@@ -139,6 +140,40 @@ function Row({ k, v, tone }: { k: ReactNode; v: ReactNode; tone?: "good" | "bad"
   );
 }
 
+/** Headline numbers in one band: the answer to "is this worth it?" before any chart or table. */
+function StatStrip({ a }: { a: Analysis }) {
+  const ok = a.min_profit_in_range >= 0;
+  const loss = a.max_loss_unlimited || a.max_loss === null ? null : Math.abs(a.max_loss);
+  const rr = a.reward_risk === null ? "—" : `1 : ${(1 / a.reward_risk).toFixed(2)}`;
+  const cell = "flex min-w-0 flex-col gap-1 px-6 py-5 first:pl-0 sm:first:pl-6";
+  return (
+    <section className="card grid grid-cols-2 divide-x divide-[var(--line)] sm:grid-cols-4 [&>div:nth-child(n+3)]:max-sm:border-t [&>div:nth-child(n+3)]:max-sm:border-[var(--line)]" aria-label="Key figures">
+      <div className={cell}>
+        <span className="t-label">Min profit in your range</span>
+        <span className={cn("font-display text-[40px] font-semibold leading-[44px] tracking-[-0.035em]", ok ? good : bad)}>
+          <CountUp value={a.min_profit_in_range} format={(n) => inr(n, { sign: true })} />
+        </span>
+        <span className="num t-caption">{a.target !== null ? `target ${inr(a.target)}` : `at ${lvl(a.min_profit_at)}`}</span>
+      </div>
+      <div className={cell}>
+        <span className="t-label">Worst case</span>
+        <span className={cn("font-display text-[28px] font-semibold leading-[44px] tracking-[-0.03em]", bad)}>{loss === null ? "Unlimited" : inr(-loss)}</span>
+        <span className="num t-caption">reward : risk {rr}</span>
+      </div>
+      <div className={cell}>
+        <span className="t-label">Return on margin</span>
+        <span className="font-display text-[28px] font-semibold leading-[44px] tracking-[-0.03em]">{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</span>
+        <span className="num t-caption">margin {inr(a.margin.estimate)}</span>
+      </div>
+      <div className={cell}>
+        <span className="t-label">Breakevens</span>
+        <span className="font-display text-[28px] font-semibold leading-[44px] tracking-[-0.03em] num">{a.breakevens.length ? a.breakevens.map((b) => lvl(b.level)).join(" · ") : "None"}</span>
+        <span className="num t-caption">{a.breakevens.length ? a.breakevens.map((b) => pct(b.pct)).join(" · ") : "no loss region"}</span>
+      </div>
+    </section>
+  );
+}
+
 /** Right column: one card, one hero number, one bar, then a plain definition list. */
 function RiskReward({ a, capital }: { a: Analysis; capital: number | null | undefined }) {
   const near = (pc: number) => {
@@ -148,22 +183,12 @@ function RiskReward({ a, capital }: { a: Analysis; capital: number | null | unde
   const low = near(a.range.down_pct);
   const high = near(a.range.up_pct);
   const tn = (v: number) => (v >= 0 ? "good" as const : "bad" as const);
-  const rr = a.reward_risk === null ? "—" : `1 : ${(1 / a.reward_risk).toFixed(2)}`;
-  const ok = a.min_profit_in_range >= 0;
   const used = capital ? a.margin.estimate / capital : null;
   return (
     <section className="card flex flex-col gap-5 p-6">
       <h3 className="t-title">Risk and reward</h3>
-      <div>
-        <div className="t-label mb-1">Min profit in your range</div>
-        <div className={cn("t-display", ok ? good : bad)}>{inr(a.min_profit_in_range)}</div>
-        <div className="num t-caption mt-1">at {lvl(a.min_profit_at)}{a.target !== null && <> · target {inr(a.target)}</>}</div>
-      </div>
       <RiskBar a={a} />
       <dl className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
-        <Row k="Return on margin" v={a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`} />
-        <Row k="Reward : risk" v={rr} />
-        <Row k="Breakevens" v={a.breakevens.length ? a.breakevens.map((b) => <span key={b.level} className="ml-2 inline-block">{lvl(b.level)} <span className="t-caption">{pct(b.pct)}</span></span>) : "none"} />
         <Row k="Margin (est.)" v={inr(a.margin.estimate)} />
         {used !== null && <Row k="Share of your capital" v={`${(used * 100).toFixed(0)}%`} />}
         {low !== undefined && <Row k={`At ${lvl(a.range.low)} (range low)`} v={inr(low, { sign: true })} tone={tn(low)} />}
@@ -198,7 +223,7 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
   const tab = "t-body h-auto flex-none rounded-none px-0 py-3 font-medium group-data-[orientation=horizontal]/tabs:after:bottom-[-1px]";
   return (
     <UnderlyingCtx.Provider value={u}>
-    <div className="flex flex-col gap-6">
+    <Reveal className="flex flex-col gap-6">
       {/* header: plain content, no card */}
       <header className="flex flex-col gap-3">
         <div className="flex flex-wrap items-start justify-between gap-4">
@@ -207,7 +232,7 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
               <span className="num">#{rank}</span><span>{title}</span>
               {best && <span title={best} className="t-caption inline-flex items-center gap-1 font-medium text-[var(--good-ink)]"><Star className="size-3 fill-current" /> Best on risk</span>}
             </div>
-            <h2 className="t-heading mt-1">{a.name}</h2>
+            <h2 className="t-hero mt-1">{a.name}</h2>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {note && <span className={cn("t-body", good)}>{note}</span>}
@@ -226,6 +251,8 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
         <Outcome a={a} />
         {a.summary && <p className="t-small max-w-4xl leading-relaxed text-[var(--ink-2)]">{a.summary}</p>}
       </header>
+
+      <StatStrip a={a} />
 
       {combos.length > 1 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -278,7 +305,7 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
           ) : <p className="t-body text-[var(--ink-2)]">No validation data for this strategy.</p>}
         </TabsContent>
       </Tabs>
-    </div>
+    </Reveal>
     </UnderlyingCtx.Provider>
   );
 }
