@@ -41,14 +41,14 @@
 }
 [data-theme="dark"] {
   color-scheme: dark;
-  --page: #000000;
-  --surface: #1c1c1c;
-  --surface-2: #272727;
+  --page: #0a0c10;
+  --surface: #12151b;
+  --surface-2: #1a1e26;
   --ink: #ffffff;
   --ink-2: #9a9a9a;
-  --line: #2f2f2f;
-  --axis: #4a4a4a;
-  --grid: #262626;
+  --line: #252a33;
+  --axis: #424856;
+  --grid: #20242c;
   --accent: #ffffff;
   --accent-ink: #000000;
   --accent-soft: rgba(255, 255, 255, 0.1);
@@ -101,8 +101,9 @@
     margin: 0;
     background: var(--page);
     color: var(--ink);
-    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    font-feature-settings: "cv11", "ss01";
+    font-family: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-feature-settings: "cv11", "ss03", "tnum" 0;
+    font-size: 14px; line-height: 1.5;
     -webkit-font-smoothing: antialiased;
   }
   * { border-color: var(--line); }
@@ -115,13 +116,24 @@
   input[type="range"] { accent-color: var(--accent); }
 }
 
-.num { font-variant-numeric: tabular-nums; }
+.num { font-variant-numeric: tabular-nums; font-feature-settings: "tnum", "cv11"; }
+
+/* Type scale (use these instead of ad-hoc text-[..px]). Research: hero number ~3-4x supporting figures;
+   secondary text muted; weights 400/500/600 only; tight tracking on big numerals. */
+.t-caption { font-size: 12px; line-height: 16px; color: var(--ink-2); }
+.t-small   { font-size: 13px; line-height: 18px; }
+.t-body    { font-size: 14px; line-height: 20px; }
+.t-label   { font-size: 13px; line-height: 16px; font-weight: 500; color: var(--ink-2); }
+.t-title   { font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.t-heading { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.02em; }
+.t-display { font-size: 28px; line-height: 32px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
+.t-hero    { font-size: 36px; line-height: 40px; font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
 .muted { color: var(--ink-2); }
 .hairline { border-color: var(--line); }
 
 /* Flat card: lighter than the black page, no border, no shadow, big radius (Sahi). */
-.card { background: var(--surface); border-radius: 16px; }
-[data-theme="light"] .card, :root:not([data-theme="dark"]) .card { box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.card { background: var(--surface); border-radius: 14px; box-shadow: 0 0 0 1px var(--line); }
+[data-theme="light"] .card, :root:not([data-theme="dark"]) .card { box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(15,23,42,.04), 0 4px 12px -6px rgba(15,23,42,.06); }
 .card-hover { transition: background .15s; }
 .card-hover:hover { background: var(--surface-2); }
 /* Primary action: solid white pill, black text. */

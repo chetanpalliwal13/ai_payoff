@@ -1,6 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import App from "./App";
+import "@fontsource-variable/inter";
 import "./index.css";
 
 document.documentElement.dataset.theme = localStorage.getItem("qd_theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
