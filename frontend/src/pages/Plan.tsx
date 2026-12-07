@@ -129,13 +129,13 @@ export default function Plan() {
   const wide = "mx-auto w-full max-w-[1920px]";
 
   const landing = (
-    <div className={`${wide} flex min-w-0 flex-col gap-6`}>
+    <div className="mx-auto flex w-full min-w-0 max-w-[1204px] flex-col gap-6">
       <header className="flex flex-col gap-1">
         <h1 className="text-xl font-semibold tracking-tight">Plan a trade</h1>
         <p className="max-w-3xl text-[13px] text-[var(--ink-2)]">Tell us where the index is going. We search every strike, side and lot size within your limits and show 5 strategies that hold across your range.</p>
       </header>
       {err && <ErrorNote>{err}</ErrorNote>}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,820px)_360px] lg:justify-center">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className="card min-w-0 p-6">
           <h2 className="mb-4 text-base font-semibold">Your view</h2>
           {form}
@@ -143,7 +143,6 @@ export default function Plan() {
         <PlanSidePanel index={planIndex} spot={spot} feed={status?.status} expiries={expiries} examples={examples}
           down={req.down_pct} up={req.up_pct} onExample={applyExample} go={go} />
       </div>
-      <p className="mx-auto max-w-[1204px] px-1 text-xs leading-relaxed text-[var(--ink-2)]">{histNote}</p>
     </div>
   );
 
