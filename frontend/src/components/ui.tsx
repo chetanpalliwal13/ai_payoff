@@ -1,4 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { spring } from "../lib/motion";
 import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import type { DataStatus } from "../api";
 import { Badge } from "@/components/shadcn/badge";
@@ -120,16 +121,18 @@ export function Segmented<T extends string | number>({ options, value, onChange,
   /** equal-width grid with this many columns (fills the container); omit for an inline group */
   cols?: number;
 }) {
+  const id = useId();
   return (
     <div role="radiogroup" style={cols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } : undefined}
-      className={cn("gap-0.5 rounded-[10px] bg-[var(--surface-2)] p-0.5", cols ? "grid w-full" : "inline-flex flex-wrap")}>
+      className={cn("gap-0.5 rounded-[11px] bg-[var(--surface-2)] p-0.5", cols ? "grid w-full" : "inline-flex flex-wrap")}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <button key={String(o.value)} role="radio" aria-checked={on} title={o.title} onClick={() => onChange(o.value)}
-            className={cn("whitespace-nowrap rounded-lg font-medium transition-colors", size === "sm" ? "h-8 px-3 text-[13px]" : "h-9 px-4 text-sm",
-              on ? "bg-[var(--accent)] text-[var(--accent-ink)] shadow-sm" : "text-[var(--ink-2)] hover:text-[var(--ink)]")}>
-            {o.label}
+            className={cn("relative whitespace-nowrap rounded-lg font-medium transition-colors", size === "sm" ? "h-8 px-3 text-[13px]" : "h-9 px-4 text-sm",
+              on ? "text-[var(--accent-ink)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]")}>
+            {on && <motion.span layoutId={id} transition={spring} className="absolute inset-0 rounded-lg bg-[var(--accent)] shadow-[0_2px_10px_-2px_var(--accent)]" />}
+            <span className="relative">{o.label}</span>
           </button>
         );
       })}

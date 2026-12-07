@@ -3,6 +3,7 @@ import { api, riskOf, type HistoryReport, type IndexInfo, type OptimizeRequest, 
 import { useApp } from "../App";
 import { pickBest } from "../lib/best";
 import PlanForm, { type Profile } from "../components/plan/PlanForm";
+import { Reveal } from "../lib/motion";
 import StrategyCard from "../components/plan/StrategyCard";
 import StrategyView from "../components/plan/StrategyView";
 import CompareTable, { type CompareRow } from "../components/plan/CompareTable";
@@ -131,18 +132,18 @@ export default function Plan() {
 
   const landing = (
     <div className="mx-auto flex w-full min-w-0 max-w-[1204px] flex-col gap-6">
-      <header className="flex flex-col gap-1">
-        <h1 className="t-heading">Plan a trade</h1>
-        <p className="t-small muted max-w-3xl">Tell us where the index is going. We search every strike, side and lot size within your limits and show 5 strategies that hold across your range.</p>
-      </header>
+      <Reveal><header className="flex flex-col gap-2 pt-2">
+        <h1 className="t-hero text-gradient-ink">Plan a trade</h1>
+        <p className="t-body muted max-w-3xl">Tell us where the index is going. We search every strike, side and lot size within your limits and show 5 strategies that hold across your range.</p>
+      </header></Reveal>
       {err && <ErrorNote>{err}</ErrorNote>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <section className="card min-w-0 p-6">
+        <Reveal i={1}><section className="card min-w-0 p-6 sm:p-8">
           <h2 className="t-title mb-5">Your view</h2>
           {form}
-        </section>
-        <PlanSidePanel index={planIndex} spot={spot} feed={status?.status} expiries={expiries} examples={examples}
-          down={req.down_pct} up={req.up_pct} onExample={applyExample} go={go} />
+        </section></Reveal>
+        <Reveal i={2}><PlanSidePanel index={planIndex} spot={spot} feed={status?.status} expiries={expiries} examples={examples}
+          down={req.down_pct} up={req.up_pct} onExample={applyExample} go={go} /></Reveal>
       </div>
     </div>
   );
@@ -167,8 +168,8 @@ export default function Plan() {
           {busy && Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-[19.5rem] rounded-[14px]" />)}
           {!busy && res?.slots.filter((sl) => sl.strategy).map((sl) => {
             const c = currentOf(sl.rank);
-            return <StrategyCard key={sl.rank} rank={sl.rank} a={c ? c.lst[c.idx] : null} title={sl.title} emptyReason={sl.empty_reason}
-              best={sl.rank === bestRank} selected={sl.rank === selected} onClick={() => setSelected(sl.rank)} />;
+            return <Reveal key={sl.rank} i={sl.rank - 1} className="h-full"><StrategyCard rank={sl.rank} a={c ? c.lst[c.idx] : null} title={sl.title} emptyReason={sl.empty_reason}
+              best={sl.rank === bestRank} selected={sl.rank === selected} onClick={() => setSelected(sl.rank)} /></Reveal>;
           })}
         </div>
       ) : (

@@ -126,8 +126,8 @@ export default function App() {
           <div className="flex items-center gap-3 border-b border-[var(--line)] px-5 py-1.5">
             <div className="min-w-0 flex-1"><Ticker quotes={quotes} active={planIndex} onPick={(c) => { setPlanIndex(c); go("plan"); }} /></div>
             <div className="flex shrink-0 items-center gap-3 t-body">
-              <button onClick={openPalette} aria-label="Jump to page or action" className="hidden h-10 items-center gap-2 rounded-[10px] bg-[var(--surface)] pl-3.5 pr-2 text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] lg:flex 2xl:w-56">
-                <Search className="size-4" /> <span className="t-small hidden flex-1 text-left 2xl:inline">Search or jump to…</span> <Kbd>⌘K</Kbd>
+              <button onClick={openPalette} aria-label="Jump to page or action" className="hidden h-10 items-center gap-2 rounded-[10px] bg-[var(--surface)] pl-3.5 pr-2 text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] lg:flex min-[1800px]:w-56">
+                <Search className="size-4" /> <span className="t-small hidden flex-1 text-left min-[1800px]:inline">Search or jump to…</span> <Kbd>⌘K</Kbd>
               </button>
               <button aria-label="Toggle light/dark theme" title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
                 className="flex size-10 items-center justify-center rounded-[10px] bg-[var(--surface)] text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]">
@@ -135,7 +135,7 @@ export default function App() {
               </button>
               <button onClick={() => go("connect")} className="flex h-10 items-center gap-2.5 rounded-[10px] bg-[var(--surface)] pl-3 pr-3.5 hover:bg-[var(--surface-2)]" title={status?.message}>
                 <DataBadge status={socketUp ? status?.status : "UNAVAILABLE"} className="border-0 bg-transparent p-0" />
-                <span className="num t-caption hidden 2xl:inline">{ago(status?.spot_updated_at)}</span>
+                <span className="num t-caption hidden min-[1800px]:inline">{ago(status?.spot_updated_at)}</span>
               </button>
             </div>
           </div>

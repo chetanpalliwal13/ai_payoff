@@ -6,7 +6,7 @@ function Item({ q, active, onPick }: { q: IndexQuote; active: boolean; onPick: (
   const up = (q.change ?? 0) >= 0;
   return (
     <button onClick={() => onPick(q.code)} title={`Plan strategies for ${q.name}`}
-      className={cn("flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-[13px] transition-colors hover:bg-[var(--surface-2)]", active && "bg-[var(--surface-2)]")}>
+      className={cn("flex shrink-0 items-center gap-1.5 rounded-lg px-1.5 py-1 text-[13px] transition-colors hover:bg-[var(--surface-2)]", active && "bg-[var(--surface-2)]")}>
       <span className="font-semibold">{q.code}</span>
       <span className="num">{lvl(q.spot)}</span>
       {q.change_pct !== null && (
@@ -23,7 +23,12 @@ export default function Ticker({ quotes, active, onPick }: { quotes: IndexQuote[
   if (!quotes.length) return <div className="h-10" />;
   return (
     <div className="flex min-h-10 flex-wrap items-center gap-x-0 gap-y-0.5 py-1" aria-label="Live index prices">
-      {quotes.map((q) => <Item key={q.code} q={q} active={q.code === active} onPick={onPick} />)}
+      {quotes.map((q, i) => (
+        <div key={q.code} className="flex items-center">
+          {i > 0 && <span aria-hidden className="mx-0.5 h-3.5 w-px bg-[var(--axis)]" />}
+          <Item q={q} active={q.code === active} onPick={onPick} />
+        </div>
+      ))}
     </div>
   );
 }

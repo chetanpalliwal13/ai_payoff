@@ -132,7 +132,7 @@
 .hairline { border-color: var(--line); }
 
 /* Flat card: lighter than the black page, no border, no shadow, big radius (Sahi). */
-.card { background: var(--surface); border-radius: 14px; box-shadow: 0 0 0 1px var(--line); }
+.card { background: var(--surface); border-radius: 20px; box-shadow: 0 0 0 1px var(--line); }
 [data-theme="light"] .card, :root:not([data-theme="dark"]) .card { box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(15,23,42,.04), 0 4px 12px -6px rgba(15,23,42,.06); }
 .card-hover { transition: background .15s; }
 .card-hover:hover { background: var(--surface-2); }
@@ -143,6 +143,12 @@
 .kbd { font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 5px; border-radius: 6px; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
 .brand-gradient { background: var(--accent); color: var(--accent-ink); }
 .text-gradient { color: var(--ink-2); }
+.text-gradient-ink { background: linear-gradient(180deg, var(--ink) 30%, color-mix(in srgb, var(--ink) 55%, var(--accent)) 130%); -webkit-background-clip: text; background-clip: text; color: transparent; }
+/* Premium depth: soft ambient brand glow behind the page, and cards that light their edge on hover. */
+body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background: radial-gradient(900px 420px at 50% -120px, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%); }
+.card-lift { transition: box-shadow .25s, background .2s; }
+.card-lift:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, var(--line)), 0 12px 32px -12px color-mix(in srgb, var(--accent) 45%, transparent); }
 .hero-bg { background: var(--surface); }
 /* Big P&L numerals: muted decimals, like the best fintech dashboards. */
 .num-hero { font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }

@@ -1,4 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
+import { motion } from "framer-motion";
+import { spring } from "../../lib/motion";
 import { NumberInput } from "../ui";
 import { pct } from "../../lib/format";
 import { cn } from "@/lib/utils";
@@ -18,16 +20,18 @@ export const idleCls = "text-[var(--ink)] hover:bg-[var(--surface-2)]";
 export function Seg<T extends string | number>({ options, value, onChange, cols, label }: {
   options: { value: T; label: ReactNode; title?: string }[]; value: T; onChange: (v: T) => void; cols?: number; label?: string;
 }) {
+  const id = useId();
   return (
     <div role="radiogroup" aria-label={label} style={{ gridTemplateColumns: `repeat(${cols ?? options.length}, minmax(0, 1fr))` }}
-      className={cn("grid h-10 gap-1 rounded-[10px] bg-[var(--surface-2)] p-1", !cols && "w-fit")}>
+      className={cn("grid h-10 gap-1 rounded-[11px] bg-[var(--surface-2)] p-1", !cols && "w-fit")}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <button key={String(o.value)} type="button" role="radio" aria-checked={on} title={o.title} onClick={() => onChange(o.value)}
-            className={cn("whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
-              on ? selectedCls : "text-[var(--ink)] hover:bg-[var(--line)]")}>
-            {o.label}
+            className={cn("relative whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
+              on ? "text-[var(--accent-ink)]" : "text-[var(--ink)] hover:bg-[var(--line)]")}>
+            {on && <motion.span layoutId={id} transition={spring} className="absolute inset-0 rounded-lg bg-[var(--accent)] shadow-[0_2px_10px_-2px_var(--accent)]" />}
+            <span className="relative">{o.label}</span>
           </button>
         );
       })}

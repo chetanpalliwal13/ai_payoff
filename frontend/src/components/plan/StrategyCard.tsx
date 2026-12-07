@@ -1,4 +1,6 @@
 import { useId } from "react";
+import { motion } from "framer-motion";
+import { CountUp, spring, ease } from "../../lib/motion";
 import type { Analysis } from "../../api";
 import { fmtDate, inr } from "../../lib/format";
 import { cn } from "@/lib/utils";
@@ -34,7 +36,8 @@ export function PayoffSpark({ a, className = "" }: { a: Analysis; className?: st
       <path d={area} fill="var(--good)" opacity="0.22" clipPath={`url(#${id}u)`} />
       <path d={area} fill="var(--bad)" opacity="0.22" clipPath={`url(#${id}d)`} />
       <line x1="0" x2={W} y1={zero} y2={zero} stroke="var(--axis)" strokeDasharray="3 3" />
-      <path d={line} fill="none" stroke="var(--ink)" strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <motion.path d={line} fill="none" stroke="var(--ink)" strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke"
+        initial={{ pathLength: 0 }} animate={{ pathLength: 1 }} transition={{ duration: 1, ease }} />
     </svg>
   );
 }
@@ -58,9 +61,9 @@ export default function StrategyCard({ rank, a, title, emptyReason, best, select
   const loss = a.max_loss_unlimited ? "Unlimited" : a.max_loss === null ? "—" : inr(a.max_loss);
   const ok = a.min_profit_in_range >= 0;
   return (
-    <button onClick={onClick} aria-pressed={selected}
-      className={cn("card flex h-full min-w-0 flex-col gap-4 p-5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]",
-        selected ? "outline outline-2 outline-[var(--ink)]" : "hover:bg-[var(--surface-2)]")}>
+    <motion.button onClick={onClick} aria-pressed={selected} whileHover={{ y: -4 }} whileTap={{ scale: 0.985 }} transition={spring}
+      className={cn("card card-lift flex h-full min-w-0 flex-col gap-4 p-5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]",
+        selected && "outline outline-2 outline-[var(--accent)]")}>
       <div className="flex flex-col gap-1">
         <div className="t-caption flex items-center justify-between gap-2">
           <span className="num min-w-0 truncate">#{rank}{best && <span className="ml-2 font-medium text-[var(--good-ink)]">Best on risk</span>}</span>
@@ -72,13 +75,13 @@ export default function StrategyCard({ rank, a, title, emptyReason, best, select
       <PayoffSpark a={a} className="h-16" />
       <div className="flex flex-col gap-0.5">
         <div className="t-caption">Min profit in range</div>
-        <div className={cn("t-display num", ok ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{signed(a.min_profit_in_range)}</div>
+        <div className={cn("t-display num", ok ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}><CountUp value={a.min_profit_in_range} format={signed} /></div>
       </div>
       <dl className="num mt-auto grid grid-cols-3 gap-x-3 border-t border-[var(--line)] pt-3">
         <div className="min-w-0"><dt className="t-caption">Max loss</dt><dd className="t-small truncate">{loss}</dd></div>
         <div className="min-w-0"><dt className="t-caption">Margin</dt><dd className="t-small truncate">{inr(a.margin.estimate)}</dd></div>
         <div className="min-w-0"><dt className="t-caption">Return</dt><dd className="t-small truncate">{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</dd></div>
       </dl>
-    </button>
+    </motion.button>
   );
 }
