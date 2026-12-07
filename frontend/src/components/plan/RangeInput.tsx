@@ -9,7 +9,7 @@ const MODE_KEY = "qd_range_mode";
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /** Form-wide control look: 40px high, 10px radius, 15px values. */
-export const CONTROL = "!h-10 !rounded-[10px] [&_input]:text-[15px] [&_input]:font-medium";
+export const CONTROL = "!h-10 !rounded-lg [&_input]:text-[15px] [&_input]:font-medium";
 
 /** ONE place for the selected look of every pill / chip / segment (retarget to --brand later). Unselected = borderless, ink text, hover tint. */
 export const selectedCls = "bg-[var(--accent)] text-[var(--accent-ink)] shadow-sm";
@@ -22,7 +22,7 @@ export function Seg<T extends string | number>({ options, value, onChange, cols,
   const id = useId();
   return (
     <div role="radiogroup" aria-label={label} style={{ ["--cols" as string]: cols ?? options.length }}
-      className={cn("grid min-h-10 grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-1 rounded-[11px] bg-[var(--surface-2)] p-1", stackOnMobile && "max-sm:grid-cols-2", !cols && "w-fit")}>
+      className={cn("grid min-h-10 grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-1 rounded-[9px] bg-[var(--surface-2)] p-1", stackOnMobile && "max-sm:grid-cols-2", !cols && "w-fit")}>
       {options.map((o) => {
         const on = o.value === value;
         return (

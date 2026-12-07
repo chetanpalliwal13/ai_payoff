@@ -32,7 +32,7 @@ export function Button({ children, onClick, kind = "default", size = "md", disab
   icon?: ReactNode; title?: string; className?: string; type?: "button" | "submit";
 }) {
   const variant = kind === "default" ? "outline" : kind === "ghost" ? "ghost" : "default";
-  const sizes = { sm: "h-9 rounded-[10px] px-3.5 text-[13px]", md: "h-10 rounded-[10px] px-4 text-sm", lg: "h-12 rounded-[10px] px-6 text-[15px]" };
+  const sizes = { sm: "h-9 rounded-lg px-3.5 text-[13px]", md: "h-10 rounded-lg px-4 text-sm", lg: "h-12 rounded-lg px-6 text-[15px]" };
   const looks: Record<BtnKind, string> = {
     primary: "btn-primary hover:bg-transparent",
     default: "border-0 bg-[var(--surface)] text-[var(--ink)] shadow-[0_0_0_1px_var(--line),0_1px_2px_rgba(16,24,40,.06)] hover:bg-[var(--surface-2)]",
@@ -124,7 +124,7 @@ export function Segmented<T extends string | number>({ options, value, onChange,
   const id = useId();
   return (
     <div role="radiogroup" style={cols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } : undefined}
-      className={cn("gap-0.5 rounded-[11px] bg-[var(--surface-2)] p-0.5", cols ? "grid w-full" : "inline-flex flex-wrap")}>
+      className={cn("gap-0.5 rounded-[9px] bg-[var(--surface-2)] p-0.5", cols ? "grid w-full" : "inline-flex flex-wrap")}>
       {options.map((o) => {
         const on = o.value === value;
         return (

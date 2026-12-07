@@ -41,12 +41,12 @@ export default function StrategyGallery({ onPick, title = "What do you think NIF
   const [view, setView] = useState<View | "all">("all");
   const [all, setAll] = useState(false);
   const filtered = TEMPLATES.filter((t) => view === "all" || t.view === view);
-  const LIMIT = 4;
-  const list = compact && !all ? filtered.slice(0, LIMIT) : filtered;
+  const LIMIT = compact ? 4 : 6;
+  const list = !all ? filtered.slice(0, LIMIT) : filtered;
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="text-base font-semibold">{title}</div>
+        <div className="t-title">{title}</div>
         <Segmented size="sm" value={view} onChange={setView} options={VIEWS.map((v) => ({ value: v.id, label: v.label, title: v.title }))} />
       </div>
       <div className={`grid gap-3 ${compact ? "grid-cols-1 sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"}`}>
@@ -55,22 +55,22 @@ export default function StrategyGallery({ onPick, title = "What do you think NIF
           <motion.button key={t.name} layout onClick={() => onPick(t.name)}
             initial={{ opacity: 0, scale: 0.96, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 320, damping: 30, delay: i * 0.025 }}
-            whileHover={{ y: -3 }} whileTap={{ scale: 0.98 }}
-            className={`card flex items-center gap-3 p-3 text-left transition-colors hover:border-[var(--accent)] hover:shadow-lg ${t.naked ? "border-[var(--bad)]" : ""}`}>
+            whileTap={{ scale: 0.98 }}
+            className={`card flex items-center gap-3 p-2.5 text-left transition-colors hover:bg-[var(--surface-2)] ${t.naked ? "ring-1 ring-[var(--bad)]" : ""}`}>
             <PayoffThumb legs={t.legs} className="shrink-0 rounded-lg bg-[var(--surface-2)]" />
             <span className="min-w-0">
-              <span className="flex flex-wrap items-center gap-1.5 text-sm font-semibold">
+              <span className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold">
                 {t.name}
                 {t.naked && <span className="rounded border border-[var(--bad)] px-1 text-[10px] font-bold text-[var(--bad-ink)]">HIGH RISK</span>}
               </span>
-              <span className="mt-0.5 block text-xs leading-snug text-[var(--ink-2)]">{t.hint}</span>
+              <span className="mt-0.5 line-clamp-2 block text-xs leading-snug text-[var(--ink-2)]">{t.hint}</span>
             </span>
           </motion.button>
         ))}
         </AnimatePresence>
       </div>
-      {compact && filtered.length > LIMIT && (
-        <button onClick={() => setAll((v) => !v)} className="mt-3 h-9 w-full rounded-[10px] bg-[var(--surface-2)] text-[13px] font-medium transition-colors hover:bg-[var(--line)]">
+      {filtered.length > LIMIT && (
+        <button onClick={() => setAll((v) => !v)} className="mt-3 h-9 w-full rounded-lg bg-[var(--surface-2)] text-[13px] font-medium transition-colors hover:bg-[var(--line)]">
           {all ? "Show fewer ideas" : `Show all ${filtered.length} ideas`}
         </button>
       )}

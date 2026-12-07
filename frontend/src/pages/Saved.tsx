@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { RotateCcw, Save, Scale, Star } from "lucide-react";
 import { api, type Analysis, type Curve, type SavedRow } from "../api";
 import PayoffChart, { type Series } from "../components/PayoffChart";
 import { StrategyDetail } from "../components/Strategy";
@@ -33,28 +34,29 @@ export default function Saved() {
       {err && <ErrorNote>{err}</ErrorNote>}
       {loaded && rows.length === 0 && (
         <>
-          <EmptyState icon="★" title="No saved strategies yet"
+          <EmptyState icon={<Star className="size-7" />} title="No saved strategies yet"
             action={<><Button kind="primary" onClick={() => go("plan")}>Find my 5 best strategies</Button><Button onClick={() => go("build")}>Open the live builder</Button></>}>
             Press <b>Save</b> on any strategy and it shows up here, so you can reopen it later and lay up to three payoff charts on top of each other.
           </EmptyState>
           <div className="grid gap-4 md:grid-cols-3">
-            <FeatureTile icon="💾" title="Keep your best ideas">Every saved strategy keeps its legs, prices, costs and the numbers you saw when you saved it.</FeatureTile>
-            <FeatureTile icon="⚖" title="Compare up to 3">Tick three strategies to overlay their payoff at expiry and see which one holds up best across your range.</FeatureTile>
-            <FeatureTile icon="↺" title="Reopen any time">Open a saved strategy to see its full analysis again: stress test, hedges, orders and margin.</FeatureTile>
+            <FeatureTile icon={<Save className="size-5" />} title="Keep your best ideas">Every saved strategy keeps its legs, prices, costs and the numbers you saw when you saved it.</FeatureTile>
+            <FeatureTile icon={<Scale className="size-5" />} title="Compare up to 3">Tick three strategies to overlay their payoff at expiry and see which one holds up best across your range.</FeatureTile>
+            <FeatureTile icon={<RotateCcw className="size-5" />} title="Reopen any time">Open a saved strategy to see its full analysis again: stress test, hedges, orders and margin.</FeatureTile>
           </div>
         </>
       )}
       {(!loaded || rows.length > 0) && <Card title="Saved strategies" right={<span className="text-xs text-[var(--ink-2)]">Tick up to 3 to compare</span>}>
         <div className="overflow-x-auto">
           <div className="tbl-wrap"><table className="tbl">
+            <thead><tr><th className="w-8"><span className="sr-only">Compare</span></th><th>Strategy</th><th>Risk</th><th>Min profit in range</th><th>Max loss</th><th className="text-right">Actions</th></tr></thead>
             <tbody>
               {rows.map((r) => (
                 <tr key={r.id} >
                   <td><input type="checkbox" checked={picked.includes(r.id)} onChange={() => toggle(r.id)} aria-label={`Compare ${r.name}`} /></td>
                   <td><div className="font-medium">{r.name}</div><div className="text-xs text-[var(--ink-2)]">{r.strategy_name} · {new Date(r.created_at).toLocaleString("en-IN")} · {r.data_source.toUpperCase()}</div></td>
-                  <td>{r.naked ? <Pill tone="bad">⚠ HIGH RISK</Pill> : <Pill>Defined risk</Pill>}</td>
-                  <td>min in range {inr(r.min_profit_in_range)}</td>
-                  <td>max loss {r.max_loss === null ? "unlimited" : inr(r.max_loss)}</td>
+                  <td>{r.naked ? <Pill tone="bad">HIGH RISK</Pill> : <Pill>Defined risk</Pill>}</td>
+                  <td className="num">{inr(r.min_profit_in_range)}</td>
+                  <td className="num">{r.max_loss === null ? "Unlimited" : inr(r.max_loss)}</td>
                   <td className="text-right whitespace-nowrap">
                     <Button kind="ghost" onClick={() => api.compare([r.id]).then((c) => setOpen(c.items[0].analysis))}>Open</Button>
                     <Button kind="ghost" onClick={async () => { if (confirm(`Delete “${r.name}”?`)) { await api.remove(r.id); setPicked((p) => p.filter((x) => x !== r.id)); load(); } }}>Delete</Button>

@@ -52,7 +52,7 @@ const signed = (n: number) => (n > 0 ? "+" : "") + inr(n);
 export default function StrategyCard({ rank, featured, a, title, emptyReason, best, selected, onClick }: Props) {
   if (!a) {
     return (
-      <div className="flex h-full flex-col gap-1 rounded-[14px] border border-dashed border-[var(--line)] p-5">
+      <div className="flex h-full flex-col gap-1 rounded-xl border border-dashed border-[var(--line)] p-5">
         <div className="t-body font-medium">{title}</div>
         <p className="t-caption leading-relaxed">{emptyReason}</p>
       </div>

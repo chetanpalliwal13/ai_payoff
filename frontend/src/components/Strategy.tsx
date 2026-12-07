@@ -120,7 +120,7 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
         <span className="t-caption">Change it under “Trading capital” (Plan or builders).</span>
       </div>
       <div className="tbl-wrap is-flat">
-        <table className="tbl min-w-[760px]">
+        <table className="tbl min-w-[760px] max-w-[980px]">
           <thead>
             <tr><th>Move</th><th>{a.underlying ?? "NIFTY"}</th><th className="text-right">At expiry</th><th className="text-right" title={`At-expiry P&L as % of your ${baseLabel}`}>% of {baseLabel}</th><th className="text-right">If today (est.)</th><th className="text-right">Today, IV +5</th><th className="text-right">Reduce loss</th></tr>
           </thead>

@@ -46,7 +46,7 @@ export default function Plan() {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
-  const [view, setView] = useState<"cards" | "table">("cards");
+  const [view, setView] = useState<"cards" | "table">("table");
   const [selected, setSelected] = useState<number | null>(null);
   const set = <K extends keyof OptimizeRequest>(k: K, v: OptimizeRequest[K]) => { if (k === "capital") setCapital(v as number | null); setReq((r) => ({ ...r, [k]: v })); };
 
@@ -165,7 +165,7 @@ export default function Plan() {
       </div>
       {view === "cards" || busy ? (
         <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))" }}>
-          {busy && Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-[19.5rem] rounded-[14px]" />)}
+          {busy && Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-[19.5rem] rounded-xl" />)}
           {!busy && res?.slots.filter((sl) => sl.strategy).map((sl) => {
             const c = currentOf(sl.rank);
             return <Reveal key={sl.rank} i={sl.rank - 1} className={`h-full ${sl.rank === bestRank ? "order-first col-span-full" : ""}`}><StrategyCard featured={sl.rank === bestRank} rank={sl.rank} a={c ? c.lst[c.idx] : null} title={sl.title} emptyReason={sl.empty_reason}

@@ -128,7 +128,7 @@ export default function StaticBuilder() {
         {originalItem && <Button onClick={() => restore(originalItem.id)} disabled={isOriginalShown} title="Load the strategy as it was when you started, without your changes">↺ Reset to original</Button>}
         <Button kind="primary" onClick={() => { force.current = true; setTick((t) => t + 1); }} disabled={!rows.length} title="Re-run every section for the strategy as it is now">{busy ? <><Spinner /> Recalculating</> : "⟳ Recalculate all"}</Button>
       </div>}>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-5 xl:grid-cols-9">
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-x-3 gap-y-3">
           <Field label="NIFTY spot"><NumberInput value={spot} step={step} onChange={(v) => setSpot(v ?? 0)} /></Field>
           <Field label="Expiry"><input type="date" className="num px-2 py-1.5 text-sm" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></Field>
           <Field label="Lot size"><NumberInput value={lot} onChange={(v) => setLot(Math.max(1, v ?? 1))} /></Field>

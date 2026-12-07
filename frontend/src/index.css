@@ -37,7 +37,7 @@
   --bad-fill: rgba(225, 29, 72, 0.09);
   --warn: #f59e0b;
   --warn-ink: #8a5a00;
-  --radius: 0.9rem;
+  --radius: 0.5rem;
 }
 [data-theme="dark"] {
   color-scheme: dark;
@@ -92,6 +92,7 @@
   --radius-md: calc(var(--radius) - 4px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 4px);
 }
 
 @layer base {
@@ -108,7 +109,7 @@
   }
   * { border-color: var(--line); }
   input, select, textarea {
-    background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
+    background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 8px;
   }
   input:focus-visible, select:focus-visible, button:focus-visible, textarea:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 1px;
@@ -121,19 +122,19 @@
 /* Type scale (use these instead of ad-hoc text-[..px]). Research: hero number ~3-4x supporting figures;
    secondary text muted; weights 400/500/600 only; tight tracking on big numerals. */
 .t-caption { font-size: 12px; line-height: 16px; color: var(--ink-2); }
-.t-small   { font-size: 13px; line-height: 18px; }
-.t-body    { font-size: 14px; line-height: 20px; }
-.t-label   { font-size: 13px; line-height: 16px; font-weight: 500; color: var(--ink-2); }
-.t-title   { font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.t-small   { font-size: 12.5px; line-height: 17px; }
+.t-body    { font-size: 13px; line-height: 18px; }
+.t-label   { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-2); }
+.t-title   { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; }
 .font-display, .t-hero, .t-heading { font-family: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif; }
-.t-heading { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.02em; }
+.t-heading { font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.02em; }
 .t-display { font-size: 28px; line-height: 32px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .t-hero    { font-size: 36px; line-height: 40px; font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
 .muted { color: var(--ink-2); }
 .hairline { border-color: var(--line); }
 
 /* Flat card: lighter than the black page, no border, no shadow, big radius (Sahi). */
-.card { min-width: 0; background: var(--surface); border-radius: 20px; box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(16,24,40,.04), 0 14px 32px -22px rgba(16,24,40,.22); }
+.card { min-width: 0; background: var(--surface); border-radius: 12px; box-shadow: 0 0 0 1px var(--line); }
 [data-theme="light"] .card, :root:not([data-theme="dark"]) .card { box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(15,23,42,.04), 0 4px 12px -6px rgba(15,23,42,.06); }
 .card-hover { transition: background .15s; }
 .card-hover:hover { background: var(--surface-2); }
@@ -165,26 +166,26 @@
 @layer components {
   .tbl-wrap { overflow-x: auto; margin-inline: -12px; -webkit-overflow-scrolling: touch; }
   .tbl-wrap.is-flat { margin-inline: 0; }
-  .tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; font-feature-settings: "tnum", "cv11"; }
-  .tbl thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); padding: 9px 12px; font-size: 12px; line-height: 16px; font-weight: 600; letter-spacing: .01em; color: var(--ink-2); text-align: left; white-space: nowrap; }
-  .tbl thead th:first-child { border-top-left-radius: 10px; border-bottom-left-radius: 10px; }
-  .tbl thead th:last-child { border-top-right-radius: 10px; border-bottom-right-radius: 10px; }
+  .tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; font-feature-settings: "tnum", "cv11"; }
+  .tbl thead th { position: sticky; top: 0; z-index: 1; background: var(--surface-2); padding: 9px 12px; font-size: 12.5px; line-height: 16px; font-weight: 500; color: var(--ink-2); text-align: left; white-space: nowrap; }
+  .tbl thead th:first-child { border-top-left-radius: 8px; border-bottom-left-radius: 8px; }
+  .tbl thead th:last-child { border-top-right-radius: 8px; border-bottom-right-radius: 8px; }
   .tbl tbody td:first-child { font-weight: 500; }
   .tbl tbody td { border-bottom-color: color-mix(in srgb, var(--line) 70%, transparent); }
-  .tbl thead + tbody tr:first-child td { padding-top: 14px; }
-  .tbl tbody td, .tbl tfoot td { padding: 13px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  .tbl thead + tbody tr:first-child td { padding-top: 10px; }
+  .tbl tbody td, .tbl tfoot td { padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   .tbl tbody tr:last-child td { border-bottom-color: transparent; }
   .tbl tbody tr { transition: background-color .12s; }
   .tbl tbody tr:hover td { background: var(--surface-2); }
-  .tbl tbody tr:hover td:first-child { border-top-left-radius: 10px; border-bottom-left-radius: 10px; }
-  .tbl tbody tr:hover td:last-child { border-top-right-radius: 10px; border-bottom-right-radius: 10px; }
+  .tbl tbody tr:hover td:first-child { border-top-left-radius: 6px; border-bottom-left-radius: 6px; }
+  .tbl tbody tr:hover td:last-child { border-top-right-radius: 6px; border-bottom-right-radius: 6px; }
   .tbl tbody tr[aria-selected="true"] td { background: var(--accent-soft); }
   .tbl tbody tr[aria-selected="true"] td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
-  .tbl tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 10px; }
+  .tbl tbody tr:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 6px; }
   .tbl tbody tr:focus-visible td { background: var(--surface-2); }
   .tbl tfoot td { border-bottom: 0; padding-block: 8px; }
   .tbl tfoot tr:first-child td { border-top: 1px solid var(--line); padding-top: 14px; }
-  .tbl.is-dense tbody td { padding-block: 9px; }
+  .tbl.is-dense tbody td { padding-block: 5px; }
   .tbl .cell-sub { display: block; font-size: 12px; line-height: 16px; color: var(--ink-2); font-weight: 400; }
 }
 @layer components {

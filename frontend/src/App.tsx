@@ -116,18 +116,18 @@ export default function App() {
       <div className="flex min-h-full">
         {/* left rail: icon over label, active item = soft pill (Sahi) */}
         <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[var(--line)] bg-[var(--page)] px-1 py-1 md:inset-y-0 md:right-auto md:w-[76px] md:flex-col md:items-center md:justify-start md:gap-2 md:border-r-0 md:px-0 md:py-4">
-          <a href="#plan" onClick={() => go("plan")} className="hidden md:mb-3 md:block" aria-label="QuantDrift home"><img src="/favicon.svg" alt="" className="size-9 rounded-[10px]" /></a>
+          <a href="#plan" onClick={() => go("plan")} className="hidden md:mb-3 md:block" aria-label="QuantDrift home"><img src="/favicon.svg" alt="" className="size-9 rounded-lg" /></a>
           {PAGES.map((p) => {
             const on = page === p.id;
             return (
               <button key={p.id} title={p.hint} onClick={() => go(p.id)} aria-current={on ? "page" : undefined}
-                className={`flex w-16 flex-col items-center gap-1 rounded-[10px] py-2 text-xs font-medium leading-none transition-colors ${on ? "bg-[var(--surface-2)] text-[var(--ink)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
+                className={`flex w-16 flex-col items-center gap-1 rounded-lg py-2 text-xs font-medium leading-none transition-colors ${on ? "bg-[var(--surface-2)] text-[var(--ink)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
                 <p.icon className="size-[18px]" aria-hidden />
                 <span className="max-w-full truncate">{p.short}</span>
               </button>
             );
           })}
-          <button aria-label="Toggle dark mode" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="hidden size-10 items-center justify-center rounded-[10px] text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)] md:mt-auto md:flex">
+          <button aria-label="Toggle dark mode" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="hidden size-10 items-center justify-center rounded-lg text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)] md:mt-auto md:flex">
             {theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
           </button>
         </nav>
@@ -136,14 +136,14 @@ export default function App() {
           <div className="flex items-center gap-3 border-b border-[var(--line)] px-5 py-1.5">
             <div className="min-w-0 flex-1"><Ticker quotes={quotes} active={planIndex} onPick={(c) => { setPlanIndex(c); go("plan"); }} /></div>
             <div className="flex shrink-0 items-center gap-3 t-body">
-              <button onClick={openPalette} aria-label="Jump to page or action" className="hidden h-10 items-center gap-2 rounded-[10px] bg-[var(--surface)] pl-3.5 pr-2 text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] lg:flex min-[1800px]:w-56">
+              <button onClick={openPalette} aria-label="Jump to page or action" className="hidden h-10 items-center gap-2 rounded-lg bg-[var(--surface)] pl-3.5 pr-2 text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] lg:flex min-[1800px]:w-56">
                 <Search className="size-4" /> <span className="t-small hidden flex-1 text-left min-[1800px]:inline">Search or jump to…</span> <Kbd>⌘K</Kbd>
               </button>
               <button aria-label="Toggle light/dark theme" title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                className="flex size-10 items-center justify-center rounded-[10px] bg-[var(--surface)] text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]">
+                className="flex size-10 items-center justify-center rounded-lg bg-[var(--surface)] text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]">
                 {theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
               </button>
-              <button onClick={() => go("connect")} className="flex h-10 items-center gap-2.5 rounded-[10px] bg-[var(--surface)] pl-3 pr-3.5 hover:bg-[var(--surface-2)]" title={status?.message}>
+              <button onClick={() => go("connect")} className="flex h-10 items-center gap-2.5 rounded-lg bg-[var(--surface)] pl-3 pr-3.5 hover:bg-[var(--surface-2)]" title={status?.message}>
                 <DataBadge status={socketUp ? status?.status : "UNAVAILABLE"} className="border-0 bg-transparent p-0" />
                 <span className="num t-caption hidden min-[1800px]:inline">{ago(status?.spot_updated_at)}</span>
               </button>

@@ -66,6 +66,7 @@ function Presets({ values, current, onPick, fmt }: { values: number[]; current: 
 const CAPITAL_PRESETS = [100000, 200000, 500000, 1000000, 2500000];
 const LOT_PRESETS = [1, 2, 3, 5, 10];
 const lakh = (v: number) => (v >= 10000000 ? `₹${v / 10000000}Cr` : `₹${v / 100000}L`);
+const signed = (n: number) => (n > 0 ? `+${n}` : String(n).replace("-", "\u2212"));
 const FIELDS = "grid grid-cols-1 items-start gap-x-4 gap-y-5 @xl:grid-cols-2";
 
 /** The range as one tactile picture: drag either edge on a ±8% ruler. Levels are set large underneath; the typed fields stay the accessible path. */
@@ -91,14 +92,19 @@ function RangeTrack({ spot, down, up, code, onChange }: { spot: number | null; d
       </div>
       <div className="num grid grid-cols-3 items-start gap-2 rounded-xl bg-[var(--surface-2)] px-4 py-3">
         {([
-          ["Low", lo, `${pct(down)} · ${spot ? Math.round((spot * down) / 100) : 0} pts`, "text-left"],
-          [`${code} now`, spot, "today", "text-center"],
-          ["High", hi, `${pct(up)} · +${spot ? Math.round((spot * up) / 100) : 0} pts`, "text-right"],
-        ] as const).map(([label, v, sub, al]) => (
+          ["Low", lo, down, "text-left"],
+          [`${code} now`, spot, null, "text-center"],
+          ["High", hi, up, "text-right"],
+        ] as const).map(([label, v, move, al]) => (
           <div key={label} className={al}>
             <div className="t-caption">{label}</div>
             <div className="font-display text-[22px] font-semibold leading-7 tracking-tight">{v ? lvl(v) : "—"}</div>
-            <div className="t-caption whitespace-nowrap">{sub}</div>
+            {move === null ? <div className="t-caption">today</div> : (
+              <>
+                <div className="t-caption whitespace-nowrap">{pct(move)}</div>
+                <div className="t-caption whitespace-nowrap">{spot ? signed(Math.round((spot * move) / 100)) : 0} pts</div>
+              </>
+            )}
           </div>
         ))}
       </div>
@@ -163,7 +169,7 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
               <Field label="Max total lots"><NumberInput className={CONTROL} value={req.max_total_lots} allowEmpty onChange={(v) => set("max_total_lots", v)} /></Field>
               <Field label="Max loss"><NumberInput className={CONTROL} value={req.max_loss} prefix="₹" allowEmpty step={5000} onChange={(v) => set("max_loss", v)} /></Field>
               <Field label="Skip spread above"><NumberInput className={CONTROL} value={Math.round(req.max_spread_pct * 100)} suffix="%" onChange={(v) => set("max_spread_pct", (v ?? 35) / 100)} /></Field>
-              <Field label="Stress points %"><input className="num h-10 w-full rounded-[10px] border border-[var(--line)] bg-transparent px-2.5 text-[15px] font-medium outline-none transition focus:border-[var(--ink)]" placeholder="-6, 8" onChange={(e) => set("stress_points", e.target.value.split(",").map(Number).filter((x) => !Number.isNaN(x) && x !== 0))} /></Field>
+              <Field label="Stress points %"><input className="num h-10 w-full rounded-lg border border-[var(--line)] bg-transparent px-2.5 text-[15px] font-medium outline-none transition focus:border-[var(--ink)]" placeholder="-6, 8" onChange={(e) => set("stress_points", e.target.value.split(",").map(Number).filter((x) => !Number.isNaN(x) && x !== 0))} /></Field>
               <div className="flex flex-col gap-1.5 @xl:col-span-2">
                 <span className="t-label">Limit scope</span>
                 <Seg label="Limit scope" cols={2} value={req.limit_scope} onChange={(v) => set("limit_scope", v)} options={[
@@ -178,7 +184,7 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
       </Section>
 
       <div className="border-t border-[var(--line)] pt-5">
-        <Button kind="primary" size="lg" loading={busy} onClick={onRun} disabled={!spot} className="!h-11 w-full !rounded-[10px]">
+        <Button kind="primary" size="lg" loading={busy} onClick={onRun} disabled={!spot} className="!h-11 w-full !rounded-lg">
           {busy ? "Searching…" : <>Find my 5 best strategies <Kbd>↵</Kbd></>}
         </Button>
         {!spot && <p className="t-caption mt-2 !text-[var(--bad-ink)]">No {underlying} price yet. Check the connection.</p>}

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { Activity, AlertTriangle, BarChart3, Crosshair, LineChart } from "lucide-react";
 import { api, type HistoryReport } from "../api";
 import { useApp } from "../App";
 import { Button, Card, EmptyState, ErrorNote, FeatureTile, Pill, Segmented, Spinner, Stat } from "../components/ui";
@@ -74,15 +75,15 @@ export default function History() {
 
       {!rep?.available && (
         <>
-          <EmptyState icon="📈" title="See how far NIFTY really moves in a week"
+          <EmptyState icon={<LineChart className="size-7" />} title="See how far NIFTY really moves in a week"
             action={<><Button kind="primary" onClick={fetchIbkr} disabled={busy}>{busy ? <Spinner /> : null} Fetch 10 years from {status?.adapter === "ibkr" ? "IBKR" : "current source"}</Button><Button onClick={() => file.current?.click()} disabled={busy}>Import CSV…</Button></>}>
             Load NIFTY history once and the Plan page can suggest a realistic range for each risk profile, instead of a default guess.
           </EmptyState>
           <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-            <FeatureTile icon="🎯" title="Suggested ranges">Down and up limits for conservative, balanced and aggressive views, with how many past weeks stayed inside them.</FeatureTile>
-            <FeatureTile icon="📊" title="Move distribution">A histogram of weekly moves, so you can see how fat the tails really are.</FeatureTile>
-            <FeatureTile icon="🌡" title="Volatility regime">Is the market calmer or wilder than usual right now, using rolling windows.</FeatureTile>
-            <FeatureTile icon="⚠" title="How often weeks exceed a move">The share of past weeks that broke out of ±1%, ±2%, ±3% and beyond.</FeatureTile>
+            <FeatureTile icon={<Crosshair className="size-5" />} title="Suggested ranges">Down and up limits for conservative, balanced and aggressive views, with how many past weeks stayed inside them.</FeatureTile>
+            <FeatureTile icon={<BarChart3 className="size-5" />} title="Move distribution">A histogram of weekly moves, so you can see how fat the tails really are.</FeatureTile>
+            <FeatureTile icon={<Activity className="size-5" />} title="Volatility regime">Is the market calmer or wilder than usual right now, using rolling windows.</FeatureTile>
+            <FeatureTile icon={<AlertTriangle className="size-5" />} title="How often weeks exceed a move">The share of past weeks that broke out of ±1%, ±2%, ±3% and beyond.</FeatureTile>
           </div>
         </>
       )}

@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { Laptop, Lock, Tag } from "lucide-react";
 import { api, type CostConfig } from "../api";
 import { useApp } from "../App";
 import { Button, Card, DataBadge, ErrorNote, Field, NumberInput, Pill, Segmented, Spinner } from "../components/ui";
@@ -86,9 +87,9 @@ export default function Connect() {
             </div>
           )}
           <div className="mt-auto grid gap-3 pt-2 sm:grid-cols-3">
-            {[["🔒", "Read-only", "QuantDrift cannot place, change or cancel orders."], ["🏷", "Honest labels", "Every price shows LIVE, DELAYED, MOCK or REPLAY."], ["💻", "Stays local", "Prices come from your own TWS; nothing leaves your PC."]].map(([i, t, d]) => (
+            {([[<Lock key="l" className="size-4" />, "Read-only", "QuantDrift cannot place, change or cancel orders."], [<Tag key="t" className="size-4" />, "Honest labels", "Every price shows LIVE, DELAYED, MOCK or REPLAY."], [<Laptop key="p" className="size-4" />, "Stays local", "Prices come from your own TWS; nothing leaves your PC."]] as [ReactNode, string, string][]).map(([i, t, d]) => (
               <div key={t} className="rounded-xl border border-[var(--line)] p-3">
-                <div className="text-lg">{i}</div><div className="text-sm font-semibold">{t}</div><div className="text-xs text-[var(--ink-2)]">{d}</div>
+                <div className="mb-1 text-[var(--ink-2)]">{i}</div><div className="text-sm font-semibold">{t}</div><div className="text-xs text-[var(--ink-2)]">{d}</div>
               </div>
             ))}
           </div>

@@ -1,6 +1,9 @@
+import { useState } from "react";
+import { Check, ChevronDown } from "lucide-react";
+import { Popover as PopoverPrimitive } from "radix-ui";
 import { daysTo } from "../../lib/format";
 import { cn } from "@/lib/utils";
-import { Seg, idleCls, selectedCls } from "./RangeInput";
+import { idleCls, selectedCls } from "./RangeInput";
 
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -20,65 +23,78 @@ export const chipCls = (on: boolean) => cn(
 
 type Preset = number | "all";
 
-/** Choose which expiries to search: dates grouped under month labels in one compact band, plus quick presets as joined segmented controls. */
+/** Choose which expiries to search: one dropdown trigger showing the selection; the popover holds quick presets and a checkbox list of every date. */
 export default function ExpiryPicker({ expiries, chosen, setChosen, auto, setAuto }: {
   expiries: string[]; chosen: string[] | null; setChosen: (c: string[] | null) => void; auto: number; setAuto: (n: number) => void;
 }) {
+  const [open, setOpen] = useState(false);
   const list = expiries.slice(0, 14);
-  const picked = chosen ?? [];
-  const sameSet = (a: string[]) => chosen !== null && a.length === chosen.length && a.every((x) => chosen.includes(x));
+  if (!list.length) return <span className="t-caption">No expiries yet. Check the connection.</span>;
+
+  // Auto mode (chosen === null) means "nearest N": show those ticked, and start edits from them.
+  const current = chosen ?? list.slice(0, auto);
+  const sameSet = (a: string[]) => a.length === current.length && a.every((x) => current.includes(x));
   const weekly = list.filter((e) => !isMonthly(e));
   const monthly = list.filter(isMonthly);
   const hasWeekly = weekly.length > 0 && monthly.length > 0;
-  const summary = chosen === null ? `Nearest ${auto} expir${auto > 1 ? "ies" : "y"}` : chosen.length ? `${chosen.length} selected: ${[...chosen].sort().map(label).join(", ")}` : "Nothing selected: using nearest";
-  if (!list.length) return <span className="t-caption">No expiries yet. Check the connection.</span>;
+  const toggle = (e: string) => setChosen(current.includes(e) ? current.filter((x) => x !== e) : [...current, e]);
+  const sorted = [...current].sort();
+  const trigger = chosen === null
+    ? `Nearest ${auto} expir${auto > 1 ? "ies" : "y"}`
+    : !sorted.length ? "Nothing selected: using nearest"
+    : sorted.length <= 3 ? sorted.map(label).join(", ") : `${sorted.slice(0, 2).map(label).join(", ")} +${sorted.length - 2} more`;
 
-  const nearest: Preset | null = chosen === null ? auto : sameSet(list) ? "all" : null;
-  const kind = sameSet(weekly) ? "weekly" : sameSet(monthly) ? "monthly" : null;
-
-  const months: { key: string; name: string; items: string[] }[] = [];
-  for (const e of list) {
-    const d = new Date(e + "T00:00:00");
-    const key = `${d.getFullYear()}-${d.getMonth()}`;
-    const name = `${MON[d.getMonth()]}${d.getFullYear() !== new Date().getFullYear() ? ` '${String(d.getFullYear()).slice(2)}` : ""}`;
-    const g = months.find((m) => m.key === key);
-    if (g) g.items.push(e); else months.push({ key, name, items: [e] });
-  }
+  const preset = (v: Preset) => { if (v === "all") setChosen(list); else { setChosen(null); setAuto(v); } };
+  const nearestOn = (v: Preset) => (v === "all" ? chosen !== null && sameSet(list) : chosen === null && auto === v);
 
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <Seg<Preset> label="Nearest expiries" value={nearest as Preset} onChange={(v) => { if (v === "all") setChosen(list); else { setChosen(null); setAuto(v); } }}
-          options={[{ value: 1, label: "Nearest 1" }, { value: 2, label: "2" }, { value: 3, label: "3" }, { value: 4, label: "4" }, { value: "all", label: `All ${list.length}` }]} />
-        {hasWeekly && (
-          <Seg<string> label="Expiry type" value={kind as string} onChange={(v) => setChosen(v === "weekly" ? weekly : monthly)}
-            options={[{ value: "weekly", label: "Weekly" }, { value: "monthly", label: "Monthly" }]} />
-        )}
-      </div>
-      <div className="flex items-start gap-5 overflow-x-auto pb-1" role="group" aria-label="Expiry dates">
-        {months.map((m) => (
-          <div key={m.key} className="flex shrink-0 flex-col gap-1.5">
-            <span className="t-caption">{m.name}</span>
+    <PopoverPrimitive.Root open={open} onOpenChange={setOpen}>
+      <PopoverPrimitive.Trigger asChild>
+        <button type="button" aria-haspopup="listbox" aria-expanded={open} aria-label="Expiries to search"
+          className="flex h-10 w-full items-center justify-between gap-2 rounded-lg border border-[var(--line)] bg-transparent px-3 text-left text-[15px] font-medium transition-colors hover:border-[var(--ink)]/40 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]">
+          <span className="num min-w-0 truncate">{trigger}</span>
+          <span className="flex shrink-0 items-center gap-2 text-[var(--ink-2)]">
+            <span className="num rounded-md bg-[var(--surface-2)] px-1.5 py-0.5 text-xs font-semibold">{current.length}</span>
+            <ChevronDown className={cn("size-4 transition-transform", open && "rotate-180")} />
+          </span>
+        </button>
+      </PopoverPrimitive.Trigger>
+      <PopoverPrimitive.Portal>
+        <PopoverPrimitive.Content align="start" sideOffset={6} collisionPadding={12}
+          className="z-50 w-[min(26rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] shadow-xl">
+          <div className="flex items-center gap-2 border-b border-[var(--line)] p-2.5" role="group" aria-label="Quick picks">
+            <span className="t-label shrink-0">Nearest</span>
             <div className="flex gap-1">
-              {m.items.map((e) => {
-                const on = picked.includes(e);
-                const inAuto = chosen === null && list.indexOf(e) < auto;
-                const d = new Date(e + "T00:00:00");
-                return (
-                  <button key={e} type="button" aria-pressed={on} title={`${label(e)} · ${daysTo(e).toFixed(0)}d · ${isMonthly(e) ? "Monthly" : "Weekly"}`}
-                    onClick={() => setChosen(on ? picked.filter((x) => x !== e) : [...picked, e])}
-                    className={cn("num flex h-10 min-w-10 flex-col items-center justify-center rounded-lg px-1.5 text-sm leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
-                      on ? selectedCls : inAuto ? "bg-[var(--surface-2)] text-[var(--ink)]" : idleCls, isMonthly(e) ? "font-semibold" : "font-medium")}>
-                    {d.getDate()}
-                    <span className="mt-0.5 text-xs font-normal opacity-70">{WD[d.getDay()].slice(0, 1)}</span>
-                  </button>
-                );
-              })}
+              {([1, 2, 3, 4] as Preset[]).map((n) => <button key={n} type="button" aria-pressed={nearestOn(n)} className={cn(chipCls(nearestOn(n)), "!px-2.5")} onClick={() => preset(n)}>{n}</button>)}
+              <button type="button" aria-pressed={nearestOn("all")} className={cn(chipCls(nearestOn("all")), "!px-2.5")} onClick={() => preset("all")}>All</button>
             </div>
+            {hasWeekly && (
+              <div className="ml-auto flex gap-1">
+                <button type="button" aria-pressed={sameSet(weekly)} className={cn(chipCls(sameSet(weekly)), "!px-2.5")} onClick={() => setChosen(weekly)}>Weekly</button>
+                <button type="button" aria-pressed={sameSet(monthly)} className={cn(chipCls(sameSet(monthly)), "!px-2.5")} onClick={() => setChosen(monthly)}>Monthly</button>
+              </div>
+            )}
           </div>
-        ))}
-      </div>
-      <p className="t-caption">{summary} · bold dates are monthly expiries</p>
-    </div>
+          <ul role="listbox" aria-multiselectable aria-label="Expiry dates" className="max-h-72 overflow-y-auto p-1.5">
+            {list.map((e) => {
+              const on = current.includes(e);
+              return (
+                <li key={e} role="option" aria-selected={on}>
+                  <button type="button" onClick={() => toggle(e)}
+                    className="flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-left transition-colors hover:bg-[var(--surface-2)] focus-visible:outline-2 focus-visible:outline-[var(--ink)]">
+                    <span aria-hidden className={cn("flex size-4 shrink-0 items-center justify-center rounded border", on ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]" : "border-[var(--axis)]")}>
+                      {on && <Check className="size-3" strokeWidth={3} />}
+                    </span>
+                    <span className="num flex-1 text-sm font-medium">{label(e)}</span>
+                    <span className="num text-xs text-[var(--ink-2)]">{daysTo(e).toFixed(0)}d</span>
+                    <span className={cn("w-16 rounded-md px-1.5 py-0.5 text-center text-xs font-semibold", isMonthly(e) ? "bg-[var(--accent-soft)] text-[var(--ink)]" : "text-[var(--ink-2)]")}>{isMonthly(e) ? "Monthly" : "Weekly"}</span>
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        </PopoverPrimitive.Content>
+      </PopoverPrimitive.Portal>
+    </PopoverPrimitive.Root>
   );
 }

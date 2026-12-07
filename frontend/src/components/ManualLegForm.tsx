@@ -38,11 +38,11 @@ export default function ManualLegForm({ expiries, defaultExpiry, defaultStrike, 
       <div className="t-title mb-3">Add your own leg</div>
       <div className="flex flex-wrap items-end gap-2">
         <button onClick={() => setSide((s) => (s === 1 ? -1 : 1))} title="Flip buy / sell"
-          className={cn("h-10 w-16 rounded-[10px] text-[13px] font-semibold transition-colors", side > 0 ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--bad-fill)] text-[var(--bad-ink)]")}>{side > 0 ? "Buy" : "Sell"}</button>
-        <select className="h-10 rounded-[10px] bg-[var(--surface)] px-2 text-sm" value={right} onChange={(ev) => setRight(ev.target.value as Right)} aria-label="Call or put">
+          className={cn("h-10 w-16 rounded-lg text-[13px] font-semibold transition-colors", side > 0 ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--bad-fill)] text-[var(--bad-ink)]")}>{side > 0 ? "Buy" : "Sell"}</button>
+        <select className="h-10 rounded-lg bg-[var(--surface)] px-2 text-sm" value={right} onChange={(ev) => setRight(ev.target.value as Right)} aria-label="Call or put">
           <option value="C">CE (call)</option><option value="P">PE (put)</option>
         </select>
-        <select className="h-10 rounded-[10px] bg-[var(--surface)] px-2 text-sm" value={e} onChange={(ev) => setExp(ev.target.value)} aria-label="Expiry">
+        <select className="h-10 rounded-lg bg-[var(--surface)] px-2 text-sm" value={e} onChange={(ev) => setExp(ev.target.value)} aria-label="Expiry">
           {expiries.map((x) => <option key={x} value={x}>{fmtDate(x)}</option>)}
         </select>
         <label className="t-caption">Strike

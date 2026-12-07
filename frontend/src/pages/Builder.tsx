@@ -4,6 +4,7 @@ import { toast } from "sonner";
 import { api, summaryOf, type Analysis, type IndexInfo, type IndexQuote, type LegIn, type OptionChain, type OptionQuote, type Right } from "../api";
 import { useApp } from "../App";
 import VersionHistory from "../components/VersionHistory";
+import IndexPicker from "../components/plan/IndexPicker";
 import AllLegsLots from "../components/AllLegsLots";
 import { useVersions } from "../hooks/useVersions";
 import { describeLegs, describeParams, joinLabel } from "../lib/versionLabels";
@@ -17,7 +18,7 @@ import { Button, Card, Chip, DataBadge, ErrorNote, Field, NumberInput, Spinner }
 import { useMarket } from "../hooks/useMarket";
 import { ago, daysTo, fmtDate, inr, lvl } from "../lib/format";
 import { cn } from "@/lib/utils";
-import { Change, Level, Px } from "../components/Live";
+import { Level, Px } from "../components/Live";
 
 const fmtOI = (x: number | null) => (x === null ? "—" : x >= 1e5 ? `${(x / 1e5).toFixed(1)}L` : x.toLocaleString("en-IN"));
 
@@ -132,31 +133,7 @@ function IndexBar({ infos, quotes, value, onChange, chain, spot, info }: {
   );
   return (
     <div className="card overflow-hidden">
-      <div className="no-scrollbar flex gap-1.5 overflow-x-auto p-2" role="radiogroup" aria-label="Index"
-        onKeyDown={(e) => {
-          const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
-          if (!d) return;
-          e.preventDefault();
-          const ok = quotes.filter((q) => infos.find((i) => i.code === q.code)?.available !== false);
-          const i = ok.findIndex((q) => q.code === value);
-          const next = ok[(i + d + ok.length) % ok.length];
-          if (next) { onChange(next.code); (e.currentTarget.querySelector(`[data-code="${next.code}"]`) as HTMLElement | null)?.focus(); }
-        }}>
-        {quotes.map((q) => {
-          const on = q.code === value;
-          const inf = infos.find((i) => i.code === q.code);
-          const off = inf ? !inf.available : false;
-          return (
-            <button key={q.code} data-code={q.code} role="radio" aria-checked={on} tabIndex={on ? 0 : -1} disabled={off} onClick={() => onChange(q.code)} title={off ? inf?.unavailable_reason : q.name}
-              className={cn("flex min-w-[8.5rem] shrink-0 flex-col items-start rounded-xl px-3.5 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40",
-                on ? "bg-[var(--accent-soft)] shadow-[inset_0_0_0_1.5px_var(--accent)]" : "hover:bg-[var(--surface-2)]")}>
-              <span className={cn("text-[13px] font-semibold", on && "text-[var(--accent)]")}>{q.code}</span>
-              <Level value={q.spot} className="text-[15px] font-medium" />
-              {q.change_pct !== null && <Change value={q.change_pct} className="text-xs" />}
-            </button>
-          );
-        })}
-      </div>
+      <div className="p-3 sm:max-w-md"><IndexPicker indices={infos} quotes={quotes} value={value} onChange={onChange} /></div>
       <div className="grid grid-cols-2 divide-x divide-y divide-[var(--line)] border-t border-[var(--line)] sm:grid-cols-3 sm:divide-y xl:grid-cols-6 xl:divide-y-0">
         {cell("Lot size", String(chain?.lot_size ?? info?.lot_size ?? "—"), info ? `strike step ${info.strike_step}` : undefined)}
         {cell("ATM implied vol", st?.iv ? `${st.iv.toFixed(1)}%` : "—", st ? `strike ${st.atm}` : undefined)}
@@ -489,7 +466,7 @@ export default function Builder() {
             <form onSubmit={(e) => { e.preventDefault(); void doSave(); }} className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-[var(--accent-soft)] p-2.5">
               <input autoFocus value={saveName} onChange={(e) => setSaveName(e.target.value)} aria-label="Strategy name" placeholder="Name this strategy"
                 onKeyDown={(e) => { if (e.key === "Escape") setSaveOpen(false); }}
-                className="h-9 min-w-[10rem] flex-1 rounded-[10px] bg-[var(--surface)] px-3 text-sm" />
+                className="h-9 min-w-[10rem] flex-1 rounded-lg bg-[var(--surface)] px-3 text-sm" />
               <Button size="sm" kind="primary" type="submit" loading={saving} disabled={!saveName.trim()}>Save strategy</Button>
               <Button size="sm" kind="ghost" onClick={() => setSaveOpen(false)}>Cancel</Button>
             </form>
