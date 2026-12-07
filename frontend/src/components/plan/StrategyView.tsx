@@ -205,7 +205,7 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
     URL.revokeObjectURL(url);
   };
   const u = a.underlying ?? "NIFTY";
-  const tab = "t-body h-auto flex-none rounded-none px-0 py-3 font-medium group-data-[orientation=horizontal]/tabs:after:bottom-[-1px]";
+  const tab = "t-body h-auto flex-none rounded-none px-1 py-3 font-medium group-data-[orientation=horizontal]/tabs:after:bottom-[-1px]";
   return (
     <UnderlyingCtx.Provider value={u}>
     <Reveal className="flex flex-col gap-6">
