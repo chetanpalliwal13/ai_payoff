@@ -3,6 +3,7 @@ import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion
 import type { DataStatus } from "../api";
 import { Badge } from "@/components/shadcn/badge";
 import { Button as ShButton } from "@/components/shadcn/button";
+import { Switch } from "@/components/shadcn/switch";
 import { cn } from "@/lib/utils";
 
 export function Card({ children, className = "", bodyClassName = "", title, right }: { children: ReactNode; className?: string; bodyClassName?: string; title?: ReactNode; right?: ReactNode }) {
@@ -23,21 +24,24 @@ export function Card({ children, className = "", bodyClassName = "", title, righ
   );
 }
 
-/** shadcn/ui Button with this app's four kinds; press feedback comes from the active: scale. */
-export function Button({ children, onClick, kind = "default", disabled, title, className = "", type = "button" }: {
-  children: ReactNode; onClick?: () => void; kind?: "primary" | "default" | "ghost" | "danger"; disabled?: boolean;
-  title?: string; className?: string; type?: "button" | "submit";
+type BtnKind = "primary" | "default" | "ghost" | "danger";
+/** One button for the whole app: lit primary, quiet default/ghost, outlined danger. Optional icon + loading state. */
+export function Button({ children, onClick, kind = "default", size = "md", disabled, loading, icon, title, className = "", type = "button" }: {
+  children?: ReactNode; onClick?: () => void; kind?: BtnKind; size?: "sm" | "md" | "lg"; disabled?: boolean; loading?: boolean;
+  icon?: ReactNode; title?: string; className?: string; type?: "button" | "submit";
 }) {
-  const variant = kind === "primary" ? "default" : kind === "default" ? "outline" : "ghost";
-  const extra: Record<string, string> = {
-    primary: "brand-gradient border-0 text-white shadow-lg shadow-blue-900/25 hover:brightness-110 hover:bg-transparent",
-    default: "bg-[var(--surface)]/60 hover:bg-[var(--surface-2)]",
-    ghost: "",
-    danger: "border border-[var(--bad)] text-[var(--bad-ink)] hover:bg-[var(--bad-fill)]",
+  const variant = kind === "default" ? "outline" : kind === "ghost" ? "ghost" : "default";
+  const sizes = { sm: "h-8 rounded-lg px-3 text-xs", md: "h-9 rounded-xl px-3.5 text-sm", lg: "h-11 rounded-xl px-5 text-base" };
+  const looks: Record<BtnKind, string> = {
+    primary: "btn-primary hover:bg-transparent",
+    default: "bg-[var(--surface-2)]/60 shadow-sm hover:bg-[var(--surface-2)] hover:border-[var(--axis)]",
+    ghost: "text-[var(--ink-2)] hover:text-[var(--ink)]",
+    danger: "border-[var(--bad)] text-[var(--bad-ink)] bg-transparent hover:bg-[var(--bad-fill)]",
   };
   return (
-    <ShButton type={type} title={title} disabled={disabled} onClick={onClick} variant={variant} size="sm"
-      className={cn("h-auto rounded-xl px-3 py-1.5 transition active:scale-[0.97]", extra[kind], className)}>
+    <ShButton type={type} title={title} disabled={disabled || loading} onClick={onClick} variant={variant}
+      className={cn("gap-2 font-medium active:scale-[0.97]", sizes[size], looks[kind], className)}>
+      {loading ? <Spinner /> : icon}
       {children}
     </ShButton>
   );
@@ -93,11 +97,11 @@ export function NumberInput({ value, onChange, step = 1, min, max, prefix, suffi
   prefix?: string; suffix?: string; className?: string; allowEmpty?: boolean; placeholder?: string;
 }) {
   return (
-    <div className={`flex items-center rounded-lg border border-[var(--line)] bg-[var(--surface)] ${className}`}>
+    <div className={cn("flex h-9 items-center rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/50 shadow-sm transition focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent)]/25", className)}>
       {prefix && <span className="pl-2 text-sm text-[var(--ink-2)]">{prefix}</span>}
       <input
         type="number" inputMode="decimal" step={step} min={min} max={max}
-        className="num w-full border-0 bg-transparent px-2 py-1.5 text-sm outline-none"
+        className="num h-full w-full border-0 bg-transparent px-2.5 text-sm outline-none focus-visible:outline-none"
         value={value ?? ""}
         placeholder={placeholder ?? (allowEmpty ? "no limit" : undefined)}
         onChange={(e) => {
@@ -150,15 +154,8 @@ export function Chip({ on, onClick, title, children, className = "" }: { on?: bo
 
 export function Toggle({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: ReactNode }) {
   return (
-    <label className="flex cursor-pointer items-center gap-2 text-sm">
-      <span
-        role="switch" aria-checked={checked} tabIndex={0}
-        onKeyDown={(e) => (e.key === " " || e.key === "Enter") && onChange(!checked)}
-        onClick={() => onChange(!checked)}
-        className={`relative inline-flex h-5 w-9 items-center rounded-full px-0.5 transition-colors ${checked ? "justify-end bg-[var(--accent)]" : "justify-start bg-[var(--line)]"}`}
-      >
-        <motion.span layout transition={{ type: "spring", stiffness: 600, damping: 32 }} className="h-4 w-4 rounded-full bg-white shadow" />
-      </span>
+    <label className="flex cursor-pointer items-center gap-2.5 text-sm">
+      <Switch checked={checked} onCheckedChange={onChange} />
       {label}
     </label>
   );
@@ -221,4 +218,37 @@ export function CountUp({ value, format = (n: number) => Math.round(n).toLocaleS
     return () => { stop.stop(); off(); };
   }, [value, reduce]); // eslint-disable-line react-hooks/exhaustive-deps
   return <span className={`num ${className}`}>{text}</span>;
+}
+
+/** Consistent page title block: title, one-line purpose, optional right-hand actions. */
+export function PageHeader({ title, hint, icon, actions }: { title: string; hint?: string; icon?: ReactNode; actions?: ReactNode }) {
+  return (
+    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+      <div className="flex items-center gap-3">
+        {icon && <span className="flex size-10 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[var(--accent)]/20 [&>svg]:size-5">{icon}</span>}
+        <div>
+          <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
+          {hint && <p className="text-sm text-[var(--ink-2)]">{hint}</p>}
+        </div>
+      </div>
+      {actions}
+    </div>
+  );
+}
+
+/** Keyboard hint chip. */
+export function Kbd({ children }: { children: ReactNode }) {
+  return <kbd className="kbd">{children}</kbd>;
+}
+
+/** Compact metric tile for KPI strips. */
+export function KpiTile({ label, value, sub, tone, className = "" }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "good" | "bad"; className?: string }) {
+  const color = tone === "good" ? "text-[var(--good-ink)]" : tone === "bad" ? "text-[var(--bad-ink)]" : "";
+  return (
+    <div className={cn("rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/50 px-3.5 py-2.5", className)}>
+      <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--ink-2)]">{label}</div>
+      <div className={cn("num mt-0.5 text-lg font-semibold tracking-tight", color)}>{value}</div>
+      {sub && <div className="text-xs text-[var(--ink-2)]">{sub}</div>}
+    </div>
+  );
 }

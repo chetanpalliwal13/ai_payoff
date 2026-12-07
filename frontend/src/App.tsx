@@ -1,9 +1,11 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Activity, Bookmark, History as HistoryIcon, Moon, Plug, SlidersHorizontal, Sparkles, Sun, type LucideIcon } from "lucide-react";
+import { Activity, Bookmark, History as HistoryIcon, Moon, Plug, Search, SlidersHorizontal, Sparkles, Sun, type LucideIcon } from "lucide-react";
 import type { AdapterStatus, LegIn } from "./api";
 import ErrorBoundary from "./components/ErrorBoundary";
-import { DataBadge } from "./components/ui";
+import CommandPalette, { openPalette } from "./components/CommandPalette";
+import { Toaster } from "./components/shadcn/sonner";
+import { DataBadge, Kbd, PageHeader } from "./components/ui";
 import { useMarket } from "./hooks/useMarket";
 import { ago, lvl } from "./lib/format";
 import Builder from "./pages/Builder";
@@ -69,6 +71,16 @@ export default function App() {
   useEffect(() => { const f = () => setPage(readHash()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
   const go = (p: Page) => { location.hash = p; setPage(p); };
+  useEffect(() => {
+    const f = (e: KeyboardEvent) => {
+      const t = e.target as HTMLElement | null;
+      if (e.metaKey || e.ctrlKey || e.altKey || t?.closest("input,textarea,select,[contenteditable],[role=dialog]")) return;
+      const p = PAGES[Number(e.key) - 1];
+      if (p) { location.hash = p.id; setPage(p.id); }
+    };
+    addEventListener("keydown", f);
+    return () => removeEventListener("keydown", f);
+  }, []);
   const [builderMeta, setBuilderMeta] = useState<BuilderMeta | null>(null);
   const mapToBuilder = (legs: LegIn[], from: Page, meta?: BuilderMeta) => {
     scrollAt.current = window.scrollY; setBackTo(from); setBuilderMeta(meta ?? null); setBuilderLegs(legs); go("build"); window.scrollTo(0, 0);
@@ -97,6 +109,9 @@ export default function App() {
               ))}
             </nav>
             <div className="ml-auto flex items-center gap-3 text-sm">
+              <button onClick={openPalette} aria-label="Jump to page or action" className="hidden items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/50 py-1 pl-2.5 pr-1.5 text-[var(--ink-2)] transition hover:border-[var(--axis)] hover:text-[var(--ink)] lg:flex">
+                <Search className="size-4" /> <span className="text-xs">Jump to…</span> <Kbd>⌘K</Kbd>
+              </button>
               <button onClick={() => go("connect")} className="flex items-center gap-2 rounded-lg border border-[var(--line)] px-2.5 py-1 hover:bg-[var(--surface-2)]" title={status?.message}>
                 {status && status.adapter.toUpperCase() !== status.status && <span className="text-xs text-[var(--ink-2)]">{status.adapter === "ibkr" ? "IBKR" : status.adapter.toUpperCase()}</span>}
                 <DataBadge status={socketUp ? status?.status : "UNAVAILABLE"} />
@@ -120,12 +135,18 @@ export default function App() {
             </div>
           )}
         </header>
+        <CommandPalette items={[
+          ...PAGES.map((p, i) => ({ id: p.id, group: "Go to", label: p.label, hint: p.hint, shortcut: String(i + 1), icon: <p.icon className="size-4" />, run: () => go(p.id) })),
+          { id: "theme", group: "Actions", label: theme === "dark" ? "Switch to light theme" : "Switch to dark theme", icon: theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />, run: () => setTheme(theme === "dark" ? "light" : "dark") },
+        ]} />
+        <Toaster theme={theme === "dark" ? "dark" : "light"} position="bottom-right" />
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5">
           {/* kept mounted so results survive a trip to the builder and back */}
           <div hidden={page !== "plan"}><Plan /></div>
           <AnimatePresence mode="wait" initial={false}>
             {page !== "plan" && (
               <motion.div key={page} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2, ease: "easeOut" }}>
+                {(() => { const m = PAGES.find((x) => x.id === page)!; return <PageHeader title={m.label} hint={m.hint} icon={<m.icon />} />; })()}
                 {page === "build" && <ErrorBoundary key="build" onReset={() => go("plan")}><Builder /></ErrorBoundary>}
                 {page === "static" && <StaticBuilder />}
                 {page === "history" && <History />}
