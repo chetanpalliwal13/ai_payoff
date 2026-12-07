@@ -6,7 +6,7 @@ function Item({ q, active, onPick }: { q: IndexQuote; active: boolean; onPick: (
   const up = (q.change ?? 0) >= 0;
   return (
     <button onClick={() => onPick(q.code)} title={`Plan strategies for ${q.name}`}
-      className={cn("flex shrink-0 items-center gap-1.5 rounded-full px-1.5 py-1 text-[12.5px] transition-colors hover:bg-[var(--surface-2)]", active && "bg-[var(--surface-2)]")}>
+      className={cn("flex shrink-0 items-center gap-1.5 rounded-lg px-2 py-1 text-[13px] transition-colors hover:bg-[var(--surface-2)]", active && "bg-[var(--surface-2)]")}>
       <span className="font-semibold">{q.code}</span>
       <span className="num">{lvl(q.spot)}</span>
       {q.change_pct !== null && (

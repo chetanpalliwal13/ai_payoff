@@ -32,11 +32,11 @@ function Section({ n, title, aside, children }: { n: number; title: string; asid
   return (
     <section className="grid gap-4 border-t border-[var(--line)] py-6 first:border-t-0 first:pt-0 @2xl:grid-cols-[9.5rem_minmax(0,1fr)] @2xl:gap-8">
       <header className="flex flex-col gap-1">
-        <h3 className="flex items-center gap-2 text-sm font-semibold text-[var(--ink)]">
-          <span aria-hidden className="num inline-flex size-5 items-center justify-center rounded-full border border-[var(--line)] text-[11px] font-medium text-[var(--ink-2)]">{n}</span>
+        <h3 className="flex items-center gap-2 t-label !text-[var(--ink)] !font-semibold">
+          <span aria-hidden className="num inline-flex size-5 items-center justify-center rounded-full border border-[var(--line)] text-xs font-medium text-[var(--ink-2)]">{n}</span>
           {title}
         </h3>
-        {aside && <p className="text-xs text-[var(--ink-2)] @2xl:pl-7">{aside}</p>}
+        {aside && <p className="t-caption @2xl:pl-7">{aside}</p>}
       </header>
       <div className="flex min-w-0 flex-col gap-5">{children}</div>
     </section>
@@ -48,7 +48,7 @@ function Field({ label, hint, tip, presets, children }: { label: string; hint?: 
   return (
     <div className="flex min-w-0 flex-col gap-1.5" title={hint}>
       <label className="flex flex-col gap-1.5">
-        <span className="flex items-center gap-1 text-[13px] text-[var(--ink-2)]">
+        <span className="t-label flex items-center gap-1">
           {label}
           {tip && <span title={tip} aria-label={tip} tabIndex={0} className="inline-flex cursor-help text-[var(--ink-2)] hover:text-[var(--ink)]"><Info className="size-3.5" /></span>}
         </span>
@@ -80,7 +80,7 @@ function RangeTrack({ spot, down, up, code }: { spot: number | null; down: numbe
         <div className="absolute inset-y-0 w-0.5 bg-[var(--ink)]" style={{ left: `${pos(0)}%` }} />
       </div>
       {spot ? (
-        <div className="num mt-1.5 flex justify-between text-xs text-[var(--ink-2)]">
+        <div className="num t-caption mt-1.5 flex justify-between">
           <span>{lvl(spot * (1 + down / 100))}</span><span className="text-[var(--ink)]">{code} {lvl(spot)}</span><span>{lvl(spot * (1 + up / 100))}</span>
         </div>
       ) : null}
@@ -98,7 +98,7 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
       <Section n={1} title="Market" aside={info?.lot_size ? `Lot size ${req.lot_size ?? info.lot_size}` : undefined}>
         <IndexPicker indices={indices} quotes={quotes} value={underlying} onChange={setUnderlying} />
         <div className="flex flex-col gap-2">
-          <span className="text-[13px] text-[var(--ink-2)]">Expiries to search</span>
+          <span className="t-label">Expiries to search</span>
           <ExpiryPicker expiries={expiries} chosen={chosen} setChosen={setChosen} auto={req.auto_expiries} setAuto={(n) => set("auto_expiries", n)} />
         </div>
       </Section>
@@ -123,7 +123,7 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
           onChange={(d, u) => { set("down_pct", d); set("up_pct", u); setProfile("custom"); }}>
           <RangeTrack spot={spot} down={req.down_pct} up={req.up_pct} code={underlying} />
         </RangeInput>
-        <p className="text-xs leading-relaxed text-[var(--ink-2)]">{histNote}</p>
+        <p className="t-caption">{histNote}</p>
       </Section>
 
       <Section n={3} title="Goal and limits">
@@ -135,7 +135,7 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
         </div>
         <Toggle checked={req.defined_risk_only} onChange={(v) => set("defined_risk_only", v)} label="Defined-risk only (no naked)" />
         <div>
-          <button type="button" className="flex items-center gap-1 text-[13px] font-medium text-[var(--ink-2)] hover:text-[var(--ink)]" aria-expanded={advanced} onClick={() => setAdvanced((a) => !a)}>
+          <button type="button" className="flex items-center gap-1 t-label hover:text-[var(--ink)]" aria-expanded={advanced} onClick={() => setAdvanced((a) => !a)}>
             Advanced limits <ChevronDown className={cn("size-4 transition-transform", advanced && "rotate-180")} />
           </button>
           {advanced && (
@@ -146,7 +146,7 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
               <Field label="Skip spread above"><NumberInput className={CONTROL} value={Math.round(req.max_spread_pct * 100)} suffix="%" onChange={(v) => set("max_spread_pct", (v ?? 35) / 100)} /></Field>
               <Field label="Stress points %"><input className="num h-10 w-full rounded-[10px] border border-[var(--line)] bg-transparent px-2.5 text-[15px] font-medium outline-none transition focus:border-[var(--ink)]" placeholder="-6, 8" onChange={(e) => set("stress_points", e.target.value.split(",").map(Number).filter((x) => !Number.isNaN(x) && x !== 0))} /></Field>
               <div className="flex flex-col gap-1.5 @xl:col-span-2">
-                <span className="text-[13px] text-[var(--ink-2)]">Limit scope</span>
+                <span className="t-label">Limit scope</span>
                 <Seg label="Limit scope" cols={2} value={req.limit_scope} onChange={(v) => set("limit_scope", v)} options={[
                   { value: "instrument", label: "Each CE / PE", title: "3 lots on 26000 CE and 3 lots on 26000 PE allowed" },
                   { value: "strike", label: "CE + PE per strike", title: "CE and PE lots at the same strike share the limit" },
@@ -159,10 +159,10 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
       </Section>
 
       <div className="border-t border-[var(--line)] pt-5">
-        <Button kind="primary" size="lg" loading={busy} onClick={onRun} disabled={!spot} className="w-full">
+        <Button kind="primary" size="lg" loading={busy} onClick={onRun} disabled={!spot} className="!h-11 w-full !rounded-[10px]">
           {busy ? "Searching…" : <>Find my 5 best strategies <Kbd>↵</Kbd></>}
         </Button>
-        {!spot && <p className="mt-2 text-xs text-[var(--bad-ink)]">No {underlying} price yet. Check the connection.</p>}
+        {!spot && <p className="t-caption mt-2 !text-[var(--bad-ink)]">No {underlying} price yet. Check the connection.</p>}
       </div>
     </div>
   );

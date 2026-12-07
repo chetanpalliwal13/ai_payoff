@@ -6,7 +6,8 @@ import PlanForm, { type Profile } from "../components/plan/PlanForm";
 import StrategyCard from "../components/plan/StrategyCard";
 import StrategyView from "../components/plan/StrategyView";
 import CompareTable, { type CompareRow } from "../components/plan/CompareTable";
-import { DataBadge, ErrorNote, Segmented } from "../components/ui";
+import { DataBadge, ErrorNote } from "../components/ui";
+import { Seg } from "../components/plan/RangeInput";
 import PlanSidePanel from "../components/plan/PlanSidePanel";
 import ViewBar from "../components/plan/ViewBar";
 import EmptySlotsNote from "../components/plan/EmptySlotsNote";
@@ -131,13 +132,13 @@ export default function Plan() {
   const landing = (
     <div className="mx-auto flex w-full min-w-0 max-w-[1204px] flex-col gap-6">
       <header className="flex flex-col gap-1">
-        <h1 className="text-xl font-semibold tracking-tight">Plan a trade</h1>
-        <p className="max-w-3xl text-[13px] text-[var(--ink-2)]">Tell us where the index is going. We search every strike, side and lot size within your limits and show 5 strategies that hold across your range.</p>
+        <h1 className="t-heading">Plan a trade</h1>
+        <p className="t-small muted max-w-3xl">Tell us where the index is going. We search every strike, side and lot size within your limits and show 5 strategies that hold across your range.</p>
       </header>
       {err && <ErrorNote>{err}</ErrorNote>}
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section className="card min-w-0 p-6">
-          <h2 className="mb-4 text-base font-semibold">Your view</h2>
+          <h2 className="t-title mb-5">Your view</h2>
           {form}
         </section>
         <PlanSidePanel index={planIndex} spot={spot} feed={status?.status} expiries={expiries} examples={examples}
@@ -151,19 +152,19 @@ export default function Plan() {
       <ViewBar req={req} index={planIndex} lotSize={res?.lot_size} busy={busy} canRun={!!spot} onEdit={() => setEditing(true)} onRerun={run} />
       {err && <ErrorNote>{err}</ErrorNote>}
       {res && (
-        <div className={`flex flex-wrap items-center gap-2 text-sm ${res.found_qualifying ? "text-[var(--ink)]" : "text-[var(--warn-ink)]"}`}>
+        <div className={`t-body flex flex-wrap items-center gap-2 ${res.found_qualifying ? "text-[var(--ink)]" : "text-[var(--warn-ink)]"}`}>
           <b>{res.found_qualifying ? "✓" : "!"} {res.headline}</b>
           {res.data_status.map((d) => <DataBadge key={d} status={d} />)}
-          <span className="num ml-auto text-xs text-[var(--ink-2)]">{res.stats.candidates_validated} candidates checked in {res.stats.seconds}s · spot {lvl(res.reference_spot)}</span>
+          <span className="num t-caption ml-auto">{res.stats.candidates_validated} candidates checked in {res.stats.seconds}s · spot {lvl(res.reference_spot)}</span>
         </div>
       )}
       <div className="flex flex-wrap items-center gap-3">
-        <Segmented size="sm" value={view} onChange={setView} options={[{ value: "cards", label: "Cards" }, { value: "table", label: "Table" }]} />
-        {bestRank !== null && <span className="text-xs text-[var(--ink-2)]"><span className="text-[var(--good-ink)]">★</span> best on risk: #{bestRank}</span>}
+        <Seg value={view} onChange={setView} label="Result view" options={[{ value: "cards", label: "Cards" }, { value: "table", label: "Table" }]} />
+        {bestRank !== null && <span className="t-caption"><span className="text-[var(--good-ink)]">★</span> best on risk: #{bestRank}</span>}
       </div>
       {view === "cards" || busy ? (
         <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
-          {busy && Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-[19.5rem] rounded-2xl" />)}
+          {busy && Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-[19.5rem] rounded-[14px]" />)}
           {!busy && res?.slots.filter((sl) => sl.strategy).map((sl) => {
             const c = currentOf(sl.rank);
             return <StrategyCard key={sl.rank} rank={sl.rank} a={c ? c.lst[c.idx] : null} title={sl.title} emptyReason={sl.empty_reason}
@@ -193,8 +194,8 @@ export default function Plan() {
               { ...meta, appliedLabel: `Suggestion: ${title ?? "added legs"}` })} />
         );
       })()}
-      {res && res.notes.length > 0 && <details className="text-sm text-[var(--ink-2)]"><summary className="cursor-pointer">Data notes ({res.notes.length})</summary><ul className="mt-1 list-disc pl-5">{res.notes.map((n, i) => <li key={i}>{n}</li>)}</ul></details>}
-      {res && <p className="text-xs text-[var(--ink-2)]">Target {inr(req.target_profit)} minimum profit after costs. {res.disclaimer}</p>}
+      {res && res.notes.length > 0 && <details className="t-small muted"><summary className="cursor-pointer">Data notes ({res.notes.length})</summary><ul className="mt-1 list-disc pl-5">{res.notes.map((n, i) => <li key={i}>{n}</li>)}</ul></details>}
+      {res && <p className="t-caption">Target {inr(req.target_profit)} minimum profit after costs. {res.disclaimer}</p>}
     </div>
   );
 
@@ -205,8 +206,8 @@ export default function Plan() {
       <Sheet open={editing} onOpenChange={setEditing}>
         <SheetContent side="right" className="w-full overflow-y-auto bg-[var(--surface)] p-0 text-[var(--ink)] sm:max-w-[440px]">
           <SheetHeader className="border-b border-[var(--line)] px-5 py-4 pr-12">
-            <SheetTitle className="text-base">Edit view</SheetTitle>
-            <SheetDescription className="text-[13px]">Change the range or limits, then run again.</SheetDescription>
+            <SheetTitle className="t-title">Edit view</SheetTitle>
+            <SheetDescription className="t-small muted">Change the range or limits, then run again.</SheetDescription>
           </SheetHeader>
           <div className="px-5 pb-6">{editing && form}</div>
         </SheetContent>
