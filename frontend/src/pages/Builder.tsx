@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { api, summaryOf, type Analysis, type IndexInfo, type IndexQuote, type LegIn, type OptionChain, type OptionQuote, type Right } from "../api";
 import { useApp } from "../App";
 import VersionHistory from "../components/VersionHistory";
@@ -9,6 +9,8 @@ import ManualLegForm from "../components/ManualLegForm";
 import StrategyGallery from "../components/StrategyGallery";
 import { TEMPLATES, templateByName } from "../lib/templates";
 import { StrategyDetail } from "../components/Strategy";
+import Explorer from "../components/Explorer";
+import { UnderlyingCtx } from "../lib/underlying";
 import { Button, Card, Chip, DataBadge, ErrorNote, Field, NumberInput, Spinner } from "../components/ui";
 import { useMarket } from "../hooks/useMarket";
 import { ago, daysTo, fmtDate, inr, lvl } from "../lib/format";
@@ -226,6 +228,11 @@ export default function Builder() {
     return all.slice(Math.max(0, i - rows), i + rows + 1);
   }, [chain, spot, rows]);
   const q = (k: number, r: Right) => chain?.quotes.find((x) => x.strike === k && x.right === r);
+  const maxOI = useMemo(() => {
+    const m = { C: 1, P: 1 };
+    chain?.quotes.forEach((x) => { m[x.right] = Math.max(m[x.right], x.open_interest ?? 0); });
+    return m;
+  }, [chain]);
   const atmStrike = strikes.length && spot ? strikes.reduce((b, k) => (Math.abs(k - spot) < Math.abs(b - spot) ? k : b)) : null;
 
   /** Click bid = sell, click ask = buy. One net position per instrument; the lot limit is enforced here and on the server. */
@@ -262,8 +269,10 @@ export default function Builder() {
         className={cn("num w-full rounded-md px-2 py-1.5 text-right transition-colors max-sm:py-3 hover:bg-[var(--accent-soft)] disabled:opacity-40", bought && `${BUY_CLS} font-semibold`)}><Px value={quote?.ask} /></button>
     );
     const bg = itm ? "bg-[var(--surface-2)]/60" : "";
+    const oiPct = quote?.open_interest ? Math.min(100, (quote.open_interest / maxOI[r]) * 100) : 0;
+    const oiBar = { backgroundImage: `linear-gradient(to ${r === "C" ? "right" : "left"}, color-mix(in srgb, var(${r === "C" ? "--bad" : "--good"}) 24%, transparent) ${oiPct}%, transparent ${oiPct}%)` };
     const cols = [
-      <td key="oi" className={`num px-2 py-1.5 text-right text-[var(--ink-2)] ${bg}`}>{fmtOI(quote?.open_interest ?? null)}</td>,
+      <td key="oi" className={`num px-2 py-1.5 text-right text-[var(--ink-2)] ${bg}`} style={oiBar}>{fmtOI(quote?.open_interest ?? null)}</td>,
       <td key="iv" className={`num px-1.5 py-1.5 text-right text-[var(--ink-2)] ${bg}`}>{quote?.iv ? (quote.iv * 100).toFixed(1) : "—"}</td>,
       <td key="ltp" className={`num px-1.5 py-1.5 text-right ${bg}`}><Px value={quote?.ltp} /></td>,
       <td key="bid" className={`px-0.5 ${bg}`}>{bidBtn}</td>,
@@ -280,6 +289,7 @@ export default function Builder() {
   };
 
   return (
+    <UnderlyingCtx.Provider value={index}>
     <div className="flex flex-col gap-4">
     {backTo && (
       <div className="card flex flex-wrap items-center gap-3 p-3">
@@ -318,15 +328,26 @@ export default function Builder() {
               </thead>
               <tbody>
                 {!chain && <tr><td colSpan={11} className="py-6 text-center"><Spinner /></td></tr>}
-                {strikes.map((k) => {
+                {strikes.map((k, i) => {
                   const c = cell(q(k, "C"), k, "C");
                   const p = cell(q(k, "P"), k, "P");
                   return (
-                    <tr key={k} className={cn("border-t border-[var(--line)]", k === atmStrike && "bg-[var(--accent-soft)]")}>
+                    <Fragment key={k}>
+                    <tr className={cn("border-t border-[var(--line)]", k === atmStrike && "bg-[color-mix(in_srgb,var(--accent-soft)_55%,transparent)]")}>
                       {c.cells}
                       <td className={cn("num px-2 py-1.5 text-center text-[15px] font-semibold whitespace-nowrap", k === atmStrike ? "text-[var(--accent)]" : "bg-[var(--surface-2)]")}><span className="inline-flex items-center justify-center gap-1.5">{c.tag}{k}{p.tag}</span></td>
                       {p.cells}
                     </tr>
+                    {spot !== null && k <= spot && strikes[i + 1] > spot && (
+                      <tr aria-hidden><td colSpan={11} className="relative h-0 p-0">
+                        <span className="absolute inset-x-0 top-0 h-px bg-[var(--accent)] opacity-60" />
+                        <span className="num absolute left-1/2 top-0 z-[5] flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-[var(--accent)] px-3 py-1 text-xs font-semibold text-white shadow-lg">
+                          {index} <Level value={spot} />
+                          {(() => { const c = quotes.find((x) => x.code === index)?.change_pct; return c === null || c === undefined ? null : <span className="opacity-90">{c >= 0 ? "+" : "−"}{Math.abs(c).toFixed(2)}%</span>; })()}
+                        </span>
+                      </td></tr>
+                    )}
+                    </Fragment>
                   );
                 })}
               </tbody>
@@ -341,6 +362,11 @@ export default function Builder() {
       </div>
 
       <div className="flex min-w-0 flex-col gap-4">
+        {analysis?.priced_legs?.length ? (
+          <Card title={<span className="flex items-center gap-2">Payoff {busy && <Spinner />}</span>} right={<span className="num t-caption">{analysis.lot_size ? `lot ${analysis.lot_size}` : ""}</span>}>
+            <Explorer compact legs={analysis.priced_legs} reference={analysis.reference_spot} range={[analysis.range.low, analysis.range.high]} lotSize={analysis.lot_size} />
+          </Card>
+        ) : null}
         <Card title="Your strategy" right={<div className="flex flex-wrap justify-end gap-2">
           {originalItem && <Button onClick={() => restore(originalItem.id)} disabled={isOriginalShown} title="Load the strategy exactly as we gave it to you, without your additions">↺ {fromPlan ? "Reset to our strategy" : "Reset to original"}</Button>}
           <Button kind="primary" onClick={recalc} disabled={!legs.length || busy} title="Re-run every section for the strategy as it is now">{busy ? <><Spinner /> Recalculating</> : "⟳ Recalculate all"}</Button>
@@ -411,7 +437,8 @@ export default function Builder() {
           describe={(st: BState) => `${st.legs.length} legs · ${st.down}% … +${st.up}% · target ${st.target ?? "none"} · max ${st.maxLots} lots`} />
       </div>
     </div>
-    {analysis && <StrategyDetail key={tick} a={analysis} onMap={mapLegs} onApplyHedge={(h) => { ver.setNote(`Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E`); setLegs((ls) => [...ls, { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }]); }} />}
+    {analysis && <StrategyDetail key={tick} hideChart a={analysis} onMap={mapLegs} onApplyHedge={(h) => { ver.setNote(`Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E`); setLegs((ls) => [...ls, { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }]); }} />}
     </div>
+    </UnderlyingCtx.Provider>
   );
 }

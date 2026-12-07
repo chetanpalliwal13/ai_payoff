@@ -218,9 +218,11 @@ function Section({ title, children, right }: { title: string; children: React.Re
 }
 
 /** One strategy, fully explained: name, summary, key numbers, payoff explorer, orders, costs, hedges, stress. */
-export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, onMap, lotSize, id, combos, comboIdx = 0, onCombo, collapsible, open: openProp, onToggle, best }: {
+export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, onMap, lotSize, hideChart, id, combos, comboIdx = 0, onCombo, collapsible, open: openProp, onToggle, best }: {
   a: Analysis; rank?: number; title?: string; flag?: string | null; onEdit?: () => void;
   onApplyHedge?: (leg: HedgeLeg) => void; onMap?: (add: RepairLeg[], title?: string) => void; lotSize?: number; id?: string;
+  /** the payoff chart is already shown elsewhere on the page */
+  hideChart?: boolean;
   combos?: Analysis[]; comboIdx?: number; onCombo?: (i: number) => void;
   /** accordion mode: header + summary + key numbers always visible, the rest folds away */
   collapsible?: boolean; open?: boolean; onToggle?: () => void;
@@ -317,7 +319,7 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
         {naked && <NakedWarning a={a} />}
 
         {/* chart + orders */}
-        <Explorer legs={legs} reference={a.reference_spot} range={[a.range.low, a.range.high]} lotSize={lotSize} />
+        {!hideChart && <Explorer legs={legs} reference={a.reference_spot} range={[a.range.low, a.range.high]} lotSize={lotSize ?? a.lot_size} />}
         <div className="grid gap-4 xl:grid-cols-5">
           <div className="xl:col-span-3"><Section title="Orders to place (manually)"><LegTable a={a} /></Section></div>
           <div className="xl:col-span-2"><Section title="Costs & margin"><CostPanel a={a} /></Section></div>
@@ -352,6 +354,6 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
 }
 
 /** Backwards-compatible single-strategy view. */
-export function StrategyDetail({ a, onOpenInBuilder, onApplyHedge, onMap, lotSize }: { a: Analysis; onOpenInBuilder?: () => void; onApplyHedge?: (leg: HedgeLeg) => void; onMap?: (add: RepairLeg[], title?: string) => void; lotSize?: number }) {
-  return <StrategySection a={a} onEdit={onOpenInBuilder} onApplyHedge={onApplyHedge} onMap={onMap} lotSize={lotSize} />;
+export function StrategyDetail({ a, onOpenInBuilder, onApplyHedge, onMap, lotSize, hideChart }: { a: Analysis; onOpenInBuilder?: () => void; onApplyHedge?: (leg: HedgeLeg) => void; onMap?: (add: RepairLeg[], title?: string) => void; lotSize?: number; hideChart?: boolean }) {
+  return <StrategySection a={a} onEdit={onOpenInBuilder} onApplyHedge={onApplyHedge} onMap={onMap} lotSize={lotSize} hideChart={hideChart} />;
 }
