@@ -9,7 +9,7 @@ import { DataBadge, Kbd, PageHeader } from "./components/ui";
 import { useMarket } from "./hooks/useMarket";
 import { useIndexQuotes } from "./hooks/useIndexQuotes";
 import Ticker from "./components/Ticker";
-import { ago, lvl } from "./lib/format";
+import { ago } from "./lib/format";
 import Builder from "./pages/Builder";
 import Connect from "./pages/Connect";
 import History from "./pages/History";
