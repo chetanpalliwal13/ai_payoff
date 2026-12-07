@@ -93,7 +93,7 @@
 }
 
 @layer base {
-  html { font-size: 112.5%; }  /* 18px base: easier to read */
+  html { font-size: 100%; }  /* 16px base; dense terminal UI uses explicit small sizes */
   html, body, #root { height: 100%; }
   body {
     margin: 0;
