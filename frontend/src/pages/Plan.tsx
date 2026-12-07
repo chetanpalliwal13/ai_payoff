@@ -1,96 +1,27 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { useEffect, useState } from "react";
+import { Pencil, Sparkles } from "lucide-react";
 import { api, riskOf, type HistoryReport, type OptimizeRequest, type OptimizeResult } from "../api";
 import { useApp } from "../App";
 import { pickBest } from "../lib/best";
-import { StrategySection } from "../components/Strategy";
-import { Button, Chip, DataBadge, ErrorNote, Kbd, NumberInput, Segmented, Toggle } from "../components/ui";
-import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from "@/components/shadcn/resizable";
-import { cn } from "@/lib/utils";
-import { daysTo, fmtDate, inr, lvl, pct } from "../lib/format";
+import PlanForm, { type Profile } from "../components/plan/PlanForm";
+import StrategyCard from "../components/plan/StrategyCard";
+import StrategyView from "../components/plan/StrategyView";
+import { Button, DataBadge, ErrorNote, KpiTile } from "../components/ui";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/shadcn/sheet";
+import { Skeleton } from "@/components/shadcn/skeleton";
+import { fmtDate, inr, lvl, pct } from "../lib/format";
 
-type Profile = "conservative" | "balanced" | "aggressive" | "custom";
 const PROFILE_DEFAULTS: Record<Exclude<Profile, "custom">, { down: number; up: number; definedOnly: boolean; legs: number; coverage: number }> = {
   conservative: { down: -3, up: 3, definedOnly: true, legs: 4, coverage: 85 },
   balanced: { down: -2, up: 2, definedOnly: false, legs: 4, coverage: 70 },
   aggressive: { down: -1.5, up: 1.5, definedOnly: false, legs: 6, coverage: 60 },
 };
 
-/** One-click ranges in plain words, so nobody has to know what "-1.5 / +3" means. */
-const QUICK_VIEWS: { label: string; title: string; down: number; up: number }[] = [
-  { label: "Sideways", title: "NIFTY stays near today's level: -1.5% to +1.5%", down: -1.5, up: 1.5 },
-  { label: "Leaning up", title: "NIFTY drifts higher: -1% to +3%", down: -1, up: 3 },
-  { label: "Leaning down", title: "NIFTY drifts lower: -3% to +1%", down: -3, up: 1 },
-  { label: "Wide swings", title: "NIFTY could move a lot either way: -3% to +3%", down: -3, up: 3 },
-];
-
 const DEFAULT_REQ: OptimizeRequest = {
   down_pct: -2, up_pct: 2, target_profit: 10000, capital: 500000, max_lots_per_strike: 3, limit_scope: "instrument",
   max_total_lots: null, max_legs: 4, expiries: null, auto_expiries: 3, risk_profile: "balanced", max_loss: null,
   defined_risk_only: false, require_bid_ask: true, max_spread_pct: 0.35, stress_points: [],
 };
-
-/** Dense docked-panel chrome (Kite-style): hairline border, tiny uppercase title bar. */
-function Panel({ title, right, children, footer, className = "" }: { title: ReactNode; right?: ReactNode; children: ReactNode; footer?: ReactNode; className?: string }) {
-  return (
-    <section className={cn("flex h-full min-h-0 flex-col overflow-hidden rounded-lg border border-[var(--line)] bg-[var(--surface)]", className)}>
-      <header className="flex h-8 shrink-0 items-center justify-between gap-2 border-b border-[var(--line)] bg-[var(--surface-2)]/40 px-3">
-        <h2 className="text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">{title}</h2>
-        {right}
-      </header>
-      <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
-      {footer}
-    </section>
-  );
-}
-
-/** Group heading + hairline rows inside a panel. */
-function Group({ title, aside, children }: { title: string; aside?: string; children: ReactNode }) {
-  return (
-    <div className="border-b border-[var(--line)] px-3 py-2.5 last:border-b-0">
-      <div className="mb-1 flex items-center justify-between text-[10.5px] font-semibold uppercase tracking-wider text-[var(--ink-2)]"><span>{title}</span>{aside && <span className="font-normal normal-case tracking-normal">{aside}</span>}</div>
-      {children}
-    </div>
-  );
-}
-
-/** Label left, compact control right. */
-function Row({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
-  return (
-    <label className="flex items-center justify-between gap-3 py-1" title={hint}>
-      <span className="text-xs text-[var(--ink-2)]">{label}</span>
-      <div className="w-28 shrink-0">{children}</div>
-    </label>
-  );
-}
-
-const DENSE = "!h-7 !rounded-lg text-xs";
-
-function useDesktop() {
-  const q = "(min-width: 1024px)";
-  const [on, setOn] = useState(() => matchMedia(q).matches);
-  useEffect(() => { const m = matchMedia(q); const f = () => setOn(m.matches); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
-  return on;
-}
-
-function RangeStrip({ spot, down, up }: { spot: number | null; down: number; up: number }) {
-  if (!spot) return null;
-  const span = 8; // show ±8%
-  const pos = (p: number) => `${((Math.max(-span, Math.min(span, p)) + span) / (2 * span)) * 100}%`;
-  return (
-    <div className="mt-1">
-      <div className="relative h-7 rounded-md bg-[var(--surface-2)]">
-        <div className="absolute inset-y-1 rounded bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]" style={{ left: pos(down), width: `calc(${pos(up)} - ${pos(down)})` }} />
-        <div className="absolute inset-y-0 w-px bg-[var(--ink-2)]" style={{ left: pos(0) }} />
-      </div>
-      <div className="num mt-1 flex justify-between text-xs text-[var(--ink-2)]">
-        <span>{lvl(spot * (1 + down / 100))} ({pct(down)})</span>
-        <span>spot {lvl(spot)}</span>
-        <span>{lvl(spot * (1 + up / 100))} ({pct(up)})</span>
-      </div>
-    </div>
-  );
-}
 
 export default function Plan() {
   const { status, planRange, setPlanRange, mapToBuilder, go, capital, setCapital } = useApp();
@@ -104,9 +35,8 @@ export default function Plan() {
   const [res, setRes] = useState<OptimizeResult | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [advanced, setAdvanced] = useState(false);
+  const [editing, setEditing] = useState(false);
   const [selected, setSelected] = useState<number | null>(null);
-  const desktop = useDesktop();
   const set = <K extends keyof OptimizeRequest>(k: K, v: OptimizeRequest[K]) => { if (k === "capital") setCapital(v as number | null); setReq((r) => ({ ...r, [k]: v })); };
 
   useEffect(() => { api.expiries().then((e) => setExpiries(e.expiries)).catch(() => setExpiries([])); }, [status?.adapter, status?.connected]);
@@ -141,6 +71,7 @@ export default function Plan() {
       setRes(r); setComboSel({}); setOpenSet(new Set());
       const ok = r.slots.filter((x) => x.strategy);
       setSelected(ok.length ? ok[0].rank : null);
+      setEditing(false);
     } catch (e) {
       setErr(String((e as Error).message));
     } finally {
@@ -156,174 +87,97 @@ export default function Plan() {
   ) : <span>No history loaded yet: ranges are defaults. <button className="underline" onClick={() => go("history")}>Load history</button></span>;
 
 
-  const toLegs = (an: OptimizeResult["slots"][number]["strategy"] & object) => an.legs.map((l) => ({ expiry: l.expiry, strike: l.strike, right: l.right, lots: l.side === "BUY" ? l.lots : -l.lots }));
-  const slot = res?.slots.find((x) => x.rank === selected && x.strategy) ?? null;
+  const toLegs = (an: NonNullable<OptimizeResult["slots"][number]["strategy"]>) => an.legs.map((l) => ({ expiry: l.expiry, strike: l.strike, right: l.right, lots: l.side === "BUY" ? l.lots : -l.lots }));
+  const slotAt = (rank: number) => res?.slots.find((x) => x.rank === rank);
+  const currentOf = (rank: number) => { const sl = slotAt(rank); if (!sl?.strategy) return null; const lst = [sl.strategy, ...(sl.strategy.combos ?? [])]; return { sl, lst, idx: Math.min(comboSel[rank] ?? 0, lst.length - 1) }; };
+  const sel = selected !== null ? currentOf(selected) : null;
 
-  const params = (
-    <Panel title="Your view" right={<DataBadge status={status?.status} />} className="min-w-0" footer={
-      <div className="border-t border-[var(--line)] bg-[var(--surface)] p-2.5">
-        <Button kind="primary" size="lg" loading={busy} onClick={run} disabled={!status?.spot} className="w-full">
-          {busy ? "Searching…" : <>Find 5 best strategies <Kbd>↵</Kbd></>}
-        </Button>
-        {!status?.spot && <p className="mt-1.5 text-xs text-[var(--bad-ink)]">No NIFTY price yet. Check the connection.</p>}
-      </div>}>
-      <div onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT" && !busy && status?.spot) run(); }}>
-        <Group title="Risk style">
-          <Segmented value={profile} onChange={applyProfile} size="sm" cols={2} options={[
-            { value: "conservative", label: "Conservative", title: "Wider range, defined risk only" },
-            { value: "balanced", label: "Balanced" },
-            { value: "aggressive", label: "Aggressive", title: "Narrower range, more legs; still within your limits" },
-            { value: "custom", label: "Custom" },
-          ]} />
-        </Group>
-        <Group title="NIFTY at expiry">
-          <div className="mb-1.5 flex flex-wrap gap-1" role="group" aria-label="Quick views">
-            {QUICK_VIEWS.map((v) => (
-              <Chip key={v.label} title={v.title} on={req.down_pct === v.down && req.up_pct === v.up}
-                onClick={() => { set("down_pct", v.down); set("up_pct", v.up); setProfile("custom"); }}>{v.label}</Chip>
-            ))}
-          </div>
-          <Row label="Down to"><NumberInput className={DENSE} value={req.down_pct} step={0.25} max={0} suffix="%" onChange={(v) => { set("down_pct", Math.min(0, v ?? 0)); setProfile("custom"); }} /></Row>
-          <Row label="Up to"><NumberInput className={DENSE} value={req.up_pct} step={0.25} min={0} suffix="%" onChange={(v) => { set("up_pct", Math.max(0, v ?? 0)); setProfile("custom"); }} /></Row>
-          <RangeStrip spot={status?.spot ?? null} down={req.down_pct} up={req.up_pct} />
-          <p className="mt-1.5 text-[11px] leading-snug text-[var(--ink-2)]">{histNote}</p>
-        </Group>
-        <Group title="Target & limits">
-          <Row label="Min profit in range" hint="Least you make at any NIFTY level in your range, after all costs."><NumberInput className={DENSE} value={req.target_profit} step={1000} prefix="₹" onChange={(v) => set("target_profit", v ?? 0)} /></Row>
-          <Row label="Capital" hint="Strategies needing more margin are skipped."><NumberInput className={DENSE} value={req.capital} step={50000} prefix="₹" allowEmpty onChange={(v) => set("capital", v)} /></Row>
-          <Row label="Max lots / strike"><NumberInput className={DENSE} value={req.max_lots_per_strike} min={1} onChange={(v) => set("max_lots_per_strike", Math.max(1, v ?? 1))} /></Row>
-          <Row label="Max legs"><NumberInput className={DENSE} value={req.max_legs} min={1} max={8} onChange={(v) => set("max_legs", Math.min(8, Math.max(1, v ?? 1)))} /></Row>
-          <div className="pt-1.5"><Toggle checked={req.defined_risk_only} onChange={(v) => set("defined_risk_only", v)} label={<span className="text-xs">Defined-risk only (no naked)</span>} /></div>
-        </Group>
-        <Group title="Expiries" aside={chosen?.length ? `${chosen.length} selected` : `auto · nearest ${req.auto_expiries}`}>
-          <div className="flex flex-wrap gap-1">
-            {expiries.slice(0, 8).map((e) => {
-              const on = chosen?.includes(e) ?? false;
-              return (
-                <Chip key={e} on={on} onClick={() => setChosen((c) => (on ? (c ?? []).filter((x) => x !== e) : [...(c ?? []), e]))}>
-                  <span className="num">{fmtDate(e)}</span> <span className="opacity-60">{daysTo(e).toFixed(0)}d</span>
-                </Chip>
-              );
-            })}
-            {!expiries.length && <span className="text-xs text-[var(--ink-2)]">No expiries yet. Check the connection.</span>}
-          </div>
-        </Group>
-        <div className="px-3 py-2">
-          <button className="flex w-full items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-[var(--ink-2)] hover:text-[var(--ink)]" aria-expanded={advanced} onClick={() => setAdvanced((a) => !a)}>
-            Advanced <ChevronDown className={`size-3.5 transition-transform ${advanced ? "rotate-180" : ""}`} />
-          </button>
-          {advanced && (
-            <div className="mt-1.5">
-              <Row label="Max total lots"><NumberInput className={DENSE} value={req.max_total_lots} allowEmpty onChange={(v) => set("max_total_lots", v)} /></Row>
-              <Row label="Max loss"><NumberInput className={DENSE} value={req.max_loss} prefix="₹" allowEmpty step={5000} onChange={(v) => set("max_loss", v)} /></Row>
-              <Row label="Skip spread above"><NumberInput className={DENSE} value={Math.round(req.max_spread_pct * 100)} suffix="%" onChange={(v) => set("max_spread_pct", (v ?? 35) / 100)} /></Row>
-              <Row label="Stress points %"><input className="num h-7 w-full rounded-lg px-2 text-xs" placeholder="-6, 8" onChange={(e) => set("stress_points", e.target.value.split(",").map(Number).filter((x) => !Number.isNaN(x) && x !== 0))} /></Row>
-              <div className="py-1"><Segmented size="sm" cols={2} value={req.limit_scope} onChange={(v) => set("limit_scope", v)} options={[
-                { value: "instrument", label: "Each CE / PE", title: "3 lots on 26000 CE and 3 lots on 26000 PE allowed" },
-                { value: "strike", label: "CE + PE / strike", title: "CE and PE lots at the same strike share the limit" },
-              ]} /></div>
-              <Toggle checked={!req.require_bid_ask} onChange={(v) => set("require_bid_ask", !v)} label={<span className="text-xs">Allow LTP-priced (indicative) legs</span>} />
+  const form = (
+    <PlanForm req={req} set={set} profile={profile} applyProfile={applyProfile} setProfile={setProfile} spot={status?.spot ?? null}
+      expiries={expiries} chosen={chosen} setChosen={setChosen} histNote={histNote} busy={busy} onRun={run} />
+  );
+
+  /* ---------- before the first search: hero + form + market ---------- */
+  if (!res && !busy) {
+    return (
+      <div className="mx-auto flex max-w-[1240px] flex-col gap-5">
+        <section className="card hero-bg flex flex-col gap-2 px-7 py-8">
+          <span className="flex w-fit items-center gap-1.5 rounded-full border border-[var(--line)] px-3 py-1 text-xs text-[var(--ink-2)]"><Sparkles className="size-3.5" /> Optimizer + exact payoff engine</span>
+          <h1 className="max-w-3xl text-4xl font-semibold leading-tight tracking-tight">Say where NIFTY is going. <span className="text-gradient">Get 5 strategies that hold across the whole range.</span></h1>
+          <p className="max-w-2xl text-sm leading-relaxed text-[var(--ink-2)]">Every strike, CE/PE, side and lot size within your limits, priced at the executable side of the book, after all charges, checked at both ends of your range and every strike between.</p>
+        </section>
+        {err && <ErrorNote>{err}</ErrorNote>}
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <section className="card p-6">{form}</section>
+          <aside className="flex flex-col gap-3">
+            <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+              <KpiTile label="NIFTY now" value={status?.spot ? lvl(status.spot) : "—"} />
+              <KpiTile label="Data feed" value={<DataBadge status={status?.status} />} />
+              <KpiTile label="Nearest expiry" value={expiries[0] ? fmtDate(expiries[0]) : "—"} sub={`${expiries.length} expiries found`} />
             </div>
-          )}
+            <div className="card p-4 text-xs leading-relaxed text-[var(--ink-2)]">
+              <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em]">How history is used</div>
+              {histNote}
+            </div>
+          </aside>
         </div>
       </div>
-    </Panel>
-  );
+    );
+  }
 
-  const COLS = "grid grid-cols-[1.4rem_minmax(0,1fr)_4.6rem_4.6rem_4.6rem] items-center gap-2";
-  const list = (
-    <Panel title="Ranked strategies" right={res && <span className="num text-[11px] text-[var(--ink-2)]">{res.stats.candidates_validated} checked · {res.stats.seconds}s</span>}>
-      {err && <div className="p-2"><ErrorNote>{err}</ErrorNote></div>}
-      {busy && <div className="flex flex-col gap-1.5 p-2">{Array.from({ length: 5 }).map((_, i) => <div key={i} className="h-11 animate-pulse rounded-md bg-[var(--surface-2)]" />)}</div>}
-      {!res && !busy && (
-        <div className="flex h-full flex-col justify-center gap-4 p-5">
-          <div>
-            <h1 className="text-lg font-semibold leading-snug tracking-tight">Set your NIFTY view, get <span className="text-gradient">5 strategies that hold across the whole range.</span></h1>
-            <p className="mt-2 text-xs leading-relaxed text-[var(--ink-2)]">Searches every strike, CE/PE, side and lot size within your limits. Prices at the executable side of the book, deducts all charges, checks profit at both range ends and every strike between. Naked positions only appear at #5.</p>
-          </div>
-          <div className="grid grid-cols-2 gap-2">
-            {([["NIFTY", status?.spot ? lvl(status.spot) : "—"], ["Feed", status?.status ?? "—"], ["Expiries", expiries.length ? String(expiries.length) : "—"], ["Nearest", expiries[0] ? fmtDate(expiries[0]) : "—"]] as [string, string][]).map(([k, v]) => (
-              <div key={k} className="rounded-lg border border-[var(--line)] bg-[var(--surface-2)]/40 px-3 py-2"><div className="text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-2)]">{k}</div><div className="num text-base font-semibold">{v}</div></div>
-            ))}
-          </div>
+  /* ---------- results ---------- */
+  const chip = "rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-xs";
+  return (
+    <div className="mx-auto flex max-w-[1500px] flex-col gap-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className={`${chip} num font-semibold`}>NIFTY {pct(req.down_pct)} … {pct(req.up_pct)}</span>
+        <span className={`${chip} num`}>min profit {inr(req.target_profit)}</span>
+        <span className={`${chip} num`}>capital {req.capital ? inr(req.capital) : "no limit"}</span>
+        <span className={`${chip} num`}>{req.max_lots_per_strike} lots · {req.max_legs} legs{req.defined_risk_only ? " · defined risk" : ""}</span>
+        <Button size="sm" icon={<Pencil className="size-3.5" />} onClick={() => setEditing(true)}>Edit view</Button>
+        {res && <span className="num ml-auto text-xs text-[var(--ink-2)]">{res.stats.candidates_validated} candidates checked in {res.stats.seconds}s · spot {lvl(res.reference_spot)}</span>}
+      </div>
+      {err && <ErrorNote>{err}</ErrorNote>}
+      {res && (
+        <div className={`flex flex-wrap items-center gap-2 text-sm ${res.found_qualifying ? "text-[var(--ink)]" : "text-[var(--warn-ink)]"}`}>
+          <b>{res.found_qualifying ? "✓" : "!"} {res.headline}</b>
+          {res.data_status.map((d) => <DataBadge key={d} status={d} />)}
         </div>
       )}
-      {res && (
-        <>
-          <div className={cn("border-b border-[var(--line)] px-3 py-2 text-xs", res.found_qualifying ? "" : "bg-[var(--warn)]/10")}>
-            <b>{res.found_qualifying ? "✓" : "!"} {res.headline}</b>
-            <div className="mt-1 flex flex-wrap items-center gap-1.5">{res.data_status.map((d) => <DataBadge key={d} status={d} />)}<span className="num text-[var(--ink-2)]">spot {lvl(res.reference_spot)}</span></div>
-          </div>
-          <div className={cn(COLS, "sticky top-0 z-10 border-b border-[var(--line)] bg-[var(--surface)] px-3 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-[var(--ink-2)]")}>
-            <span>#</span><span>Strategy</span><span className="text-right">Min P&amp;L</span><span className="text-right">Max loss</span><span className="text-right">Margin</span>
-          </div>
-          {res.slots.map((sl) => {
-            const a = sl.strategy ? [sl.strategy, ...(sl.strategy.combos ?? [])][Math.min(comboSel[sl.rank] ?? 0, (sl.strategy.combos?.length ?? 0))] : null;
-            const on = sl.rank === selected;
-            return (
-              <button key={sl.rank} disabled={!a} onClick={() => setSelected(sl.rank)} aria-pressed={on}
-                className={cn(COLS, "relative w-full border-b border-[var(--line)] px-3 py-2 text-left transition-colors disabled:cursor-default", on ? "bg-[var(--accent-soft)]" : "hover:bg-[var(--surface-2)]/60", !a && "opacity-50")}>
-                {on && <span className="absolute inset-y-0 left-0 w-0.5 bg-[var(--accent)]" />}
-                <span className={cn("flex size-5 items-center justify-center rounded text-[11px] font-bold", sl.rank === 5 ? "bg-[var(--bad)] text-white" : "bg-[var(--surface-2)] text-[var(--ink)]")}>{sl.rank}</span>
-                {a ? (
-                  <>
-                    <span className="min-w-0">
-                      <span className="block truncate text-[13px] font-medium">{sl.rank === bestRank && <span className="mr-1 text-[var(--good-ink)]" title={`Best on risk: ${bestPick?.reason}`}>★</span>}{a.name}</span>
-                      <span className="num block truncate text-[11px] text-[var(--ink-2)]">{a.expiries.map(fmtDate).join(" · ")} · {a.legs.length} legs{a.naked ? " · HIGH RISK" : ""}</span>
-                    </span>
-                    <span className={cn("num text-right text-xs font-semibold", a.min_profit_in_range >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{inr(a.min_profit_in_range)}</span>
-                    <span className="num text-right text-xs text-[var(--bad-ink)]">{a.max_loss_unlimited ? "Unlimited" : a.max_loss === null ? "—" : inr(a.max_loss)}</span>
-                    <span className="num text-right text-xs text-[var(--ink-2)]">{inr(a.margin.estimate)}</span>
-                  </>
-                ) : (
-                  <span className="col-span-4 min-w-0"><span className="block truncate text-[13px] font-medium">{sl.title}</span><span className="block truncate text-[11px] text-[var(--ink-2)]">{sl.empty_reason}</span></span>
-                )}
-              </button>
-            );
-          })}
-          {res.notes.length > 0 && <details className="px-3 py-2 text-[11px] text-[var(--ink-2)]"><summary className="cursor-pointer">Data notes ({res.notes.length})</summary><ul className="mt-1 list-disc pl-4">{res.notes.map((n, i) => <li key={i}>{n}</li>)}</ul></details>}
-          <p className="px-3 py-2 text-[11px] text-[var(--ink-2)]">Target {inr(req.target_profit)} min profit after costs. {res.disclaimer}</p>
-        </>
-      )}
-    </Panel>
-  );
-
-  const detail = (
-    <Panel title={slot ? `#${slot.rank} ${slot.title}` : "Strategy detail"}>
-      {slot?.strategy ? (() => {
-        const lst = [slot.strategy, ...(slot.strategy.combos ?? [])];
-        const idx = Math.min(comboSel[slot.rank] ?? 0, lst.length - 1);
-        const cur = lst[idx];
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
+        {busy && Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-72 rounded-2xl" />)}
+        {!busy && res?.slots.map((sl) => {
+          const c = currentOf(sl.rank);
+          return <StrategyCard key={sl.rank} rank={sl.rank} a={c ? c.lst[c.idx] : null} title={sl.title} emptyReason={sl.empty_reason}
+            best={sl.rank === bestRank} selected={sl.rank === selected} onClick={() => setSelected(sl.rank)} />;
+        })}
+      </div>
+      {!busy && sel && (() => {
+        const cur = sel.lst[sel.idx];
         const meta = {
-          original: toLegs(cur), originalLabel: `Original: #${slot.rank} ${cur.name} from Plan`,
+          original: toLegs(cur), originalLabel: `Original: #${sel.sl.rank} ${cur.name} from Plan`,
           params: { down: req.down_pct, up: req.up_pct, target: req.target_profit, maxLots: req.max_lots_per_strike },
         };
         return (
-          <div className="p-2">
-            <StrategySection key={slot.rank} id={`strategy-${slot.rank}`} a={cur} rank={slot.rank} title={slot.title} flag={slot.flag}
-              best={slot.rank === bestRank ? bestPick!.reason : undefined}
-              combos={lst} comboIdx={idx} onCombo={(i) => setComboSel((c) => ({ ...c, [slot.rank]: i }))}
-              onEdit={() => mapToBuilder(toLegs(cur), "plan", meta)}
-              onApplyHedge={(h) => mapToBuilder([...toLegs(cur), { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }], "plan",
-                { ...meta, appliedLabel: `Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E` })}
-              onMap={(add, title) => mapToBuilder([...toLegs(cur), ...add.map((n) => ({ expiry: n.expiry, strike: n.strike, right: n.right, lots: n.lots }))], "plan",
-                { ...meta, appliedLabel: `Suggestion: ${title ?? "added legs"}` })} />
-          </div>
+          <StrategyView key={`${sel.sl.rank}-${sel.idx}`} a={cur} rank={sel.sl.rank} title={sel.sl.title}
+            best={sel.sl.rank === bestRank ? bestPick!.reason : undefined}
+            combos={sel.lst} comboIdx={sel.idx} onCombo={(i) => setComboSel((c) => ({ ...c, [sel.sl.rank]: i }))}
+            onEdit={() => mapToBuilder(toLegs(cur), "plan", meta)}
+            onApplyHedge={(h) => mapToBuilder([...toLegs(cur), { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }], "plan",
+              { ...meta, appliedLabel: `Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E` })}
+            onMap={(add, title) => mapToBuilder([...toLegs(cur), ...add.map((n) => ({ expiry: n.expiry, strike: n.strike, right: n.right, lots: n.lots }))], "plan",
+              { ...meta, appliedLabel: `Suggestion: ${title ?? "added legs"}` })} />
         );
-      })() : (
-        <div className="flex h-full items-center justify-center p-6 text-center text-sm text-[var(--ink-2)]">Pick a strategy to see its payoff chart, legs, costs, stress test and hedges here.</div>
-      )}
-    </Panel>
-  );
+      })()}
+      {res && res.notes.length > 0 && <details className="text-sm text-[var(--ink-2)]"><summary className="cursor-pointer">Data notes ({res.notes.length})</summary><ul className="mt-1 list-disc pl-5">{res.notes.map((n, i) => <li key={i}>{n}</li>)}</ul></details>}
+      {res && <p className="text-xs text-[var(--ink-2)]">Target {inr(req.target_profit)} minimum profit after costs. {res.disclaimer}</p>}
 
-  if (!desktop) return <div className="flex flex-col gap-3">{params}{list}{detail}</div>;
-  return (
-    <ResizablePanelGroup orientation="horizontal" className="h-full gap-0">
-      <ResizablePanel defaultSize="23%" minSize="18%" maxSize="34%">{params}</ResizablePanel>
-      <ResizableHandle className="mx-0.5 w-1 bg-transparent hover:bg-[var(--accent)]/40" />
-      <ResizablePanel defaultSize="31%" minSize="22%">{list}</ResizablePanel>
-      <ResizableHandle className="mx-0.5 w-1 bg-transparent hover:bg-[var(--accent)]/40" />
-      <ResizablePanel defaultSize="46%" minSize="28%">{detail}</ResizablePanel>
-    </ResizablePanelGroup>
+      <Sheet open={editing} onOpenChange={setEditing}>
+        <SheetContent side="left" className="w-full overflow-y-auto sm:max-w-md">
+          <SheetHeader><SheetTitle>Your view</SheetTitle><SheetDescription>Change anything and search again.</SheetDescription></SheetHeader>
+          <div className="px-4 pb-6">{form}</div>
+        </SheetContent>
+      </Sheet>
+    </div>
   );
 }

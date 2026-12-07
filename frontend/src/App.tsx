@@ -93,7 +93,7 @@ export default function App() {
 
   return (
     <Ctx.Provider value={{ status, go, planRange, setPlanRange, builderLegs, setBuilderLegs, backTo, mapToBuilder, builderMeta, goBack, capital, setCapital }}>
-      <div className={`flex flex-col ${page === "plan" ? "h-dvh overflow-hidden" : "min-h-full"}`}>
+      <div className="flex min-h-full flex-col">
         <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--page)_72%,transparent)] backdrop-blur-xl">
           <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
             <a href="#plan" className="flex items-center gap-2 font-semibold tracking-tight" onClick={() => go("plan")}>
@@ -140,9 +140,9 @@ export default function App() {
           { id: "theme", group: "Actions", label: theme === "dark" ? "Switch to light theme" : "Switch to dark theme", icon: theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />, run: () => setTheme(theme === "dark" ? "light" : "dark") },
         ]} />
         <Toaster theme={theme === "dark" ? "dark" : "light"} position="bottom-right" />
-        <main className={page === "plan" ? "min-h-0 w-full flex-1 px-2 py-2" : "mx-auto w-full max-w-[1400px] flex-1 px-4 py-5"}>
+        <main className="mx-auto w-full max-w-[1500px] flex-1 px-4 py-5">
           {/* kept mounted so results survive a trip to the builder and back */}
-          <div hidden={page !== "plan"} className="h-full"><Plan /></div>
+          <div hidden={page !== "plan"}><Plan /></div>
           <AnimatePresence mode="wait" initial={false}>
             {page !== "plan" && (
               <motion.div key={page} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2, ease: "easeOut" }}>
