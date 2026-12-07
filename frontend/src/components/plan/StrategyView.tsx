@@ -130,29 +130,29 @@ function StatStrip({ a }: { a: Analysis }) {
   const ok = a.min_profit_in_range >= 0;
   const loss = a.max_loss_unlimited || a.max_loss === null ? null : Math.abs(a.max_loss);
   const rr = a.reward_risk === null ? "—" : `1 : ${(1 / a.reward_risk).toFixed(2)}`;
-  const cell = "flex min-w-0 flex-col gap-1 px-6 py-5 first:pl-0 sm:first:pl-6";
+  const cell = "flex min-w-0 flex-col gap-1 px-4 py-4 sm:px-6 sm:py-5";
   return (
     <section className="card grid grid-cols-2 divide-x divide-[var(--line)] sm:grid-cols-4 [&>div:nth-child(n+3)]:max-sm:border-t [&>div:nth-child(n+3)]:max-sm:border-[var(--line)]" aria-label="Key figures">
       <div className={cell}>
         <span className="t-label">Min profit in your range</span>
-        <span className={cn("font-display text-[40px] font-semibold leading-[44px] tracking-[-0.035em]", ok ? good : bad)}>
+        <span className={cn("font-display text-[30px] font-semibold leading-[40px] tracking-[-0.035em] sm:text-[40px] sm:leading-[44px]", ok ? good : bad)}>
           <CountUp value={a.min_profit_in_range} format={(n) => inr(n, { sign: true })} />
         </span>
         <span className="num t-caption">{a.target !== null ? `target ${inr(a.target)}` : `at ${lvl(a.min_profit_at)}`}</span>
       </div>
       <div className={cell}>
         <span className="t-label">Worst case</span>
-        <span className={cn("font-display text-[28px] font-semibold leading-[44px] tracking-[-0.03em]", bad)}>{loss === null ? "Unlimited" : inr(-loss)}</span>
+        <span className={cn("font-display text-[22px] font-semibold leading-[40px] tracking-[-0.03em] sm:text-[28px] sm:leading-[44px]", bad)}>{loss === null ? "Unlimited" : inr(-loss)}</span>
         <span className="num t-caption">reward : risk {rr}</span>
       </div>
       <div className={cell}>
         <span className="t-label">Return on margin</span>
-        <span className="font-display text-[28px] font-semibold leading-[44px] tracking-[-0.03em]">{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</span>
+        <span className="font-display text-[22px] font-semibold leading-[40px] tracking-[-0.03em] sm:text-[28px] sm:leading-[44px]">{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</span>
         <span className="num t-caption">margin {inr(a.margin.estimate)}</span>
       </div>
       <div className={cell}>
         <span className="t-label">Breakevens</span>
-        <span className="font-display text-[28px] font-semibold leading-[44px] tracking-[-0.03em] num">{a.breakevens.length ? a.breakevens.map((b) => lvl(b.level)).join(" · ") : "None"}</span>
+        <span className="font-display text-[22px] font-semibold leading-[40px] tracking-[-0.03em] sm:text-[28px] sm:leading-[44px] num">{a.breakevens.length ? a.breakevens.map((b) => lvl(b.level)).join(" · ") : "None"}</span>
         <span className="num t-caption">{a.breakevens.length ? a.breakevens.map((b) => pct(b.pct)).join(" · ") : "no loss region"}</span>
       </div>
     </section>

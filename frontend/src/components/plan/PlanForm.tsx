@@ -114,7 +114,7 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
       </Section>
 
       <Section n={2} title="Your view" aside={`Where will ${underlying} be at expiry?`}>
-        <Seg label="Risk profile" value={profile} onChange={applyProfile} cols={4} options={[
+        <Seg label="Risk profile" stackOnMobile value={profile} onChange={applyProfile} cols={4} options={[
           { value: "conservative", label: "Conservative", title: "Wider range, defined risk only" },
           { value: "balanced", label: "Balanced" },
           { value: "aggressive", label: "Aggressive", title: "Narrower range, more legs; still within your limits" },

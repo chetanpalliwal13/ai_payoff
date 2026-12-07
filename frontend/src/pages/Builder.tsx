@@ -9,14 +9,17 @@ import ManualLegForm from "../components/ManualLegForm";
 import StrategyGallery from "../components/StrategyGallery";
 import { TEMPLATES, templateByName } from "../lib/templates";
 import { StrategyDetail } from "../components/Strategy";
-import { Button, Card, DataBadge, ErrorNote, Field, NumberInput, Spinner } from "../components/ui";
+import { Button, Card, Chip, DataBadge, ErrorNote, Field, NumberInput, Spinner } from "../components/ui";
 import { useMarket } from "../hooks/useMarket";
-import { ago, daysTo, fmtDate, lvl } from "../lib/format";
+import { ago, daysTo, fmtDate, inr, lvl } from "../lib/format";
+import { cn } from "@/lib/utils";
 
 const fmt = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? "—" : x.toFixed(d));
 const fmtOI = (x: number | null) => (x === null ? "—" : x >= 1e5 ? `${(x / 1e5).toFixed(1)}L` : x.toLocaleString("en-IN"));
 
 interface BState { legs: LegIn[]; down: number; up: number; target: number | null; maxLots: number; manual?: string[] }
+const BUY_CLS = "bg-[var(--accent-soft)] text-[var(--accent)]";
+const SELL_CLS = "bg-[var(--bad-fill)] text-[var(--bad-ink)]";
 const legKey = (l: { expiry: string; strike: number; right: string }) => `${l.expiry}|${l.strike}|${l.right}`;
 const describeB = (a: BState | null, b: BState) => a === null ? "Original: starting point" : joinLabel([
   ...describeLegs(a.legs, b.legs),
@@ -149,23 +152,24 @@ export default function Builder() {
   const cell = (quote: OptionQuote | undefined, k: number, r: Right) => {
     const pos = legs.find((l) => l.expiry === expiry && l.strike === k && l.right === r);
     const itm = spot !== null && (r === "C" ? k < spot : k > spot);
+    const sold = !!pos && pos.lots < 0, bought = !!pos && pos.lots > 0;
     const bidBtn = (
       <button disabled={!quote?.bid && !quote?.ltp} onClick={() => add(k, r, -1)} title="Sell at bid"
-        className="num w-full rounded px-1.5 py-1.5 text-right hover:bg-[var(--bad-fill)] disabled:opacity-40">{fmt(quote?.bid)}</button>
+        className={cn("num w-full rounded-md px-2 py-1.5 text-right transition-colors hover:bg-[var(--bad-fill)] disabled:opacity-40", sold && `${SELL_CLS} font-semibold`)}>{fmt(quote?.bid)}</button>
     );
     const askBtn = (
       <button disabled={!quote?.ask && !quote?.ltp} onClick={() => add(k, r, 1)} title="Buy at ask"
-        className="num w-full rounded px-1.5 py-1.5 text-right hover:bg-[var(--accent-soft)] disabled:opacity-40">{fmt(quote?.ask)}</button>
+        className={cn("num w-full rounded-md px-2 py-1.5 text-right transition-colors hover:bg-[var(--accent-soft)] disabled:opacity-40", bought && `${BUY_CLS} font-semibold`)}>{fmt(quote?.ask)}</button>
     );
-    const bg = itm ? "bg-[var(--surface-2)]" : "";
+    const bg = itm ? "bg-[var(--surface-2)]/60" : "";
     const cols = [
-      <td key="oi" className={`num px-1.5 py-1.5 text-right text-[var(--ink-2)] ${bg}`}>{fmtOI(quote?.open_interest ?? null)}</td>,
+      <td key="oi" className={`num px-2 py-1.5 text-right text-[var(--ink-2)] ${bg}`}>{fmtOI(quote?.open_interest ?? null)}</td>,
       <td key="iv" className={`num px-1.5 py-1.5 text-right text-[var(--ink-2)] ${bg}`}>{quote?.iv ? (quote.iv * 100).toFixed(1) : "—"}</td>,
       <td key="ltp" className={`num px-1.5 py-1.5 text-right ${bg}`}>{fmt(quote?.ltp)}</td>,
       <td key="bid" className={`px-0.5 ${bg}`}>{bidBtn}</td>,
       <td key="ask" className={`px-0.5 ${bg}`}>{askBtn}</td>,
     ];
-    const tag = pos ? <span className={`ml-1 rounded px-1 text-xs font-bold ${pos.lots > 0 ? "bg-[var(--accent)] text-white" : "bg-[var(--ink)] text-[var(--surface)]"}`}>{pos.lots > 0 ? "B" : "S"}{Math.abs(pos.lots)}</span> : null;
+    const tag = pos ? <span className={cn("rounded-md px-1.5 py-0.5 text-xs font-semibold", pos.lots > 0 ? BUY_CLS : SELL_CLS)}>{pos.lots > 0 ? "B" : "S"}{Math.abs(pos.lots)}</span> : null;
     return { cells: r === "C" ? cols : [...cols].reverse(), tag };
   };
 
@@ -187,28 +191,27 @@ export default function Builder() {
       <div className="flex min-w-0 flex-col gap-4">
         <Card className="flex flex-1 flex-col" bodyClassName="flex min-h-0 flex-1 flex-col"
           title={<span className="flex items-center gap-2">Option chain <DataBadge status={chain?.status} /></span>}
-          right={<span className="num text-xs text-[var(--ink-2)]">NIFTY {lvl(spot)} · lot {chain?.lot_size ?? "—"} · {ago(chain?.as_of)}</span>}
+          right={<span className="num t-caption">NIFTY {lvl(spot)} · lot {chain?.lot_size ?? "—"} · {ago(chain?.as_of)}</span>}
         >
-          <div className="mb-2 flex flex-wrap gap-1">
+          <div className="no-scrollbar -mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Expiry">
             {expiries.slice(0, 8).map((e) => (
-              <button key={e} onClick={() => setExpiry(e)}
-                className={`num rounded-md border px-2.5 py-1 text-sm ${e === expiry ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--line)]"}`}>
-                {fmtDate(e)} <span className="muted">{daysTo(e).toFixed(0)}d</span>
-              </button>
+              <Chip key={e} on={e === expiry} onClick={() => setExpiry(e)} className="shrink-0">
+                <span className="num">{fmtDate(e)}</span> <span className={cn("num font-normal", e === expiry ? "opacity-80" : "text-[var(--ink-2)]")}>{daysTo(e).toFixed(0)}d</span>
+              </Chip>
             ))}
           </div>
           {chainError && <ErrorNote>{chainError}</ErrorNote>}
-          {chain?.notes.map((n, i) => <p key={i} className="mb-1 text-sm text-[var(--ink-2)]">{n}</p>)}
-          <p className="mb-2 text-sm text-[var(--ink-2)]">Click a <b>bid</b> to sell 1 lot, an <b>ask</b> to buy 1 lot. Click again to add lots (max {maxLots} per strike), or the opposite side to reduce.</p>
+          {chain?.notes.map((n, i) => <p key={i} className="t-caption mb-1">{n}</p>)}
+          <p className="t-caption mb-3">Click a <b className="text-[var(--bad-ink)]">bid</b> to sell 1 lot or an <b className="text-[var(--accent)]">ask</b> to buy 1 lot. Click again to add lots (max {maxLots} per strike) or the other side to reduce.</p>
           <div className="relative h-[640px] min-h-[420px] xl:h-auto xl:min-h-[520px] xl:flex-1">
-          <div className="absolute inset-0 overflow-auto rounded-lg border border-[var(--line)]">
-            <table className="w-full text-[15px]">
-              <thead className="sticky top-0 bg-[var(--surface)] text-[var(--ink-2)]">
-                <tr><th colSpan={5} className="py-1 text-center">CALLS</th><th /><th colSpan={5} className="text-center">PUTS</th></tr>
+          <div className="absolute inset-0 overflow-auto rounded-xl border border-[var(--line)]">
+            <table className="w-full text-sm">
+              <thead className="t-caption sticky top-0 z-10 bg-[var(--surface)] shadow-[0_1px_0_var(--line)]">
+                <tr><th colSpan={5} className="t-label py-2 text-center">Calls</th><th /><th colSpan={5} className="t-label py-2 text-center">Puts</th></tr>
                 <tr className="text-right">
-                  <th className="px-1.5 py-1.5">OI</th><th className="px-1.5 py-1.5">IV</th><th className="px-1.5 py-1.5">LTP</th><th className="px-1.5 py-1.5">Bid</th><th className="px-1.5 py-1.5">Ask</th>
-                  <th className="px-1.5 py-1.5 text-center">Strike</th>
-                  <th className="px-1.5 py-1.5">Ask</th><th className="px-1.5 py-1.5">Bid</th><th className="px-1.5 py-1.5">LTP</th><th className="px-1.5 py-1.5">IV</th><th className="px-1.5 py-1.5">OI</th>
+                  <th className="px-2 py-1.5 font-medium">OI</th><th className="px-2 py-1.5 font-medium">IV</th><th className="px-2 py-1.5 font-medium">LTP</th><th className="px-2 py-1.5 font-medium">Bid</th><th className="px-2 py-1.5 font-medium">Ask</th>
+                  <th className="px-2 py-1.5 font-medium text-center">Strike</th>
+                  <th className="px-2 py-1.5 font-medium">Ask</th><th className="px-2 py-1.5 font-medium">Bid</th><th className="px-2 py-1.5 font-medium">LTP</th><th className="px-2 py-1.5 font-medium">IV</th><th className="px-2 py-1.5 font-medium">OI</th>
                 </tr>
               </thead>
               <tbody>
@@ -217,9 +220,9 @@ export default function Builder() {
                   const c = cell(q(k, "C"), k, "C");
                   const p = cell(q(k, "P"), k, "P");
                   return (
-                    <tr key={k} className={`border-t border-[var(--line)] ${k === atmStrike ? "outline outline-1 outline-[var(--accent)]" : ""}`}>
+                    <tr key={k} className={cn("border-t border-[var(--line)]", k === atmStrike && "bg-[var(--accent-soft)]")}>
                       {c.cells}
-                      <td className="num bg-[var(--surface-2)] px-2 py-1.5 text-center text-base font-bold whitespace-nowrap">{c.tag}{k}{p.tag}</td>
+                      <td className={cn("num px-2 py-1.5 text-center text-[15px] font-semibold whitespace-nowrap", k === atmStrike ? "text-[var(--accent)]" : "bg-[var(--surface-2)]")}><span className="inline-flex items-center justify-center gap-1.5">{c.tag}{k}{p.tag}</span></td>
                       {p.cells}
                     </tr>
                   );
@@ -228,9 +231,9 @@ export default function Builder() {
             </table>
           </div>
           </div>
-          <div className="mt-2 flex justify-between text-sm">
-            <button className="text-[var(--accent)] underline" onClick={() => setRows((r) => r + 6)}>Show more strikes</button>
-            <span className="text-[var(--ink-2)]">Shaded = in the money</span>
+          <div className="t-small mt-3 flex items-center justify-between">
+            <Button size="sm" onClick={() => setRows((r) => r + 6)}>Show more strikes</Button>
+            <span className="t-caption">Shaded = in the money · highlighted = at the money</span>
           </div>
         </Card>
       </div>
@@ -247,9 +250,9 @@ export default function Builder() {
             </div>
           ) : (
             <div className="mb-3 flex flex-wrap gap-1">
-              <span className="self-center text-sm text-[var(--ink-2)]">Swap to:</span>
+              <span className="t-caption self-center pr-1">Swap to</span>
               {TEMPLATES.map((t) => (
-                <button key={t.name} onClick={() => template(t.name)} title={t.hint} className="rounded-lg border border-[var(--line)] px-2.5 py-1 text-sm hover:bg-[var(--surface-2)]">{t.name}</button>
+                <Chip key={t.name} onClick={() => template(t.name)} title={t.hint}>{t.name}</Chip>
               ))}
             </div>
           )}
@@ -259,22 +262,22 @@ export default function Builder() {
             setLegs((ls) => ls.map((x) => ({ ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.max(1, Math.abs(x.lots) + d)) })));
           }} />
           {legs.map((l, i) => (
-            <div key={`${l.expiry}${l.strike}${l.right}`} className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] py-2 text-sm">
+            <div key={`${l.expiry}${l.strike}${l.right}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--line)] py-3">
               <button onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: -x.lots } : x))); }}
-                className={`w-14 rounded px-1 py-1 text-sm font-bold ${l.lots > 0 ? "bg-[var(--accent)] text-white" : "bg-[var(--ink)] text-[var(--surface)]"}`} title="Flip buy/sell">
-                {l.lots > 0 ? "BUY" : "SELL"}
+                className={cn("h-8 w-16 rounded-lg text-[13px] font-semibold transition-colors", l.lots > 0 ? BUY_CLS : SELL_CLS)} title="Flip buy/sell">
+                {l.lots > 0 ? "Buy" : "Sell"}
               </button>
-              <div className="flex items-center rounded-md border border-[var(--line)]">
-                <button className="px-2" onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.max(1, Math.abs(x.lots) - 1) } : x))); }}>−</button>
-                <span className="num w-6 text-center">{Math.abs(l.lots)}</span>
-                <button className="px-2 disabled:opacity-30" disabled={Math.abs(l.lots) >= maxLots} onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.abs(x.lots) + 1) } : x))); }}>+</button>
+              <div className="flex h-8 items-center overflow-hidden rounded-lg bg-[var(--surface-2)]">
+                <button className="h-full px-2.5 transition-colors hover:bg-[var(--line)]" aria-label="One lot fewer" onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.max(1, Math.abs(x.lots) - 1) } : x))); }}>−</button>
+                <span className="num w-7 text-center text-[13px] font-medium">{Math.abs(l.lots)}</span>
+                <button className="h-full px-2.5 transition-colors hover:bg-[var(--line)] disabled:opacity-30" aria-label="One lot more" disabled={Math.abs(l.lots) >= maxLots} onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.abs(x.lots) + 1) } : x))); }}>+</button>
               </div>
-              <span className="num text-base font-semibold">{l.strike} {l.right}E</span>
-              <span className="num text-sm text-[var(--ink-2)]">{l.expiry}</span>
-              {manual.includes(legKey(l)) && <span className="rounded-md border border-[var(--warn)] bg-[var(--warn-fill,rgba(251,179,21,0.15))] px-1.5 py-0.5 text-xs font-bold text-[var(--warn-ink)]" title="Added or changed by you">MANUAL</span>}
-              <input className="num ml-auto w-28 px-2 py-1 text-sm" placeholder="auto price" title="Manual price override (marks the result indicative)"
+              <span className="num t-title">{l.strike} {l.right}E</span>
+              <span className="num t-caption">{l.expiry}</span>
+              {manual.includes(legKey(l)) && <span className="t-caption rounded-md border border-[var(--warn)] px-1.5 font-medium !text-[var(--warn-ink)]" title="Added or changed by you">Manual</span>}
+              <input className="num ml-auto h-8 w-28 rounded-lg px-2.5 text-[13px]" placeholder="auto price" title="Manual price override (marks the result indicative)"
                 value={l.price ?? ""} onChange={(e) => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, price: e.target.value === "" ? null : Number(e.target.value) } : x))); }} />
-              <button className="text-[var(--ink-2)] hover:text-[var(--bad-ink)]" onClick={() => setLegs((ls) => ls.filter((_, j) => j !== i))} aria-label="Remove leg">✕</button>
+              <button className="flex size-8 items-center justify-center rounded-lg text-[var(--ink-2)] transition-colors hover:bg-[var(--bad-fill)] hover:text-[var(--bad-ink)]" onClick={() => setLegs((ls) => ls.filter((_, j) => j !== i))} aria-label="Remove leg">✕</button>
             </div>
           ))}
           <ManualLegForm expiries={expiries} defaultExpiry={expiry} defaultStrike={atmStrike} maxLots={maxLots} existing={legs}
@@ -286,11 +289,18 @@ export default function Builder() {
             <Field label="Max lots / strike"><NumberInput value={maxLots} min={1} onChange={(v) => setMaxLots(Math.max(1, v ?? 1))} /></Field>
             <Field label="Trading capital" hint="stress test shows P&L as % of this"><NumberInput value={capital} prefix="₹" step={50000} allowEmpty onChange={setCapital} /></Field>
           </div>
-          {busy ? <div className="mt-2 flex items-center gap-2 text-xs text-[var(--ink-2)]"><Spinner /> recalculating every section…</div>
-            : okAt && analysis ? <div className="mt-2 text-xs text-[var(--good-ink)]">✓ All sections are up to date for the legs above ({new Date(okAt).toLocaleTimeString("en-IN")}){manual.length ? ` · ${manual.length} manual change${manual.length > 1 ? "s" : ""}` : ""}</div> : null}
+          {busy ? <div className="t-caption mt-3 flex items-center gap-2"><Spinner /> Recalculating every section…</div>
+            : okAt && analysis ? <div className="t-caption mt-3 !text-[var(--good-ink)]">✓ All sections are up to date for the legs above ({new Date(okAt).toLocaleTimeString("en-IN")}){manual.length ? ` · ${manual.length} manual change${manual.length > 1 ? "s" : ""}` : ""}</div> : null}
           {err && <div className="mt-2"><ErrorNote>{err}</ErrorNote></div>}
+          {analysis && (
+            <dl className="num mt-4 grid grid-cols-3 divide-x divide-[var(--line)] rounded-xl bg-[var(--surface-2)]">
+              <div className="px-4 py-3"><dt className="t-caption">{analysis.net_premium >= 0 ? "Net credit" : "Net debit"}</dt><dd className={cn("t-title", analysis.net_premium >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{inr(Math.abs(analysis.net_premium))}</dd></div>
+              <div className="px-4 py-3"><dt className="t-caption">Min profit in range</dt><dd className={cn("t-title", analysis.min_profit_in_range >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{inr(analysis.min_profit_in_range, { sign: true })}</dd></div>
+              <div className="px-4 py-3"><dt className="t-caption">Max loss</dt><dd className="t-title text-[var(--bad-ink)]">{analysis.max_loss_unlimited || analysis.max_loss === null ? "Unlimited" : inr(-Math.abs(analysis.max_loss))}</dd></div>
+            </dl>
+          )}
           {analysis && analysis.target !== null && (
-            <p className={`mt-2 text-sm font-medium ${analysis.meets_target ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>
+            <p className={`mt-3 text-sm font-medium ${analysis.meets_target ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>
               {analysis.meets_target ? "✓ Meets" : "✕ Does not meet"} your target across the whole range.
             </p>
           )}

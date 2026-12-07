@@ -95,6 +95,16 @@ export default function App() {
   const mapToBuilder = (legs: LegIn[], from: Page, meta?: BuilderMeta) => {
     scrollAt.current = window.scrollY; setBackTo(from); setBuilderMeta(meta ?? null); setBuilderLegs(legs); go("build"); window.scrollTo(0, 0);
   };
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const el = headerRef.current;
+    if (!el) return;
+    const set = () => document.documentElement.style.setProperty("--header-h", `${el.getBoundingClientRect().height}px`);
+    set();
+    const ro = new ResizeObserver(set);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
   const goBack = () => {
     const to = backTo ?? "plan"; setBackTo(null); go(to);
     const y = scrollAt.current;
@@ -122,7 +132,7 @@ export default function App() {
           </button>
         </nav>
         <div className="flex min-h-full min-w-0 flex-1 flex-col pb-16 md:pb-0 md:pl-[76px]">
-        <header className="sticky top-0 z-20 bg-[var(--page)]/90 backdrop-blur-xl">
+        <header ref={headerRef} className="sticky top-0 z-20 bg-[var(--page)]/90 backdrop-blur-xl">
           <div className="flex items-center gap-3 border-b border-[var(--line)] px-5 py-1.5">
             <div className="min-w-0 flex-1"><Ticker quotes={quotes} active={planIndex} onPick={(c) => { setPlanIndex(c); go("plan"); }} /></div>
             <div className="flex shrink-0 items-center gap-3 t-body">

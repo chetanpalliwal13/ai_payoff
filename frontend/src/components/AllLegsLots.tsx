@@ -3,16 +3,16 @@ export default function AllLegsLots({ lots, maxLots, onStep }: { lots: number[];
   if (!lots.length) return null;
   const lo = Math.min(...lots), hi = Math.max(...lots);
   const canDown = hi > 1, canUp = lo < maxLots;
-  const btn = "flex h-9 w-9 items-center justify-center rounded-lg text-xl font-semibold transition disabled:cursor-not-allowed disabled:opacity-30";
+  const btn = "flex h-8 w-9 items-center justify-center text-lg font-medium transition-colors disabled:cursor-not-allowed disabled:opacity-30";
   return (
-    <div className="mb-3 flex flex-wrap items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-2)] px-3 py-2">
-      <span className="text-sm font-semibold">All legs</span>
-      <div className="flex items-center overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)]">
+    <div className="mb-2 flex flex-wrap items-center gap-3 py-1">
+      <span className="t-label">All legs</span>
+      <div className="flex items-center overflow-hidden rounded-lg bg-[var(--surface-2)]">
         <button className={`${btn} hover:bg-[var(--bad-fill)]`} disabled={!canDown} onClick={() => onStep(-1)} aria-label="Remove 1 lot from every leg" title="Remove 1 lot from every leg (minimum 1)">−</button>
-        <span className="num min-w-[4.5rem] border-x border-[var(--line)] px-2 text-center text-sm font-semibold">{lo === hi ? `${lo} lot${lo > 1 ? "s" : ""}` : `${lo}–${hi} lots`}</span>
+        <span className="num min-w-[4.5rem] px-2 text-center text-[13px] font-medium">{lo === hi ? `${lo} lot${lo > 1 ? "s" : ""}` : `${lo}–${hi} lots`}</span>
         <button className={`${btn} hover:bg-[var(--good-fill)]`} disabled={!canUp} onClick={() => onStep(1)} aria-label="Add 1 lot to every leg" title={`Add 1 lot to every leg (max ${maxLots})`}>+</button>
       </div>
-      <span className="text-xs text-[var(--ink-2)]">changes every leg by 1 lot per click · min 1 · max {maxLots}</span>
+      <span className="t-caption">changes every leg by 1 lot per click · min 1 · max {maxLots}</span>
     </div>
   );
 }

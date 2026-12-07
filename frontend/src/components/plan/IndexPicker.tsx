@@ -63,7 +63,7 @@ export default function IndexPicker({ indices, quotes, value, onChange }: { indi
 
   return (
     <div className="flex flex-col gap-2.5">
-      <div role="radiogroup" aria-label="Index" className="flex flex-wrap gap-1.5" onKeyDown={onKeyDown}>
+      <div role="radiogroup" aria-label="Index" className="grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap" onKeyDown={onKeyDown}>
         {pills.map((i) => {
           const on = i.code === value;
           const qq = q(i.code);
@@ -71,7 +71,7 @@ export default function IndexPicker({ indices, quotes, value, onChange }: { indi
             <button key={i.code} type="button" role="radio" aria-checked={on} tabIndex={on || (!pills.some((p) => p.code === value) && i === pills[0]) ? 0 : -1}
               disabled={!i.available} onClick={() => pick(i)}
               title={i.available ? `${i.name} · lot ${i.lot_size ?? "?"}` : `${i.name}: ${unavailableWhy(i)}`}
-              className={cn("flex h-10 items-center gap-2 rounded-[10px] px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-40",
+              className={cn("flex h-10 items-center justify-between gap-2 rounded-[10px] px-3.5 text-[13px] font-medium transition-colors sm:justify-start focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-40",
                 on ? selectedCls : idleCls)}>
               {i.code}
               <Change q={qq} onSolid={on} />

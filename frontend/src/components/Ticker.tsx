@@ -22,9 +22,9 @@ function Item({ q, active, onPick }: { q: IndexQuote; active: boolean; onPick: (
 export default function Ticker({ quotes, active, onPick }: { quotes: IndexQuote[]; active: string; onPick: (code: string) => void }) {
   if (!quotes.length) return <div className="h-10" />;
   return (
-    <div className="flex min-h-10 flex-wrap items-center gap-x-0 gap-y-0.5 py-1" aria-label="Live index prices">
+    <div className="no-scrollbar flex min-h-10 flex-nowrap items-center overflow-x-auto py-1 xl:flex-wrap xl:gap-y-0.5 xl:overflow-visible" aria-label="Live index prices">
       {quotes.map((q, i) => (
-        <div key={q.code} className="flex items-center">
+        <div key={q.code} className="flex shrink-0 items-center">
           {i > 0 && <span aria-hidden className="mx-0.5 h-3.5 w-px bg-[var(--axis)]" />}
           <Item q={q} active={q.code === active} onPick={onPick} />
         </div>
