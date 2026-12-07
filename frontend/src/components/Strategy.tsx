@@ -1,4 +1,6 @@
 import { Fragment, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronDown } from "lucide-react";
 import { useApp } from "../App";
 import { api, toPricedLegs, type Analysis, type RepairLeg } from "../api";
 import { inr, lvl, pct } from "../lib/format";
@@ -167,42 +169,101 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
 
 export interface HedgeLeg { expiry: string; strike: number; right: "C" | "P"; lots: number; price: number; price_basis: string }
 
+type HedgeSug = NonNullable<Analysis["hedges"]>["suggestions"][number];
+
+function HedgeCard({ s, band, underlying, best, defaultOpen, onApply }: { s: HedgeSug; band: number; underlying: string; best: boolean; defaultOpen: boolean; onApply?: (leg: HedgeLeg) => void }) {
+  const [open, setOpen] = useState(defaultOpen);
+  const up = s.side === "upside";
+  const before = Math.abs(s.worst_before), after = Math.abs(s.worst_after);
+  const scale = Math.max(before, after, 1);
+  const buy = s.add_leg.lots > 0;
+  const metric = (label: string, b: string, a: string, better: boolean | null) => (
+    <div className="rounded-xl bg-[var(--surface-2)] px-3.5 py-3">
+      <div className="text-xs text-[var(--ink-2)]">{label}</div>
+      <div className="num mt-1 flex items-baseline gap-2">
+        {b && <><span className="text-[13px] text-[var(--ink-2)] line-through decoration-[var(--axis)]">{b}</span>
+        <span className="text-[var(--ink-2)]" aria-hidden>→</span></>}
+        <span className={`text-[15px] font-semibold ${better === null ? "" : better ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>{a}</span>
+      </div>
+    </div>
+  );
+  const ml = (m: HedgeSug["before"]) => (m.max_loss_unlimited ? "Unlimited" : inr(m.max_loss));
+  return (
+    <div className={`rounded-2xl border transition-colors ${open ? "border-[var(--accent)] bg-[var(--surface)] shadow-[0_14px_32px_-22px_color-mix(in_srgb,var(--accent)_60%,transparent)]" : "border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-2)]"}`}>
+      <div className="flex flex-wrap items-center gap-3 p-3.5 sm:flex-nowrap">
+        <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 rounded-xl text-left">
+          <span className={`grid size-11 shrink-0 place-items-center rounded-xl text-lg font-semibold ${up ? "bg-[var(--good-fill)] text-[var(--good-ink)]" : "bg-[var(--bad-fill)] text-[var(--bad-ink)]"}`} aria-hidden>{up ? "▲" : "▼"}</span>
+          <span className="min-w-0 flex-1">
+            <span className="flex flex-wrap items-center gap-2">
+              <span className="text-[15px] font-semibold">{s.title}</span>
+              {best && <span className="inline-flex h-5 items-center rounded-md bg-[var(--good-fill)] px-1.5 text-[11px] font-semibold text-[var(--good-ink)]">Best</span>}
+            </span>
+            <span className="num mt-0.5 block text-[13px] text-[var(--ink-2)]">{up ? `If ${underlying} rallies` : `If ${underlying} falls`} · cost {inr(s.hedge_cost)}</span>
+          </span>
+          <span className="hidden shrink-0 text-right sm:block">
+            <span className="block text-xs text-[var(--ink-2)]">Worst loss within ±{band}%</span>
+            <span className="num text-[15px] font-semibold"><span className="font-normal text-[var(--ink-2)]">{inr(s.worst_before)}</span> → <span className="text-[var(--good-ink)]">{inr(s.worst_after)}</span></span>
+          </span>
+          <ChevronDown className={`size-4 shrink-0 text-[var(--ink-2)] transition-transform ${open ? "rotate-180" : ""}`} aria-hidden />
+        </button>
+        {onApply && <Button size="sm" kind="primary" onClick={() => onApply(s.add_leg)}>Add hedge</Button>}
+      </div>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.22 }} className="overflow-hidden">
+            <div className="flex flex-col gap-4 border-t border-[var(--line)] p-4">
+              <div>
+                <div className="mb-2 text-xs font-medium text-[var(--ink-2)]">Worst loss if {underlying} moves {up ? "up" : "down"} by as much as {band}%</div>
+                {[["Before", before, "var(--bad)"], ["After hedge", after, "var(--good)"]].map(([label, v, c]) => (
+                  <div key={label as string} className="mb-1.5 flex items-center gap-3">
+                    <span className="w-20 shrink-0 text-[13px] text-[var(--ink-2)]">{label as string}</span>
+                    <span className="h-2.5 flex-1 overflow-hidden rounded-full bg-[var(--surface-2)]"><span className="block h-full rounded-full" style={{ width: `${Math.max(2, ((v as number) / scale) * 100)}%`, background: c as string, opacity: 0.85 }} /></span>
+                    <span className="num w-24 shrink-0 text-right text-[13px] font-semibold">{inr(-(v as number))}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {metric("Min profit in your range", inr(s.before.min_profit_in_range), inr(s.after.min_profit_in_range), s.after.min_profit_in_range >= s.before.min_profit_in_range)}
+                {metric("Max loss at expiry", ml(s.before), ml(s.after), s.after.max_loss_unlimited ? false : s.before.max_loss_unlimited ? true : Math.abs(s.after.max_loss ?? 0) <= Math.abs(s.before.max_loss ?? 0))}
+                {metric("Loss avoided", "", inr(s.stress_loss_reduced_by), true)}
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-[var(--surface-2)] px-3.5 py-2.5 text-[13px]">
+                <span className={`inline-flex h-6 items-center rounded-md px-2 text-xs font-semibold ${buy ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--bad-fill)] text-[var(--bad-ink)]"}`}>{buy ? "Buy" : "Sell"} {Math.abs(s.add_leg.lots)} lot{Math.abs(s.add_leg.lots) > 1 ? "s" : ""}</span>
+                <span className="num font-medium">{s.add_leg.strike} {s.add_leg.right}E</span>
+                <span className="num text-[var(--ink-2)]">{s.add_leg.expiry}</span>
+                <span className="num text-[var(--ink-2)]">@ ₹{s.add_leg.price.toFixed(2)}</span>
+                <span className="text-[var(--ink-2)]">{s.pricing}</span>
+              </div>
+              <p className="text-[13px] leading-5 text-[var(--ink-2)]">
+                Cuts the {s.side} loss by <b className="text-[var(--ink)]">{inr(s.stress_loss_reduced_by)}</b>
+                {s.min_profit_given_up >= 0 ? <> for <b className="text-[var(--ink)]">{inr(s.min_profit_given_up)}</b> of range profit.</> : <> and also raises the minimum profit in your range by <b className="text-[var(--good-ink)]">{inr(-s.min_profit_given_up)}</b>.</>}
+                {s.before.min_profit_in_range >= 0 && s.after.min_profit_in_range < 0 && <span className="text-[var(--bad-ink)]"> Note: with this hedge part of your range shows a loss.</span>}
+              </p>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
 export function HedgePanel({ a, onApply }: { a: Analysis; onApply?: (leg: HedgeLeg) => void }) {
   const h = a.hedges;
   if (!h) return null;
+  const u = a.underlying ?? "NIFTY";
+  const sorted = [...h.suggestions].sort((x, y) => (Math.abs(y.worst_after - x.worst_after) > 100 ? y.worst_after - x.worst_after : y.after.min_profit_in_range - x.after.min_profit_in_range));
   return (
     <div className="flex flex-col gap-3">
       {h.suggestions.length === 0 && h.no_hedge_reason && <p className="t-body text-[var(--ink-2)]">✓ {h.no_hedge_reason}</p>}
-      <div className="grid gap-x-8 gap-y-6 md:grid-cols-2">
-        {[...h.suggestions].sort((x, y) => (Math.abs(y.worst_after - x.worst_after) > 100 ? y.worst_after - x.worst_after : y.after.min_profit_in_range - x.after.min_profit_in_range)).map((s, i) => (
-          <div key={s.title} className="border-t border-[var(--line)] pt-4">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <div className="t-label">{i === 0 && h.suggestions.length > 1 && <span className="t-caption mr-2 rounded-lg border border-[var(--good)] px-1.5 py-0.5 font-medium !text-[var(--good-ink)]">Best</span>}{s.side === "upside" ? `▲ If ${a.underlying ?? "NIFTY"} rallies` : `▼ If ${a.underlying ?? "NIFTY"} falls`}</div>
-                <div className="t-body mt-1 font-semibold">{s.title}</div>
-                <div className="num t-small text-[var(--ink-2)]">@ ₹{s.add_leg.price.toFixed(2)} · cost {inr(s.hedge_cost)} · {s.pricing}</div>
-              </div>
-              {onApply && <Button onClick={() => onApply(s.add_leg)}>Add hedge</Button>}
-            </div>
-            <table className="tbl is-dense mt-3">
-              <thead><tr><th /><th className="text-right">Before</th><th className="text-right">After hedge</th></tr></thead>
-              <tbody>
-                <tr><td className="text-[var(--ink-2)]">Worst loss within ±{h.band_pct}% ({s.side})</td><td className="text-right text-[var(--bad-ink)]">{inr(s.worst_before)}</td><td className="text-right font-semibold">{inr(s.worst_after)}</td></tr>
-                <tr><td className="text-[var(--ink-2)]">Min profit in your range</td><td className="text-right">{inr(s.before.min_profit_in_range)}</td><td className={`text-right ${s.after.min_profit_in_range < 0 ? "text-[var(--bad-ink)]" : ""}`}>{inr(s.after.min_profit_in_range)}</td></tr>
-                <tr><td className="text-[var(--ink-2)]">Max loss at expiry</td><td className="text-right">{s.before.max_loss_unlimited ? "Unlimited" : inr(s.before.max_loss)}</td><td className="text-right font-semibold">{s.after.max_loss_unlimited ? "Unlimited" : inr(s.after.max_loss)}</td></tr>
-              </tbody>
-            </table>
-            <p className="t-caption mt-2">
-              Cuts the {s.side} loss by {inr(s.stress_loss_reduced_by)}
-              {s.min_profit_given_up >= 0 ? ` for ${inr(s.min_profit_given_up)} of range profit.` : ` and also raises the minimum profit in your range by ${inr(-s.min_profit_given_up)}.`}
-              {s.before.min_profit_in_range >= 0 && s.after.min_profit_in_range < 0 && " Note: with this hedge part of your range shows a loss."}
-            </p>
-          </div>
-        ))}
+      <div className="flex flex-col gap-2.5">
+        {sorted.map((s, i) => <HedgeCard key={s.title} s={s} band={h.band_pct} underlying={u} best={i === 0 && sorted.length > 1} defaultOpen={i === 0} onApply={onApply} />)}
       </div>
-      <ul className="t-small list-disc space-y-1 pl-5 text-[var(--ink-2)]">
-        {h.rules.map((r, i) => <li key={i}>{r}</li>)}
-      </ul>
+      {h.rules.length > 0 && (
+        <details className="rounded-xl bg-[var(--surface-2)] px-3.5 py-2.5 text-[13px] text-[var(--ink-2)]">
+          <summary className="cursor-pointer font-medium text-[var(--ink)]">How these hedges are chosen</summary>
+          <ul className="mt-2 list-disc space-y-1 pl-5">{h.rules.map((r, i) => <li key={i}>{r}</li>)}</ul>
+        </details>
+      )}
       <p className="t-caption">{h.note}</p>
     </div>
   );
