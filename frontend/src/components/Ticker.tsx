@@ -19,16 +19,12 @@ function Item({ q, active, onPick }: { q: IndexQuote; active: boolean; onPick: (
   );
 }
 
-/** Continuously scrolling live index prices; pauses on hover; static (scrollable) when motion is reduced. */
+/** Static row of live index prices (no scrolling); wraps onto a second line on narrow screens instead of clipping. */
 export default function Ticker({ quotes, active, onPick }: { quotes: IndexQuote[]; active: string; onPick: (code: string) => void }) {
-  if (!quotes.length) return <div className="h-8" />;
-  const row = quotes.map((q) => <Item key={q.code} q={q} active={q.code === active} onPick={onPick} />);
+  if (!quotes.length) return <div className="h-10" />;
   return (
-    <div className="ticker group relative h-8 overflow-hidden" aria-label="Live index prices">
-      <div className="ticker-track flex w-max items-center gap-1 py-0.5">
-        <div className="flex items-center gap-1">{row}</div>
-        <div className="flex items-center gap-1" aria-hidden>{quotes.map((q) => <Item key={`d-${q.code}`} q={q} active={q.code === active} onPick={onPick} />)}</div>
-      </div>
+    <div className="flex min-h-10 flex-wrap items-center gap-x-1 gap-y-0.5 py-1" aria-label="Live index prices">
+      {quotes.map((q) => <Item key={q.code} q={q} active={q.code === active} onPick={onPick} />)}
     </div>
   );
 }

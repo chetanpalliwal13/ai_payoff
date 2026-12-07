@@ -116,14 +116,14 @@ export default function Plan() {
   /* ---------- before the first search: hero + form + market ---------- */
   if (!res && !busy) {
     return (
-      <div className="mx-auto flex max-w-[1240px] flex-col gap-5">
+      <div className="flex flex-col gap-5">
         <section className="card flex flex-col gap-1.5 px-7 py-6">
           <span className="flex items-center gap-1.5 text-[13px] text-[var(--ink-2)]"><Sparkles className="size-3.5" /> Optimizer + exact payoff engine</span>
           <h1 className="text-[26px] font-medium leading-tight tracking-tight">Plan your trade</h1>
-          <p className="max-w-2xl text-sm leading-relaxed text-[var(--ink-2)]">Tell us where the index is going. We search every strike, side and lot size within your limits, price each leg at the executable side of the book after all charges, and show 5 strategies that hold across your whole range.</p>
+          <p className="max-w-4xl text-sm leading-relaxed text-[var(--ink-2)]">Tell us where the index is going. We search every strike, side and lot size within your limits, price each leg at the executable side of the book after all charges, and show 5 strategies that hold across your whole range.</p>
         </section>
         {err && <ErrorNote>{err}</ErrorNote>}
-        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+        <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem] 2xl:grid-cols-[minmax(0,1fr)_24rem]">
           <section className="card p-6"><h2 className="mb-5 text-lg font-medium">Your view</h2>{form}</section>
           <aside className="flex flex-col gap-5">
             <section>
@@ -154,7 +154,7 @@ export default function Plan() {
   /* ---------- results ---------- */
   const chip = "rounded-full bg-[var(--surface)] px-3.5 py-1.5 text-[13px]";
   return (
-    <div className="mx-auto flex max-w-[1500px] flex-col gap-5">
+    <div className="flex flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2">
         <span className={`${chip} num font-semibold`}>{planIndex} {pct(req.down_pct)} … {pct(req.up_pct)}</span>
         <span className={`${chip} num`}>min profit {inr(req.target_profit)}</span>

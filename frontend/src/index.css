@@ -142,8 +142,3 @@
 .no-scrollbar::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: reduce) { .fade-in { animation: none; } }
 
-/* Header ticker: seamless loop (track holds the list twice), pauses on hover. */
-.ticker-track { animation: ticker 28s linear infinite; }
-.ticker:hover .ticker-track { animation-play-state: paused; }
-@keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
-@media (prefers-reduced-motion: reduce) { .ticker { overflow-x: auto; } .ticker-track { animation: none; } }
