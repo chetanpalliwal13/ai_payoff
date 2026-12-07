@@ -1,96 +1,151 @@
 @import "tailwindcss";
+@import "tw-animate-css";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/*
+ * Design tokens. The app has always read these --vars directly; shadcn/ui reads the semantic
+ * names in @theme below. Both point at the same values, so a theme change is one edit here.
+ * NOTE: --accent is the BRAND colour (app code). shadcn's `bg-accent` utility is mapped to a
+ * neutral hover surface on purpose, see --color-accent below.
+ */
 :root {
   color-scheme: light;
-  --page: #f4f6fa;
+  --page: #f4f6fb;
   --surface: #ffffff;
-  --surface-2: #f1f3f6;
-  --ink: #191919;
-  --ink-2: #5f6368;
-  --line: #e4e7eb;
-  --axis: #c2c2c2;
-  --grid: #eceef1;
-  --accent: #1757ac;
-  --accent-soft: #e8f0fb;
+  --surface-2: #eef1f7;
+  --ink: #0f172a;
+  --ink-2: #5b6578;
+  --line: #e2e7f0;
+  --axis: #c2c8d4;
+  --grid: #eceff5;
+  --accent: #2f6bff;
+  --accent-soft: #e6eeff;
+  --glow-1: rgba(47, 107, 255, 0.16);
+  --glow-2: rgba(0, 200, 160, 0.12);
   --series-1: #257de0;
   --series-2: #f47230;
   --series-3: #00b894;
   --series-4: #6a4ce2;
   --series-5: #ee7fac;
-  --good: #0aac23;
-  --good-ink: #006c10;
-  --good-fill: rgba(10, 172, 35, 0.10);
-  --bad: #dc3c3d;
-  --bad-ink: #b42324;
-  --bad-fill: rgba(220, 60, 61, 0.10);
-  --warn: #fbb315;
-  --warn-ink: #7a5200;
+  --good: #16a34a;
+  --good-ink: #0f7a37;
+  --good-fill: rgba(22, 163, 74, 0.10);
+  --bad: #e11d48;
+  --bad-ink: #be123c;
+  --bad-fill: rgba(225, 29, 72, 0.09);
+  --warn: #f59e0b;
+  --warn-ink: #8a5a00;
+  --radius: 0.9rem;
 }
 [data-theme="dark"] {
   color-scheme: dark;
-  --page: #0b0b0b;
-  --surface: #161718;
-  --surface-2: #1f2123;
-  --ink: #efefef;
-  --ink-2: #9c9c9c;
-  --line: #2c2f33;
-  --axis: #474747;
-  --grid: #26282b;
-  --accent: #6aabf1;
-  --accent-soft: #14243a;
-  --series-1: #338ced;
-  --series-2: #e76624;
-  --series-3: #00a888;
-  --series-4: #9887ef;
-  --series-5: #e24d8b;
-  --good: #0aac23;
-  --good-ink: #53c556;
-  --good-fill: rgba(10, 172, 35, 0.14);
-  --bad: #dc3c3d;
-  --bad-ink: #f07b7c;
-  --bad-fill: rgba(220, 60, 61, 0.16);
-  --warn: #fbb315;
-  --warn-ink: #fbb315;
+  --page: #000000;
+  --surface: #0b0b0d;
+  --surface-2: #151518;
+  --ink: #f4f4f5;
+  --ink-2: #9b9ba6;
+  --line: #242428;
+  --axis: #43434b;
+  --grid: #1a1a1d;
+  --accent: #6b9bff;
+  --accent-soft: rgba(107, 155, 255, 0.14);
+  --glow-1: rgba(255, 255, 255, 0.05);
+  --glow-2: rgba(0, 214, 170, 0.04);
+  --series-1: #4b97f5;
+  --series-2: #f08a4b;
+  --series-3: #19d3a7;
+  --series-4: #9f8cff;
+  --series-5: #f06fa6;
+  --good: #22c55e;
+  --good-ink: #4ade80;
+  --good-fill: rgba(34, 197, 94, 0.13);
+  --bad: #f43f5e;
+  --bad-ink: #fb7185;
+  --bad-fill: rgba(244, 63, 94, 0.14);
+  --warn: #fbbf24;
+  --warn-ink: #fbbf24;
+}
+
+@theme inline {
+  --color-background: var(--page);
+  --color-foreground: var(--ink);
+  --color-card: var(--surface);
+  --color-card-foreground: var(--ink);
+  --color-popover: var(--surface);
+  --color-popover-foreground: var(--ink);
+  --color-primary: var(--accent);
+  --color-primary-foreground: #ffffff;
+  --color-secondary: var(--surface-2);
+  --color-secondary-foreground: var(--ink);
+  --color-muted: var(--surface-2);
+  --color-muted-foreground: var(--ink-2);
+  --color-accent: var(--surface-2);
+  --color-accent-foreground: var(--ink);
+  --color-destructive: var(--bad);
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--accent);
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 4px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
 }
 
 @layer base {
-html { font-size: 112.5%; }  /* 18px base: easier to read */
+  html { font-size: 112.5%; }  /* 18px base: easier to read */
   html, body, #root { height: 100%; }
-body {
-  margin: 0;
-  background: var(--page);
-  color: var(--ink);
-  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  -webkit-font-smoothing: antialiased;
+  body {
+    margin: 0;
+    background: var(--page);
+    background-image:
+      radial-gradient(60rem 40rem at 8% -10%, var(--glow-1), transparent 60%),
+      radial-gradient(50rem 36rem at 100% 0%, var(--glow-2), transparent 55%);
+    background-attachment: fixed;
+    color: var(--ink);
+    font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+  * { border-color: var(--line); }
+  input, select, textarea {
+    background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px;
+  }
+  input:focus-visible, select:focus-visible, button:focus-visible, textarea:focus-visible {
+    outline: 2px solid var(--accent); outline-offset: 1px;
+  }
+  input[type="range"] { accent-color: var(--accent); }
 }
+
 .num { font-variant-numeric: tabular-nums; }
-.card {
-    background: var(--surface); border: 1px solid var(--line); border-radius: 16px;
-    box-shadow: 0 1px 2px rgba(16, 24, 40, 0.04), 0 4px 16px -6px rgba(16, 24, 40, 0.08);
-  }
-  [data-theme="dark"] .card { box-shadow: 0 1px 0 rgba(255,255,255,0.03) inset, 0 8px 24px -12px rgba(0,0,0,0.6); }
-  .brand-gradient { background: linear-gradient(135deg, #1757ac 0%, #257de0 45%, #00b894 100%); }
-  .text-gradient {
-    background: linear-gradient(120deg, var(--accent) 0%, #00b894 100%);
-    -webkit-background-clip: text; background-clip: text; color: transparent;
-  }
-  .hero-bg {
-    background:
-      radial-gradient(60% 80% at 10% 0%, rgba(37,125,224,0.14), transparent 60%),
-      radial-gradient(50% 70% at 100% 100%, rgba(0,184,148,0.12), transparent 60%),
-      var(--surface);
-  }
-  .fade-in { animation: fadeIn .35s ease-out both; }
-  @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .muted { color: var(--ink-2); }
 .hairline { border-color: var(--line); }
-input[type="range"] { accent-color: var(--accent); }
-input, select, textarea {
-  background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 8px;
+
+/* Glass card: translucent surface, hairline border, soft inner highlight. */
+.card {
+  background: color-mix(in srgb, var(--surface) 82%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 20px;
+  backdrop-filter: blur(14px) saturate(140%);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.04) inset, 0 12px 32px -18px rgba(0, 0, 0, 0.7);
 }
-input:focus-visible, select:focus-visible, button:focus-visible, textarea:focus-visible {
-  outline: 2px solid var(--accent); outline-offset: 1px;
+.brand-gradient { background: linear-gradient(135deg, #3b6bff 0%, #4f8bff 45%, #19c9a3 100%); }
+.text-gradient {
+  background: linear-gradient(120deg, var(--accent) 0%, var(--series-3) 100%);
+  -webkit-background-clip: text; background-clip: text; color: transparent;
 }
+.hero-bg {
+  background:
+    radial-gradient(60% 80% at 10% 0%, var(--glow-1), transparent 60%),
+    radial-gradient(50% 70% at 100% 100%, var(--glow-2), transparent 60%),
+    color-mix(in srgb, var(--surface) 82%, transparent);
 }
+/* Big P&L numerals: muted decimals, like the best fintech dashboards. */
+.num-hero { font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
+.num-hero small { opacity: 0.45; font-size: 0.6em; letter-spacing: 0; }
+
+.fade-in { animation: fadeIn .35s ease-out both; }
+@keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.no-scrollbar { scrollbar-width: none; }
+.no-scrollbar::-webkit-scrollbar { display: none; }
+@media (prefers-reduced-motion: reduce) { .fade-in { animation: none; } }

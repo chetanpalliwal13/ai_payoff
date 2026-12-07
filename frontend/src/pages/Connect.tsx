@@ -123,7 +123,8 @@ export default function Connect() {
           <table className="num w-full text-xs">
             <tbody>
               {audit.map((a, i) => (
-                <tr key={i} className="border-t border-[var(--line)]"><td className="py-1 pr-3 whitespace-nowrap">{new Date(a.at).toLocaleString("en-IN")}</td><td className="pr-3 font-medium">{a.event}</td><td className="truncate text-[var(--ink-2)]">{JSON.stringify(a.detail).slice(0, 160)}</td></tr>
+                <tr key={i} className="border-t border-[var(--line)] align-top"><td className="py-1 pr-3 whitespace-nowrap">{new Date(a.at).toLocaleString("en-IN")}</td><td className="pr-3 font-medium">{a.event}</td>
+                  <td className="text-[var(--ink-2)]"><details><summary className="cursor-pointer truncate">{JSON.stringify(a.detail).slice(0, 100)}…</summary><pre className="mt-1 max-w-full overflow-x-auto whitespace-pre-wrap break-all">{JSON.stringify(a.detail, null, 2)}</pre></details></td></tr>
               ))}
             </tbody>
           </table>

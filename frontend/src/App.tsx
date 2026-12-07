@@ -1,4 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { AnimatePresence, motion } from "framer-motion";
+import { Activity, Bookmark, History as HistoryIcon, Moon, Plug, SlidersHorizontal, Sparkles, Sun, type LucideIcon } from "lucide-react";
 import type { AdapterStatus, LegIn } from "./api";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { DataBadge } from "./components/ui";
@@ -12,13 +14,13 @@ import Saved from "./pages/Saved";
 import StaticBuilder from "./pages/StaticBuilder";
 
 type Page = "plan" | "build" | "static" | "history" | "saved" | "connect";
-const PAGES: { id: Page; label: string; hint: string }[] = [
-  { id: "plan", label: "Plan", hint: "Tell us your view; get 5 validated strategies" },
-  { id: "build", label: "Live builder", hint: "Option chain + strategy builder with live prices" },
-  { id: "static", label: "Static builder", hint: "Type strikes and premiums yourself; no live data needed" },
-  { id: "history", label: "History", hint: "How far NIFTY really moves in a week" },
-  { id: "saved", label: "Saved & compare", hint: "Saved strategies, compare payoffs" },
-  { id: "connect", label: "Connect", hint: "IBKR TWS connection, costs, audit" },
+const PAGES: { id: Page; label: string; hint: string; icon: LucideIcon }[] = [
+  { id: "plan", label: "Plan", hint: "Tell us your view; get 5 validated strategies", icon: Sparkles },
+  { id: "build", label: "Live builder", hint: "Option chain + strategy builder with live prices", icon: Activity },
+  { id: "static", label: "Static builder", hint: "Type strikes and premiums yourself; no live data needed", icon: SlidersHorizontal },
+  { id: "history", label: "History", hint: "How far NIFTY really moves in a week", icon: HistoryIcon },
+  { id: "saved", label: "Saved & compare", hint: "Saved strategies, compare payoffs", icon: Bookmark },
+  { id: "connect", label: "Connect", hint: "IBKR TWS connection, costs, audit", icon: Plug },
 ];
 
 /** What the builder should record as its Original (before any hedge/suggestion) and how to name the applied step. */
@@ -53,7 +55,7 @@ function readHash(): Page {
 
 export default function App() {
   const [page, setPage] = useState<Page>(readHash);
-  const [theme, setTheme] = useState<string>(() => localStorage.getItem("qd_theme") ?? (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light"));
+  const [theme, setTheme] = useState<string>(() => localStorage.getItem("qd_theme") ?? "dark");
   const [planRange, setPlanRange] = useState<{ down: number; up: number } | null>(null);
   const [builderLegs, setBuilderLegs] = useState<LegIn[] | null>(null);
   const [backTo, setBackTo] = useState<Page | null>(null);
@@ -80,16 +82,17 @@ export default function App() {
   return (
     <Ctx.Provider value={{ status, go, planRange, setPlanRange, builderLegs, setBuilderLegs, backTo, mapToBuilder, builderMeta, goBack, capital, setCapital }}>
       <div className="flex min-h-full flex-col">
-        <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--surface)_80%,transparent)] backdrop-blur-xl">
+        <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--page)_72%,transparent)] backdrop-blur-xl">
           <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
             <a href="#plan" className="flex items-center gap-2 font-semibold tracking-tight" onClick={() => go("plan")}>
               <img src="/favicon.svg" alt="" className="h-7 w-7 rounded-lg shadow-sm" /> <span className="text-lg"><span className="text-gradient">Quant</span>Drift</span>
             </a>
-            <nav className="flex flex-wrap gap-1" aria-label="Main">
+            <nav className="no-scrollbar order-last -mx-4 flex w-[calc(100%+2rem)] flex-nowrap gap-1 overflow-x-auto px-4 md:order-none md:mx-0 md:w-auto md:px-0" aria-label="Main">
               {PAGES.map((p) => (
-                <button key={p.id} title={p.hint} onClick={() => go(p.id)}
-                  className={`rounded-full px-3.5 py-1.5 text-sm font-medium transition ${page === p.id ? "bg-[var(--accent-soft)] text-[var(--accent)] shadow-sm" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
-                  {p.label}
+                <button key={p.id} title={p.hint} onClick={() => go(p.id)} aria-current={page === p.id ? "page" : undefined}
+                  className={`relative shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${page === p.id ? "text-[var(--accent)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
+                  {page === p.id && <motion.span layoutId="nav-pill" transition={{ type: "spring", stiffness: 480, damping: 36 }} className="absolute inset-0 rounded-full bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]/25" />}
+                  <span className="relative flex items-center gap-1.5"><p.icon className="size-4" aria-hidden />{p.label}</span>
                 </button>
               ))}
             </nav>
@@ -100,8 +103,8 @@ export default function App() {
                 <span className="num font-semibold">NIFTY {lvl(status?.spot)}</span>
                 <span className="num text-xs text-[var(--ink-2)]">{ago(status?.spot_updated_at)}</span>
               </button>
-              <button aria-label="Toggle dark mode" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="rounded-lg px-2 py-1 hover:bg-[var(--surface-2)]">
-                {theme === "dark" ? "☀" : "☾"}
+              <button aria-label="Toggle dark mode" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="rounded-lg px-2 py-1.5 transition hover:bg-[var(--surface-2)]">
+                {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
               </button>
             </div>
           </div>
@@ -120,11 +123,17 @@ export default function App() {
         <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-5">
           {/* kept mounted so results survive a trip to the builder and back */}
           <div hidden={page !== "plan"}><Plan /></div>
-          {page === "build" && <ErrorBoundary key="build" onReset={() => go("plan")}><Builder /></ErrorBoundary>}
-          {page === "static" && <StaticBuilder />}
-          {page === "history" && <History />}
-          {page === "saved" && <Saved />}
-          {page === "connect" && <Connect />}
+          <AnimatePresence mode="wait" initial={false}>
+            {page !== "plan" && (
+              <motion.div key={page} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2, ease: "easeOut" }}>
+                {page === "build" && <ErrorBoundary key="build" onReset={() => go("plan")}><Builder /></ErrorBoundary>}
+                {page === "static" && <StaticBuilder />}
+                {page === "history" && <History />}
+                {page === "saved" && <Saved />}
+                {page === "connect" && <Connect />}
+              </motion.div>
+            )}
+          </AnimatePresence>
         </main>
         <footer className="border-t border-[var(--line)] px-4 py-3 text-center text-xs text-[var(--ink-2)]">
           Decision support only. QuantDrift never places orders. Options can lose more than the premium; payoffs, costs and margins are estimates; verify with your broker. Historical coverage is not a probability of profit.

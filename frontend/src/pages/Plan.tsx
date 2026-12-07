@@ -1,9 +1,11 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { motion } from "framer-motion";
+import { ChevronDown } from "lucide-react";
 import { api, riskOf, type HistoryReport, type OptimizeRequest, type OptimizeResult } from "../api";
 import { useApp } from "../App";
 import { pickBest } from "../lib/best";
 import { StrategySection } from "../components/Strategy";
-import { Button, Card, DataBadge, ErrorNote, Field, NumberInput, Segmented, Spinner, Toggle } from "../components/ui";
+import { Button, Card, Chip, DataBadge, ErrorNote, Field, NumberInput, Segmented, Spinner, Toggle } from "../components/ui";
 import { daysTo, fmtDate, inr, lvl, pct } from "../lib/format";
 
 type Profile = "conservative" | "balanced" | "aggressive" | "custom";
@@ -13,11 +15,33 @@ const PROFILE_DEFAULTS: Record<Exclude<Profile, "custom">, { down: number; up: n
   aggressive: { down: -1.5, up: 1.5, definedOnly: false, legs: 6, coverage: 60 },
 };
 
+/** One-click ranges in plain words, so nobody has to know what "-1.5 / +3" means. */
+const QUICK_VIEWS: { label: string; title: string; down: number; up: number }[] = [
+  { label: "Sideways", title: "NIFTY stays near today's level: -1.5% to +1.5%", down: -1.5, up: 1.5 },
+  { label: "Leaning up", title: "NIFTY drifts higher: -1% to +3%", down: -1, up: 3 },
+  { label: "Leaning down", title: "NIFTY drifts lower: -3% to +1%", down: -3, up: 1 },
+  { label: "Wide swings", title: "NIFTY could move a lot either way: -3% to +3%", down: -3, up: 3 },
+];
+
 const DEFAULT_REQ: OptimizeRequest = {
   down_pct: -2, up_pct: 2, target_profit: 10000, capital: 500000, max_lots_per_strike: 3, limit_scope: "instrument",
   max_total_lots: null, max_legs: 4, expiries: null, auto_expiries: 3, risk_profile: "balanced", max_loss: null,
   defined_risk_only: false, require_bid_ask: true, max_spread_pct: 0.35, stress_points: [],
 };
+
+/** Numbered, titled group inside the sidebar. */
+function SideSection({ n, title, aside, children }: { n: number; title: string; aside?: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-2.5">
+      <h4 className="flex items-center gap-2 text-sm font-semibold">
+        <span className="flex size-5 shrink-0 items-center justify-center rounded-md bg-[var(--accent-soft)] text-[11px] font-bold text-[var(--accent)]">{n}</span>
+        <span className="min-w-0 flex-1 leading-tight">{title}</span>
+        {aside && <span className="shrink-0 text-xs font-normal text-[var(--ink-2)]">{aside}</span>}
+      </h4>
+      {children}
+    </section>
+  );
+}
 
 function RangeStrip({ spot, down, up }: { spot: number | null; down: number; up: number }) {
   if (!spot) return null;
@@ -103,71 +127,86 @@ export default function Plan() {
     <div className="grid gap-5 lg:grid-cols-[360px_1fr]">
       {/* ------------------------------------------------ configuration */}
       <aside className="lg:sticky lg:top-[68px] lg:h-[calc(100vh-84px)]">
-        <Card className="flex h-full flex-col" bodyClassName="flex min-h-0 flex-1 flex-col" title="Your view" right={<DataBadge status={status?.status} />}>
-          <div className="flex min-h-0 flex-1 flex-col justify-between gap-3 overflow-y-auto">
-            <Field label="Risk profile">
-              <Segmented value={profile} onChange={applyProfile} size="sm" options={[
+        <Card className="flex h-full flex-col" bodyClassName="flex min-h-0 flex-1 flex-col !p-0" title="Your view" right={<DataBadge status={status?.status} />}>
+          <div className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto px-4 pb-4 pt-1">
+            <SideSection n={1} title="Risk style">
+              <Segmented value={profile} onChange={applyProfile} size="sm" cols={2} options={[
                 { value: "conservative", label: "Conservative", title: "Wider range, defined risk only" },
                 { value: "balanced", label: "Balanced" },
                 { value: "aggressive", label: "Aggressive", title: "Narrower range, more legs; still within your limits" },
                 { value: "custom", label: "Custom" },
               ]} />
-            </Field>
+            </SideSection>
 
-            <div>
-              <div className="mb-1 text-xs font-medium text-[var(--ink-2)]">Where will NIFTY be at expiry?</div>
+            <SideSection n={2} title="Where will NIFTY be at expiry?">
+              <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick views">
+                {QUICK_VIEWS.map((v) => (
+                  <Chip key={v.label} title={v.title} on={req.down_pct === v.down && req.up_pct === v.up}
+                    onClick={() => { set("down_pct", v.down); set("up_pct", v.up); setProfile("custom"); }}>{v.label}</Chip>
+                ))}
+              </div>
               <div className="grid grid-cols-2 gap-2">
                 <Field label="Down to"><NumberInput value={req.down_pct} step={0.25} max={0} suffix="%" onChange={(v) => { set("down_pct", Math.min(0, v ?? 0)); setProfile("custom"); }} /></Field>
                 <Field label="Up to"><NumberInput value={req.up_pct} step={0.25} min={0} suffix="%" onChange={(v) => { set("up_pct", Math.max(0, v ?? 0)); setProfile("custom"); }} /></Field>
               </div>
               <RangeStrip spot={status?.spot ?? null} down={req.down_pct} up={req.up_pct} />
-              <p className="mt-1 text-xs text-[var(--ink-2)]">{histNote}</p>
-            </div>
+              <p className="text-xs leading-snug text-[var(--ink-2)]">{histNote}</p>
+            </SideSection>
 
-            <div className="grid grid-cols-2 gap-2">
-              <Field label="Min profit anywhere in range"><NumberInput value={req.target_profit} step={1000} prefix="₹" onChange={(v) => set("target_profit", v ?? 0)} /></Field>
-              <Field label="Capital available"><NumberInput value={req.capital} step={50000} prefix="₹" allowEmpty onChange={(v) => set("capital", v)} /></Field>
-              <Field label="Max lots per strike"><NumberInput value={req.max_lots_per_strike} step={1} min={1} onChange={(v) => set("max_lots_per_strike", Math.max(1, v ?? 1))} /></Field>
-              <Field label="Max legs"><NumberInput value={req.max_legs} step={1} min={1} max={8} onChange={(v) => set("max_legs", Math.min(8, Math.max(1, v ?? 1)))} /></Field>
-            </div>
+            <SideSection n={3} title="Target & limits">
+              <Field label="Min profit anywhere in range" hint="Least you make at any NIFTY level in your range, after all costs.">
+                <NumberInput value={req.target_profit} step={1000} prefix="₹" onChange={(v) => set("target_profit", v ?? 0)} />
+              </Field>
+              <Field label="Capital available" hint="Strategies needing more margin are skipped.">
+                <NumberInput value={req.capital} step={50000} prefix="₹" allowEmpty onChange={(v) => set("capital", v)} />
+              </Field>
+              <div className="grid grid-cols-2 gap-2">
+                <Field label="Max lots / strike"><NumberInput value={req.max_lots_per_strike} step={1} min={1} onChange={(v) => set("max_lots_per_strike", Math.max(1, v ?? 1))} /></Field>
+                <Field label="Max legs"><NumberInput value={req.max_legs} step={1} min={1} max={8} onChange={(v) => set("max_legs", Math.min(8, Math.max(1, v ?? 1)))} /></Field>
+              </div>
+              <Toggle checked={req.defined_risk_only} onChange={(v) => set("defined_risk_only", v)} label="Defined-risk only (no naked)" />
+            </SideSection>
 
-            <Field label="Expiries to search" hint={chosen?.length ? `${chosen.length} selected` : `Auto: nearest ${req.auto_expiries}`}>
-              <div className="flex flex-wrap gap-1">
+            <SideSection n={4} title="Expiries to search" aside={chosen?.length ? `${chosen.length} selected` : `Auto: nearest ${req.auto_expiries}`}>
+              <div className="flex flex-wrap gap-1.5">
                 {expiries.slice(0, 8).map((e) => {
                   const on = chosen?.includes(e) ?? false;
                   return (
-                    <button key={e} onClick={() => setChosen((c) => (on ? (c ?? []).filter((x) => x !== e) : [...(c ?? []), e]))}
-                      className={`num rounded-md border px-2 py-0.5 text-xs ${on ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--line)]"}`}>
-                      {fmtDate(e)} <span className="muted">{daysTo(e).toFixed(0)}d</span>
-                    </button>
+                    <Chip key={e} on={on} onClick={() => setChosen((c) => (on ? (c ?? []).filter((x) => x !== e) : [...(c ?? []), e]))}>
+                      <span className="num">{fmtDate(e)}</span> <span className="opacity-60">{daysTo(e).toFixed(0)}d</span>
+                    </Chip>
                   );
                 })}
+                {!expiries.length && <span className="text-xs text-[var(--ink-2)]">No expiries yet. Check the connection.</span>}
               </div>
-            </Field>
+            </SideSection>
 
-            <Toggle checked={req.defined_risk_only} onChange={(v) => set("defined_risk_only", v)} label="Defined-risk only (never show naked)" />
-
-            <button className="self-start text-xs text-[var(--accent)] underline" onClick={() => setAdvanced((a) => !a)}>{advanced ? "Hide" : "Show"} advanced limits</button>
-            {advanced && (
-              <div className="grid grid-cols-2 gap-2">
-                <Field label="Max total lots"><NumberInput value={req.max_total_lots} allowEmpty onChange={(v) => set("max_total_lots", v)} /></Field>
-                <Field label="Max loss allowed"><NumberInput value={req.max_loss} prefix="₹" allowEmpty step={5000} onChange={(v) => set("max_loss", v)} /></Field>
-                <Field label="Lot limit applies to" className="col-span-2">
-                  <Segmented size="sm" value={req.limit_scope} onChange={(v) => set("limit_scope", v)} options={[
-                    { value: "instrument", label: "Each CE / PE", title: "3 lots on 26000 CE and 3 lots on 26000 PE allowed" },
-                    { value: "strike", label: "CE + PE per strike", title: "CE and PE lots at the same strike share the limit" },
-                  ]} />
-                </Field>
-                <Field label="Skip quotes with spread above"><NumberInput value={Math.round(req.max_spread_pct * 100)} suffix="%" onChange={(v) => set("max_spread_pct", (v ?? 35) / 100)} /></Field>
-                <Field label="Extra stress points (%)"><input className="num px-2 py-1.5 text-sm" placeholder="e.g. -6, 8" onChange={(e) => set("stress_points", e.target.value.split(",").map(Number).filter((x) => !Number.isNaN(x) && x !== 0))} /></Field>
-                <div className="col-span-2"><Toggle checked={!req.require_bid_ask} onChange={(v) => set("require_bid_ask", !v)} label="Allow LTP-priced (indicative) legs" /></div>
-              </div>
-            )}
-
-            <Button kind="primary" onClick={run} disabled={busy || !status?.spot} className="py-2.5 text-base">
-              {busy ? <><Spinner /> Searching strikes &amp; expiries…</> : "Find my 5 best strategies"}
+            <div>
+              <button className="flex w-full items-center justify-between text-xs font-medium text-[var(--ink-2)] hover:text-[var(--ink)]" aria-expanded={advanced} onClick={() => setAdvanced((a) => !a)}>
+                Advanced limits <ChevronDown className={`size-4 transition-transform ${advanced ? "rotate-180" : ""}`} />
+              </button>
+              {advanced && (
+                <div className="mt-3 grid grid-cols-2 gap-2">
+                  <Field label="Max total lots"><NumberInput value={req.max_total_lots} allowEmpty onChange={(v) => set("max_total_lots", v)} /></Field>
+                  <Field label="Max loss allowed"><NumberInput value={req.max_loss} prefix="₹" allowEmpty step={5000} onChange={(v) => set("max_loss", v)} /></Field>
+                  <Field label="Lot limit applies to" className="col-span-2">
+                    <Segmented size="sm" cols={2} value={req.limit_scope} onChange={(v) => set("limit_scope", v)} options={[
+                      { value: "instrument", label: "Each CE / PE", title: "3 lots on 26000 CE and 3 lots on 26000 PE allowed" },
+                      { value: "strike", label: "CE + PE per strike", title: "CE and PE lots at the same strike share the limit" },
+                    ]} />
+                  </Field>
+                  <Field label="Skip spread above"><NumberInput value={Math.round(req.max_spread_pct * 100)} suffix="%" onChange={(v) => set("max_spread_pct", (v ?? 35) / 100)} /></Field>
+                  <Field label="Stress points (%)"><input className="num px-2 py-1.5 text-sm" placeholder="e.g. -6, 8" onChange={(e) => set("stress_points", e.target.value.split(",").map(Number).filter((x) => !Number.isNaN(x) && x !== 0))} /></Field>
+                  <div className="col-span-2"><Toggle checked={!req.require_bid_ask} onChange={(v) => set("require_bid_ask", !v)} label="Allow LTP-priced (indicative) legs" /></div>
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="border-t border-[var(--line)] p-4">
+            <Button kind="primary" onClick={run} disabled={busy || !status?.spot} className="w-full py-2.5 text-base">
+              {busy ? <><Spinner /> Searching…</> : "Find my 5 best strategies"}
             </Button>
-            {!status?.spot && <p className="text-xs text-[var(--bad-ink)]">No NIFTY price yet. Check the connection.</p>}
+            {!status?.spot && <p className="mt-2 text-xs text-[var(--bad-ink)]">No NIFTY price yet. Check the connection.</p>}
           </div>
         </Card>
       </aside>
@@ -253,6 +292,8 @@ export default function Plan() {
               });
               const toLegs = (an: typeof cur) => an.legs.map((l) => ({ expiry: l.expiry, strike: l.strike, right: l.right, lots: l.side === "BUY" ? l.lots : -l.lots }));
               return (
+                <motion.div key={s.rank} initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }}
+                  transition={{ type: "spring", stiffness: 260, damping: 28, delay: Math.min(s.rank - 1, 4) * 0.07 }}>
                 <StrategySection
                   key={s.rank} id={`strategy-${s.rank}`} a={cur} rank={s.rank} title={s.title} flag={s.flag} best={s.rank === bestRank ? bestPick!.reason : undefined}
                   collapsible open={openSet.has(s.rank)} onToggle={() => toggleOpen(s.rank)}
@@ -263,6 +304,7 @@ export default function Plan() {
                   onMap={(add, title) => mapToBuilder([...toLegs(cur), ...add.map((n) => ({ expiry: n.expiry, strike: n.strike, right: n.right, lots: n.lots }))], "plan",
                     { ...meta(s.rank, cur), appliedLabel: `Suggestion: ${title ?? "added legs"}` })}
                 />
+                </motion.div>
               );
             }).map((el, i) => el ?? (() => { const s = res.slots[i]; return (
                 <section key={s.rank} id={`strategy-${s.rank}`} className="card flex items-center gap-4 border-dashed px-6 py-5 scroll-mt-24">

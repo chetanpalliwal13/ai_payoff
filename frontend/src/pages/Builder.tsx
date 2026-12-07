@@ -6,6 +6,8 @@ import AllLegsLots from "../components/AllLegsLots";
 import { useVersions } from "../hooks/useVersions";
 import { describeLegs, describeParams, joinLabel } from "../lib/versionLabels";
 import ManualLegForm from "../components/ManualLegForm";
+import StrategyGallery from "../components/StrategyGallery";
+import { TEMPLATES, templateByName } from "../lib/templates";
 import { StrategyDetail } from "../components/Strategy";
 import { Button, Card, DataBadge, ErrorNote, Field, NumberInput, Spinner } from "../components/ui";
 import { useMarket } from "../hooks/useMarket";
@@ -138,17 +140,10 @@ export default function Builder() {
   };
 
   const template = (name: string) => {
-    if (!expiry || !atmStrike) return;
+    const t = templateByName(name);
+    if (!t || !expiry || !atmStrike) return;
     const s = 50;
-    const shapes: Record<string, [number, Right, number][]> = {
-      "Iron condor": [[-10, "P", 1], [-6, "P", -1], [6, "C", -1], [10, "C", 1]],
-      "Iron butterfly": [[-6, "P", 1], [0, "P", -1], [0, "C", -1], [6, "C", 1]],
-      "Bull put spread": [[-6, "P", -1], [-10, "P", 1]],
-      "Bear call spread": [[6, "C", -1], [10, "C", 1]],
-      "Long straddle": [[0, "C", 1], [0, "P", 1]],
-      "Short strangle (naked)": [[-8, "P", -1], [8, "C", -1]],
-    };
-    setLegs((shapes[name] ?? []).map(([o, r, l]) => ({ expiry, strike: atmStrike + o * s, right: r, lots: l })));
+    setLegs(t.legs.map(([o, r, side]) => ({ expiry, strike: atmStrike + o * s, right: r, lots: side === "BUY" ? 1 : -1 })));
   };
 
   const cell = (quote: OptionQuote | undefined, k: number, r: Right) => {
@@ -246,13 +241,18 @@ export default function Builder() {
           <Button kind="primary" onClick={recalc} disabled={!legs.length || busy} title="Re-run every section for the strategy as it is now">{busy ? <><Spinner /> Recalculating</> : "⟳ Recalculate all"}</Button>
           <Button kind="ghost" onClick={() => setLegs([])} disabled={!legs.length}>Clear</Button>
         </div>}>
-          <div className="mb-3 flex flex-wrap gap-1">
-            <span className="self-center text-sm text-[var(--ink-2)]">Quick start:</span>
-            {["Iron condor", "Iron butterfly", "Bull put spread", "Bear call spread", "Long straddle", "Short strangle (naked)"].map((t) => (
-              <button key={t} onClick={() => template(t)} className="rounded-lg border border-[var(--line)] px-2.5 py-1 text-sm hover:bg-[var(--surface-2)]">{t}</button>
-            ))}
-          </div>
-          {legs.length === 0 && <p className="py-3 text-sm text-[var(--ink-2)]">No legs yet. Pick a quick start or click prices in the chain.</p>}
+          {legs.length === 0 ? (
+            <div className="mb-3">
+              <StrategyGallery compact onPick={template} title="Start from an idea, or click prices in the chain" />
+            </div>
+          ) : (
+            <div className="mb-3 flex flex-wrap gap-1">
+              <span className="self-center text-sm text-[var(--ink-2)]">Swap to:</span>
+              {TEMPLATES.map((t) => (
+                <button key={t.name} onClick={() => template(t.name)} title={t.hint} className="rounded-lg border border-[var(--line)] px-2.5 py-1 text-sm hover:bg-[var(--surface-2)]">{t.name}</button>
+              ))}
+            </div>
+          )}
           <AllLegsLots lots={legs.map((l) => Math.abs(l.lots))} maxLots={maxLots} onStep={(d) => {
             touch(...legs.map(legKey));
             ver.setNote(`All legs ${d > 0 ? "+" : "−"}1 lot`);

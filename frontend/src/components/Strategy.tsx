@@ -4,7 +4,7 @@ import { api, toPricedLegs, type Analysis, type RepairLeg } from "../api";
 import { inr, lvl, pct } from "../lib/format";
 import Explorer from "./Explorer";
 import { FloatingPanel, MaxLossSugs, RepairList, useRowPopover } from "./Repairs";
-import { Button, DataBadge, Pill, Stat } from "./ui";
+import { Button, CountUp, DataBadge, Pill, Stat } from "./ui";
 
 export function NakedWarning({ a }: { a: Analysis }) {
   if (!a.naked || !a.naked_safety) return null;
@@ -299,11 +299,11 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
 
         {/* key numbers */}
         <div className="grid grid-cols-2 gap-4 rounded-2xl bg-[var(--surface-2)] p-4 sm:grid-cols-4 xl:grid-cols-8">
-          <Stat label="Min profit in range" value={inr(a.min_profit_in_range)} tone={a.min_profit_in_range >= 0 ? "good" : "bad"} />
-          <Stat label="Max profit" value={a.max_profit_unlimited ? "Unlimited" : inr(a.max_profit)} tone="good" />
-          <Stat label="Max loss" value={a.max_loss_unlimited ? "Unlimited" : inr(a.max_loss)} tone="bad" />
+          <Stat label="Min profit in range" value={<CountUp value={a.min_profit_in_range} format={(n) => inr(n)} />} tone={a.min_profit_in_range >= 0 ? "good" : "bad"} />
+          <Stat label="Max profit" value={a.max_profit_unlimited || a.max_profit === null ? "Unlimited" : <CountUp value={a.max_profit} format={(n) => inr(n)} />} tone="good" />
+          <Stat label="Max loss" value={a.max_loss_unlimited || a.max_loss === null ? "Unlimited" : <CountUp value={a.max_loss} format={(n) => inr(n)} />} tone="bad" />
           <Stat label={a.net_premium >= 0 ? "Net credit" : "Net debit"} value={inr(Math.abs(a.net_premium))} />
-          <Stat label="Margin (est.)" value={inr(a.margin.estimate)} />
+          <Stat label="Margin (est.)" value={<CountUp value={a.margin.estimate} format={(n) => inr(n)} />} />
           <Stat label="Return on margin" value={a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`} />
           <Stat label="Orders / lots" value={`${a.costs.orders} / ${a.costs.lots}`} />
           <Stat label="Reward : risk" value={a.reward_risk === null ? "—" : `1 : ${(1 / a.reward_risk).toFixed(2)}`} />

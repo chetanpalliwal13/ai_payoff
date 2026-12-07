@@ -7,7 +7,9 @@ import { useVersions } from "../hooks/useVersions";
 import { describeLegs, describeParams, joinLabel } from "../lib/versionLabels";
 import { StrategySection } from "../components/Strategy";
 import { Button, Card, ErrorNote, Field, NumberInput, Spinner } from "../components/ui";
+import StrategyGallery from "../components/StrategyGallery";
 import { bsPrice } from "../lib/bs";
+import { TEMPLATES, templateByName } from "../lib/templates";
 import { daysTo } from "../lib/format";
 
 interface Row { id: number; side: "BUY" | "SELL"; right: Right; strike: number; lots: number; premium: number | null; manual?: boolean }
@@ -18,17 +20,6 @@ function nextTuesday(): string {
   d.setDate(d.getDate() + add);
   return d.toISOString().slice(0, 10);
 }
-
-const TEMPLATES: Record<string, [number, Right, "BUY" | "SELL"][]> = {
-  "Iron condor": [[-8, "P", "BUY"], [-5, "P", "SELL"], [5, "C", "SELL"], [8, "C", "BUY"]],
-  "Iron butterfly": [[-6, "P", "BUY"], [0, "P", "SELL"], [0, "C", "SELL"], [6, "C", "BUY"]],
-  "Bull put spread": [[-5, "P", "SELL"], [-8, "P", "BUY"]],
-  "Bear call spread": [[5, "C", "SELL"], [8, "C", "BUY"]],
-  "Bull call spread": [[0, "C", "BUY"], [4, "C", "SELL"]],
-  "Long straddle": [[0, "C", "BUY"], [0, "P", "BUY"]],
-  "Short strangle (naked)": [[-6, "P", "SELL"], [6, "C", "SELL"]],
-  "Call butterfly": [[-3, "C", "BUY"], [0, "C", "SELL"], [3, "C", "BUY"]],
-};
 
 let nextId = 1;
 
@@ -52,17 +43,6 @@ const describeS = (a: SState | null, b: SState) => {
 };
 
 /** Static strategy builder: type strikes and premiums yourself. Works with no market connection. */
-const TEMPLATE_HINT: Record<string, string> = {
-  "Iron condor": "Sell a call spread and a put spread. Profits if NIFTY stays in a range; risk is capped.",
-  "Iron butterfly": "Sell the middle strike, buy wings. Higher premium, narrower profit zone.",
-  "Bull put spread": "Sell a put, buy a lower put. Profits if NIFTY holds or rises; risk is capped.",
-  "Bear call spread": "Sell a call, buy a higher call. Profits if NIFTY holds or falls; risk is capped.",
-  "Bull call spread": "Buy a call, sell a higher call. A cheaper way to bet on a rise.",
-  "Long straddle": "Buy a call and a put at the same strike. Profits from a big move either way.",
-  "Short strangle (naked)": "Sell a call and a put. Collects premium, but the loss is not capped.",
-  "Call butterfly": "Buy, sell two, buy. Cheap bet that NIFTY ends near the middle strike.",
-};
-
 export default function StaticBuilder() {
   const { status, capital, setCapital } = useApp();
   const [spot, setSpot] = useState<number>(Math.round(status?.spot ?? 26000));
@@ -90,7 +70,10 @@ export default function StaticBuilder() {
 
   const update = (id: number, patch: Partial<Row>) => setRows((rs) => rs.map((r) => (r.id === id ? { ...r, ...patch, manual: true } : r)));
   const addRow = () => { ver.setNote("Manual leg added"); setRows((rs) => [...rs, { id: nextId++, side: "SELL", right: "C", strike: atm, lots: 1, premium: null, manual: true }]); };
-  const template = (name: string) => setRows(TEMPLATES[name].map(([o, r, side]) => ({ id: nextId++, side, right: r, strike: atm + o * step, lots: 1, premium: null })));
+  const template = (name: string) => {
+    const t = templateByName(name);
+    if (t) setRows(t.legs.map(([o, r, side]) => ({ id: nextId++, side, right: r, strike: atm + o * step, lots: 1, premium: null })));
+  };
   const fillModel = (onlyEmpty: boolean) => setRows((rs) => rs.map((r) => (onlyEmpty && r.premium !== null ? r : { ...r, premium: model(r.strike, r.right) })));
 
   const originalItem = ver.items.find((v) => v.original) ?? null;
@@ -159,24 +142,14 @@ export default function StaticBuilder() {
 
         <div className={`mt-4 flex flex-wrap items-center gap-2 ${rows.length === 0 ? "hidden" : ""}`}>
           <span className="text-sm text-[var(--ink-2)]">Start from:</span>
-          {Object.keys(TEMPLATES).map((t) => (
-            <button key={t} onClick={() => template(t)} className="rounded-xl border border-[var(--line)] px-3 py-1 text-sm hover:bg-[var(--surface-2)]">{t}</button>
+          {TEMPLATES.map((t) => (
+            <button key={t.name} onClick={() => template(t.name)} title={t.hint} className="rounded-xl border border-[var(--line)] px-3 py-1 text-sm hover:bg-[var(--surface-2)]">{t.name}</button>
           ))}
         </div>
 
         {rows.length === 0 && (
           <div className="mt-5">
-            <div className="mb-2 text-base font-semibold">Pick a starting point, or add your own legs</div>
-            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              {Object.keys(TEMPLATES).map((t) => (
-                <button key={t} onClick={() => template(t)}
-                  className="card flex flex-col items-start gap-1 p-4 text-left transition hover:-translate-y-0.5 hover:border-[var(--accent)] hover:shadow-md">
-                  <span className="brand-gradient flex h-9 w-9 items-center justify-center rounded-xl text-lg text-white">＋</span>
-                  <span className="mt-1 text-base font-semibold">{t}</span>
-                  <span className="text-sm text-[var(--ink-2)]">{TEMPLATE_HINT[t] ?? "Loads the legs so you can adjust strikes and premiums."}</span>
-                </button>
-              ))}
-            </div>
+            <StrategyGallery onPick={template} title="Pick a starting point, or add your own legs" />
           </div>
         )}
         <div className="mt-4"><AllLegsLots lots={rows.map((r) => r.lots)} maxLots={maxLots} onStep={(d) => {

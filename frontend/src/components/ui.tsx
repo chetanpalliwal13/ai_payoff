@@ -1,35 +1,45 @@
-import type { ReactNode } from "react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import type { DataStatus } from "../api";
+import { Badge } from "@/components/shadcn/badge";
+import { Button as ShButton } from "@/components/shadcn/button";
+import { cn } from "@/lib/utils";
 
 export function Card({ children, className = "", bodyClassName = "", title, right }: { children: ReactNode; className?: string; bodyClassName?: string; title?: ReactNode; right?: ReactNode }) {
+  const reduce = useReducedMotion();
   return (
-    <section className={`card fade-in ${className}`}>
+    <motion.section
+      initial={reduce ? false : { opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+      className={cn("card", className)}>
       {(title || right) && (
-        <header className="flex items-center justify-between gap-3 px-4 pt-3 pb-2">
+        <header className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2">
           <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
           {right}
         </header>
       )}
       <div className={`${title || right ? "px-4 pb-4" : "p-4"} ${bodyClassName}`}>{children}</div>
-    </section>
+    </motion.section>
   );
 }
 
+/** shadcn/ui Button with this app's four kinds; press feedback comes from the active: scale. */
 export function Button({ children, onClick, kind = "default", disabled, title, className = "", type = "button" }: {
   children: ReactNode; onClick?: () => void; kind?: "primary" | "default" | "ghost" | "danger"; disabled?: boolean;
   title?: string; className?: string; type?: "button" | "submit";
 }) {
-  const base = "inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-1.5 text-sm font-medium transition disabled:opacity-50 disabled:cursor-not-allowed";
-  const styles: Record<string, string> = {
-    primary: "brand-gradient text-white shadow-md shadow-blue-900/20 hover:brightness-110 hover:shadow-lg",
-    default: "border border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-2)]",
-    ghost: "hover:bg-[var(--surface-2)]",
+  const variant = kind === "primary" ? "default" : kind === "default" ? "outline" : "ghost";
+  const extra: Record<string, string> = {
+    primary: "brand-gradient border-0 text-white shadow-lg shadow-blue-900/25 hover:brightness-110 hover:bg-transparent",
+    default: "bg-[var(--surface)]/60 hover:bg-[var(--surface-2)]",
+    ghost: "",
     danger: "border border-[var(--bad)] text-[var(--bad-ink)] hover:bg-[var(--bad-fill)]",
   };
   return (
-    <button type={type} title={title} disabled={disabled} onClick={onClick} className={`${base} ${styles[kind]} ${className}`}>
+    <ShButton type={type} title={title} disabled={disabled} onClick={onClick} variant={variant} size="sm"
+      className={cn("h-auto rounded-xl px-3 py-1.5 transition active:scale-[0.97]", extra[kind], className)}>
       {children}
-    </button>
+    </ShButton>
   );
 }
 
@@ -47,10 +57,13 @@ const STATUS_STYLE: Record<string, { label: string; dot: string; hint: string }>
 export function DataBadge({ status, className = "" }: { status: DataStatus | string | null | undefined; className?: string }) {
   const s = STATUS_STYLE[status ?? "UNAVAILABLE"] ?? { label: String(status), dot: "var(--ink-2)", hint: "" };
   return (
-    <span title={s.hint} className={`inline-flex items-center gap-1.5 rounded-full border border-[var(--line)] px-2 py-0.5 text-xs font-semibold tracking-wide ${className}`}>
-      <span className="inline-block h-2 w-2 rounded-full" style={{ background: s.dot }} aria-hidden />
+    <Badge variant="outline" title={s.hint} className={cn("gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold tracking-wide", className)}>
+      <span className="relative inline-flex h-2 w-2">
+        {s.label === "LIVE" && <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60" style={{ background: s.dot }} aria-hidden />}
+        <span className="relative inline-block h-2 w-2 rounded-full" style={{ background: s.dot }} aria-hidden />
+      </span>
       {s.label}
-    </span>
+    </Badge>
   );
 }
 
@@ -62,7 +75,7 @@ export function Pill({ children, tone = "neutral", title }: { children: ReactNod
     warn: "border-[var(--warn)] text-[var(--warn-ink)]",
     accent: "border-[var(--accent)] text-[var(--accent)] bg-[var(--accent-soft)]",
   };
-  return <span title={title} className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-xs font-semibold ${tones[tone]}`}>{children}</span>;
+  return <Badge variant="outline" title={title} className={cn("gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold", tones[tone])}>{children}</Badge>;
 }
 
 export function Field({ label, hint, children, className = "" }: { label: string; hint?: string; children: ReactNode; className?: string }) {
@@ -98,21 +111,40 @@ export function NumberInput({ value, onChange, step = 1, min, max, prefix, suffi
   );
 }
 
-export function Segmented<T extends string | number>({ options, value, onChange, size = "md" }: {
+export function Segmented<T extends string | number>({ options, value, onChange, size = "md", cols }: {
   options: { value: T; label: ReactNode; title?: string }[]; value: T; onChange: (v: T) => void; size?: "sm" | "md";
+  /** equal-width grid with this many columns (fills the container); omit for an inline group */
+  cols?: number;
 }) {
+  const id = useId();
   return (
-    <div role="radiogroup" className="inline-flex flex-wrap rounded-lg border border-[var(--line)] bg-[var(--surface-2)] p-0.5">
-      {options.map((o) => (
-        <button
-          key={String(o.value)} role="radio" aria-checked={o.value === value} title={o.title}
-          onClick={() => onChange(o.value)}
-          className={`rounded-md ${size === "sm" ? "px-2 py-0.5 text-xs" : "px-3 py-1 text-sm"} font-medium transition ${o.value === value ? "bg-[var(--surface)] shadow-sm text-[var(--ink)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}
-        >
-          {o.label}
-        </button>
-      ))}
+    <div role="radiogroup" style={cols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } : undefined}
+      className={cn("rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-0.5", cols ? "grid w-full gap-0.5" : "inline-flex flex-wrap")}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <button
+            key={String(o.value)} role="radio" aria-checked={on} title={o.title}
+            onClick={() => onChange(o.value)}
+            className={`relative whitespace-nowrap rounded-[10px] ${size === "sm" ? "px-2 py-1 text-xs" : "px-3 py-1 text-sm"} font-medium transition-colors ${on ? "text-[var(--ink)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}
+          >
+            {on && <motion.span layoutId={id} transition={{ type: "spring", stiffness: 500, damping: 38 }} className="absolute inset-0 rounded-[10px] bg-[var(--surface)] shadow-sm ring-1 ring-[var(--line)]" />}
+            <span className="relative">{o.label}</span>
+          </button>
+        );
+      })}
     </div>
+  );
+}
+
+/** Selectable pill: quick views, expiry picks, filters. */
+export function Chip({ on, onClick, title, children, className = "" }: { on?: boolean; onClick?: () => void; title?: string; children: ReactNode; className?: string }) {
+  return (
+    <button type="button" aria-pressed={on} title={title} onClick={onClick}
+      className={cn("inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors active:scale-[0.97]",
+        on ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--line)] text-[var(--ink-2)] hover:border-[var(--ink-2)] hover:text-[var(--ink)]", className)}>
+      {children}
+    </button>
   );
 }
 
@@ -123,9 +155,9 @@ export function Toggle({ checked, onChange, label }: { checked: boolean; onChang
         role="switch" aria-checked={checked} tabIndex={0}
         onKeyDown={(e) => (e.key === " " || e.key === "Enter") && onChange(!checked)}
         onClick={() => onChange(!checked)}
-        className={`relative inline-block h-5 w-9 rounded-full transition ${checked ? "bg-[var(--accent)]" : "bg-[var(--line)]"}`}
+        className={`relative inline-flex h-5 w-9 items-center rounded-full px-0.5 transition-colors ${checked ? "justify-end bg-[var(--accent)]" : "justify-start bg-[var(--line)]"}`}
       >
-        <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white shadow transition ${checked ? "left-4" : "left-0.5"}`} />
+        <motion.span layout transition={{ type: "spring", stiffness: 600, damping: 32 }} className="h-4 w-4 rounded-full bg-white shadow" />
       </span>
       {label}
     </label>
@@ -154,12 +186,13 @@ export function Spinner() {
 /** Friendly, full-width empty state: icon, headline, text, optional action. Fills its space so pages never look blank. */
 export function EmptyState({ icon, title, children, action, className = "" }: { icon: ReactNode; title: string; children?: ReactNode; action?: ReactNode; className?: string }) {
   return (
-    <section className={`card hero-bg fade-in flex flex-col items-center justify-center gap-3 px-6 py-14 text-center ${className}`}>
+    <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+      className={`card hero-bg flex flex-col items-center justify-center gap-3 px-6 py-14 text-center ${className}`}>
       <div className="brand-gradient flex h-14 w-14 items-center justify-center rounded-2xl text-2xl text-white shadow-lg shadow-blue-900/20">{icon}</div>
       <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
       {children && <p className="max-w-xl text-base leading-relaxed text-[var(--ink-2)]">{children}</p>}
       {action && <div className="mt-2 flex flex-wrap justify-center gap-2">{action}</div>}
-    </section>
+    </motion.section>
   );
 }
 
@@ -172,4 +205,20 @@ export function FeatureTile({ icon, title, children }: { icon: ReactNode; title:
       <div className="text-sm leading-relaxed text-[var(--ink-2)]">{children}</div>
     </div>
   );
+}
+
+/** Number that counts up to its value (skipped when the user prefers reduced motion). */
+export function CountUp({ value, format = (n: number) => Math.round(n).toLocaleString("en-IN"), className = "" }: {
+  value: number; format?: (n: number) => string; className?: string;
+}) {
+  const reduce = useReducedMotion();
+  const mv = useMotionValue(value);
+  const [text, setText] = useState(() => format(value));
+  useEffect(() => {
+    if (reduce) { setText(format(value)); return; }
+    const stop = animate(mv, value, { duration: 0.8, ease: "easeOut" });
+    const off = mv.on("change", (v) => setText(format(v)));
+    return () => { stop.stop(); off(); };
+  }, [value, reduce]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <span className={`num ${className}`}>{text}</span>;
 }
