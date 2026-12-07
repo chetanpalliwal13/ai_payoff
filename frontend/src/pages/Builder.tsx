@@ -62,13 +62,22 @@ function IndexBar({ infos, quotes, value, onChange, chain, spot, info }: {
   );
   return (
     <div className="card overflow-hidden">
-      <div className="no-scrollbar flex gap-1.5 overflow-x-auto p-2" role="radiogroup" aria-label="Index">
+      <div className="no-scrollbar flex gap-1.5 overflow-x-auto p-2" role="radiogroup" aria-label="Index"
+        onKeyDown={(e) => {
+          const d = e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : e.key === "ArrowLeft" || e.key === "ArrowUp" ? -1 : 0;
+          if (!d) return;
+          e.preventDefault();
+          const ok = quotes.filter((q) => infos.find((i) => i.code === q.code)?.available !== false);
+          const i = ok.findIndex((q) => q.code === value);
+          const next = ok[(i + d + ok.length) % ok.length];
+          if (next) { onChange(next.code); (e.currentTarget.querySelector(`[data-code="${next.code}"]`) as HTMLElement | null)?.focus(); }
+        }}>
         {quotes.map((q) => {
           const on = q.code === value;
           const inf = infos.find((i) => i.code === q.code);
           const off = inf ? !inf.available : false;
           return (
-            <button key={q.code} role="radio" aria-checked={on} disabled={off} onClick={() => onChange(q.code)} title={off ? inf?.unavailable_reason : q.name}
+            <button key={q.code} data-code={q.code} role="radio" aria-checked={on} tabIndex={on ? 0 : -1} disabled={off} onClick={() => onChange(q.code)} title={off ? inf?.unavailable_reason : q.name}
               className={cn("flex min-w-[8.5rem] shrink-0 flex-col items-start rounded-xl px-3.5 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40",
                 on ? "bg-[var(--accent-soft)] shadow-[inset_0_0_0_1.5px_var(--accent)]" : "hover:bg-[var(--surface-2)]")}>
               <span className={cn("text-[13px] font-semibold", on && "text-[var(--accent)]")}>{q.code}</span>
@@ -223,11 +232,11 @@ export default function Builder() {
     const itm = spot !== null && (r === "C" ? k < spot : k > spot);
     const sold = !!pos && pos.lots < 0, bought = !!pos && pos.lots > 0;
     const bidBtn = (
-      <button disabled={!quote?.bid && !quote?.ltp} onClick={() => add(k, r, -1)} title="Sell at bid"
+      <button disabled={!quote?.bid && !quote?.ltp} onClick={() => add(k, r, -1)} title="Sell at bid" aria-label={`Sell 1 lot ${k} ${r === "C" ? "call" : "put"} at bid ${quote?.bid ?? "n/a"}${sold ? ", currently sold" : ""}`}
         className={cn("num w-full rounded-md px-2 py-1.5 text-right transition-colors hover:bg-[var(--bad-fill)] disabled:opacity-40", sold && `${SELL_CLS} font-semibold`)}><Px value={quote?.bid} /></button>
     );
     const askBtn = (
-      <button disabled={!quote?.ask && !quote?.ltp} onClick={() => add(k, r, 1)} title="Buy at ask"
+      <button disabled={!quote?.ask && !quote?.ltp} onClick={() => add(k, r, 1)} title="Buy at ask" aria-label={`Buy 1 lot ${k} ${r === "C" ? "call" : "put"} at ask ${quote?.ask ?? "n/a"}${bought ? ", currently bought" : ""}`}
         className={cn("num w-full rounded-md px-2 py-1.5 text-right transition-colors hover:bg-[var(--accent-soft)] disabled:opacity-40", bought && `${BUY_CLS} font-semibold`)}><Px value={quote?.ask} /></button>
     );
     const bg = itm ? "bg-[var(--surface-2)]/60" : "";
@@ -275,7 +284,7 @@ export default function Builder() {
           <p className="t-caption mb-3">Click a <b className="text-[var(--bad-ink)]">bid</b> to sell 1 lot or an <b className="text-[var(--accent)]">ask</b> to buy 1 lot. Click again to add lots (max {maxLots} per strike) or the other side to reduce.</p>
           <div className="relative h-[640px] min-h-[420px] xl:h-auto xl:min-h-[520px] xl:flex-1">
           <div className="absolute inset-0 overflow-auto rounded-xl border border-[var(--line)]">
-            <table className="w-full text-sm">
+            <table className="w-full text-sm" aria-label={`${index} option chain`}>
               <thead className="t-caption sticky top-0 z-10 bg-[var(--surface)] shadow-[0_1px_0_var(--line)]">
                 <tr><th colSpan={5} className="t-label py-2 text-center">Calls</th><th /><th colSpan={5} className="t-label py-2 text-center">Puts</th></tr>
                 <tr className="text-right">

@@ -5,7 +5,12 @@ import { cn } from "@/lib/utils";
 /** Rolling index level (whole rupees, Indian grouping). Rolls digit by digit when the price ticks. */
 export function Level({ value, className }: { value: number | null | undefined; className?: string }) {
   if (value === null || value === undefined) return <span className={className}>—</span>;
-  return <NumberFlow value={Math.round(value)} locales="en-IN" format={{ maximumFractionDigits: 0 }} className={cn("num", className)} />;
+  return (
+    <span className={cn("num", className)}>
+      <span className="sr-only">{Math.round(value).toLocaleString("en-IN")}</span>
+      <NumberFlow aria-hidden value={Math.round(value)} locales="en-IN" format={{ maximumFractionDigits: 0 }} />
+    </span>
+  );
 }
 
 /** Signed percentage that rolls on change, e.g. +0.33% / −0.12%. */
@@ -14,7 +19,8 @@ export function Change({ value, className }: { value: number | null | undefined;
   const up = value >= 0;
   return (
     <span className={cn("num font-medium", up ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]", className)}>
-      {up ? "+" : "−"}<NumberFlow value={Math.abs(value)} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />%
+      <span className="sr-only">{up ? "up" : "down"} {Math.abs(value).toFixed(2)} percent</span>
+      <span aria-hidden>{up ? "+" : "−"}<NumberFlow value={Math.abs(value)} format={{ minimumFractionDigits: 2, maximumFractionDigits: 2 }} />%</span>
     </span>
   );
 }
