@@ -1,4 +1,5 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { api, summaryOf, type Analysis, type IndexInfo, type IndexQuote, type LegIn, type OptionChain, type OptionQuote, type Right } from "../api";
 import { useApp } from "../App";
 import VersionHistory from "../components/VersionHistory";
@@ -73,6 +74,50 @@ function LiveSummary({ a, legs, busy, index }: { a: Analysis | null; legs: numbe
         </> : <div className="px-4 py-2 text-[13px] text-[var(--ink-2)]">Pricing…</div>}
         {busy && <div className="ml-auto shrink-0 px-3"><Spinner /></div>}
       </div>
+    </div>
+  );
+}
+
+/** Floating "what if I click this?" card: the position after the click, with the change against what you hold now. */
+function TipCard({ tip, a, base, index }: { tip: { k: number; r: Right; dir: 1 | -1; px: number | null; rect: DOMRect }; a: Analysis | "loading" | "maxed" | null; base: Analysis | null; index: string }) {
+  const W = 272;
+  const cx = Math.min(window.innerWidth - W / 2 - 8, Math.max(W / 2 + 8, tip.rect.left + tip.rect.width / 2));
+  const above = tip.rect.top > 250;
+  const style: React.CSSProperties = { position: "fixed", left: cx, width: W, top: above ? tip.rect.top - 8 : tip.rect.bottom + 8, transform: above ? "translate(-50%,-100%)" : "translateX(-50%)", zIndex: 60, pointerEvents: "none" };
+  const act = `${tip.dir > 0 ? "Buy" : "Sell"} 1 lot ${tip.k} ${tip.r === "C" ? "CE" : "PE"}`;
+  const val = (x: number | null, unl: boolean, loss = false) => (unl || x === null ? "Unlimited" : inr(loss ? -Math.abs(x) : x, { sign: !loss }));
+  const row = (label: string, now: string, delta: number | null, tone: string) => (
+    <div className="flex items-baseline justify-between gap-3 py-1">
+      <span className="text-[13px] text-[var(--ink-2)]">{label}</span>
+      <span className="text-right"><span className={cn("num text-[15px] font-semibold", tone)}>{now}</span>
+        {delta !== null && Math.abs(delta) >= 1 && <span className={cn("num ml-1.5 text-xs font-medium", delta > 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{delta > 0 ? "▲" : "▼"} {inr(Math.abs(delta))}</span>}
+      </span>
+    </div>
+  );
+  const body = () => {
+    if (a === "maxed") return <p className="text-[13px] text-[var(--ink-2)]">Max lots per strike reached. Raise the limit to add more.</p>;
+    if (a === null) return <p className="text-[13px] text-[var(--ink-2)]">Removes this leg.</p>;
+    if (a === "loading") return <p className="text-[13px] text-[var(--ink-2)]">Calculating…</p>;
+    const mp = a.min_profit_in_range, ml = a.max_loss_unlimited || a.max_loss === null ? null : -Math.abs(a.max_loss);
+    const bl = base ? (base.max_loss_unlimited || base.max_loss === null ? null : -Math.abs(base.max_loss)) : null;
+    const t = (v: number | null) => (v !== null && v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]");
+    return (
+      <div className="divide-y divide-[var(--line)]">
+        {row(a.net_premium >= 0 ? "Net credit" : "Net debit", inr(Math.abs(a.net_premium)), base ? a.net_premium - base.net_premium : null, a.net_premium >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
+        {row("Min profit in range", inr(mp, { sign: true }), base ? mp - base.min_profit_in_range : null, t(mp))}
+        {row("Max profit", val(a.max_profit, a.max_profit_unlimited), base && !a.max_profit_unlimited && !base.max_profit_unlimited && a.max_profit !== null && base.max_profit !== null ? a.max_profit - base.max_profit : null, "text-[var(--good-ink)]")}
+        {row("Max loss", val(a.max_loss, a.max_loss_unlimited, true), base && ml !== null && bl !== null ? ml - bl : null, "text-[var(--bad-ink)]")}
+        {a.target !== null && <div className={cn("pt-1.5 text-[13px] font-medium", a.meets_target ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{a.meets_target ? "✓ Meets" : "✕ Misses"} your target across the range</div>}
+      </div>
+    );
+  };
+  return (
+    <div style={style} role="tooltip" className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 shadow-[0_18px_48px_-12px_rgba(0,0,0,.35)]">
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className={cn("inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-md px-2 text-xs font-semibold", tip.dir > 0 ? BUY_CLS : SELL_CLS)}>{act}</span>
+        {tip.px !== null && <span className="num whitespace-nowrap text-xs text-[var(--ink-2)]">@ {tip.px.toFixed(2)}</span>}
+      </div>
+      {body()}
     </div>
   );
 }
@@ -235,6 +280,49 @@ export default function Builder() {
   }, [chain]);
   const atmStrike = strikes.length && spot ? strikes.reduce((b, k) => (Math.abs(k - spot) < Math.abs(b - spot) ? k : b)) : null;
 
+  // ---- hover preview: what would the position look like after this click? ----
+  type Tip = { k: number; r: Right; dir: 1 | -1; px: number | null; rect: DOMRect };
+  const [tip, setTip] = useState<Tip | null>(null);
+  const [tipA, setTipA] = useState<Analysis | "loading" | "maxed" | null>(null);
+  const tipCache = useRef(new Map<string, Analysis>());
+  const hypo = (k: number, r: Right, dir: 1 | -1): LegIn[] | null => {
+    if (!expiry) return null;
+    const i = legs.findIndex((l) => l.expiry === expiry && l.strike === k && l.right === r);
+    if (i < 0) return [...legs, { expiry, strike: k, right: r, lots: dir }];
+    const next = legs[i].lots + dir;
+    if (Math.abs(next) > maxLots) return null;
+    return next === 0 ? legs.filter((_, j) => j !== i) : legs.map((l, j) => (j === i ? { ...l, lots: next } : l));
+  };
+  useEffect(() => {
+    if (!tip) { setTipA(null); return; }
+    const L = hypo(tip.k, tip.r, tip.dir);
+    if (!L) { setTipA("maxed"); return; }
+    if (!L.length) { setTipA(null); return; }
+    const key = JSON.stringify([L, down, up, target, maxLots, index]);
+    const hit = tipCache.current.get(key);
+    if (hit) { setTipA(hit); return; }
+    setTipA("loading");
+    let cancel = false;
+    const t = setTimeout(() => {
+      api.evaluate({ legs: L, down_pct: down, up_pct: up, target_profit: target, max_lots_per_strike: maxLots, light: true, underlying: index })
+        .then((a) => { if (cancel) return; if (tipCache.current.size > 200) tipCache.current.clear(); tipCache.current.set(key, a); setTipA(a); })
+        .catch(() => !cancel && setTipA(null));
+    }, 160);
+    return () => { cancel = true; clearTimeout(t); };
+  }, [tip?.k, tip?.r, tip?.dir, JSON.stringify(legs), down, up, target, maxLots, index]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!tip) return;
+    const off = () => setTip(null);
+    window.addEventListener("scroll", off, true);
+    return () => window.removeEventListener("scroll", off, true);
+  }, [tip]);
+  const hoverProps = (k: number, r: Right, dir: 1 | -1, px: number | null | undefined) => ({
+    onMouseEnter: (e: React.MouseEvent<HTMLButtonElement>) => setTip({ k, r, dir, px: px ?? null, rect: e.currentTarget.getBoundingClientRect() }),
+    onFocus: (e: React.FocusEvent<HTMLButtonElement>) => setTip({ k, r, dir, px: px ?? null, rect: e.currentTarget.getBoundingClientRect() }),
+    onMouseLeave: () => setTip(null),
+    onBlur: () => setTip(null),
+  });
+
   /** Click bid = sell, click ask = buy. One net position per instrument; the lot limit is enforced here and on the server. */
   const add = (k: number, r: Right, dir: 1 | -1) => {
     if (!expiry) return;
@@ -261,11 +349,11 @@ export default function Builder() {
     const itm = spot !== null && (r === "C" ? k < spot : k > spot);
     const sold = !!pos && pos.lots < 0, bought = !!pos && pos.lots > 0;
     const bidBtn = (
-      <button disabled={!quote?.bid && !quote?.ltp} onClick={() => add(k, r, -1)} title="Sell at bid" aria-label={`Sell 1 lot ${k} ${r === "C" ? "call" : "put"} at bid ${quote?.bid ?? "n/a"}${sold ? ", currently sold" : ""}`}
+      <button disabled={!quote?.bid && !quote?.ltp} onClick={() => add(k, r, -1)} {...hoverProps(k, r, -1, quote?.bid)} title="Sell at bid" aria-label={`Sell 1 lot ${k} ${r === "C" ? "call" : "put"} at bid ${quote?.bid ?? "n/a"}${sold ? ", currently sold" : ""}`}
         className={cn("num w-full rounded-md px-2 py-1.5 text-right transition-colors max-sm:py-3 hover:bg-[var(--bad-fill)] disabled:opacity-40", sold && `${SELL_CLS} font-semibold`)}><Px value={quote?.bid} /></button>
     );
     const askBtn = (
-      <button disabled={!quote?.ask && !quote?.ltp} onClick={() => add(k, r, 1)} title="Buy at ask" aria-label={`Buy 1 lot ${k} ${r === "C" ? "call" : "put"} at ask ${quote?.ask ?? "n/a"}${bought ? ", currently bought" : ""}`}
+      <button disabled={!quote?.ask && !quote?.ltp} onClick={() => add(k, r, 1)} {...hoverProps(k, r, 1, quote?.ask)} title="Buy at ask" aria-label={`Buy 1 lot ${k} ${r === "C" ? "call" : "put"} at ask ${quote?.ask ?? "n/a"}${bought ? ", currently bought" : ""}`}
         className={cn("num w-full rounded-md px-2 py-1.5 text-right transition-colors max-sm:py-3 hover:bg-[var(--accent-soft)] disabled:opacity-40", bought && `${BUY_CLS} font-semibold`)}><Px value={quote?.ask} /></button>
     );
     const bg = itm ? "bg-[var(--surface-2)]/60" : "";
@@ -297,6 +385,7 @@ export default function Builder() {
         <span className="text-sm text-[var(--ink-2)]">All legs of the chosen suggestion are loaded below. Adjust them freely, or go back to your 5 strategies.</span>
       </div>
     )}
+    {tip && createPortal(<TipCard tip={tip} a={tipA} base={legs.length ? analysis : null} index={index} />, document.body)}
     <LiveSummary a={analysis} legs={legs.length} busy={busy} index={index} />
     <IndexBar infos={infos} quotes={quotes} value={index} onChange={switchIndex} chain={chain} spot={spot} info={info} />
     <div className="grid gap-5 xl:grid-cols-2">
