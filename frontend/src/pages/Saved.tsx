@@ -46,15 +46,15 @@ export default function Saved() {
       )}
       {(!loaded || rows.length > 0) && <Card title="Saved strategies" right={<span className="text-xs text-[var(--ink-2)]">Tick up to 3 to compare</span>}>
         <div className="overflow-x-auto">
-          <table className="num w-full text-sm">
+          <div className="tbl-wrap"><table className="tbl">
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="border-t border-[var(--line)]">
-                  <td className="py-2 pr-2"><input type="checkbox" checked={picked.includes(r.id)} onChange={() => toggle(r.id)} aria-label={`Compare ${r.name}`} /></td>
-                  <td className="pr-3"><div className="font-medium">{r.name}</div><div className="text-xs text-[var(--ink-2)]">{r.strategy_name} · {new Date(r.created_at).toLocaleString("en-IN")} · {r.data_source.toUpperCase()}</div></td>
-                  <td className="pr-3">{r.naked ? <Pill tone="bad">⚠ HIGH RISK</Pill> : <Pill>Defined risk</Pill>}</td>
-                  <td className="pr-3">min in range {inr(r.min_profit_in_range)}</td>
-                  <td className="pr-3">max loss {r.max_loss === null ? "unlimited" : inr(r.max_loss)}</td>
+                <tr key={r.id} >
+                  <td><input type="checkbox" checked={picked.includes(r.id)} onChange={() => toggle(r.id)} aria-label={`Compare ${r.name}`} /></td>
+                  <td><div className="font-medium">{r.name}</div><div className="text-xs text-[var(--ink-2)]">{r.strategy_name} · {new Date(r.created_at).toLocaleString("en-IN")} · {r.data_source.toUpperCase()}</div></td>
+                  <td>{r.naked ? <Pill tone="bad">⚠ HIGH RISK</Pill> : <Pill>Defined risk</Pill>}</td>
+                  <td>min in range {inr(r.min_profit_in_range)}</td>
+                  <td>max loss {r.max_loss === null ? "unlimited" : inr(r.max_loss)}</td>
                   <td className="text-right whitespace-nowrap">
                     <Button kind="ghost" onClick={() => api.compare([r.id]).then((c) => setOpen(c.items[0].analysis))}>Open</Button>
                     <Button kind="ghost" onClick={async () => { if (confirm(`Delete “${r.name}”?`)) { await api.remove(r.id); setPicked((p) => p.filter((x) => x !== r.id)); load(); } }}>Delete</Button>
@@ -62,7 +62,7 @@ export default function Saved() {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       </Card>}
 
@@ -74,21 +74,21 @@ export default function Saved() {
             ))}
           </div>
           <PayoffChart series={series} reference={cmp.reference_spot} breakevens={[]} />
-          <table className="num mt-3 w-full text-sm">
-            <thead><tr className="text-left text-xs text-[var(--ink-2)]"><th className="py-1">Strategy</th><th>Min profit in range</th><th>Max profit</th><th>Max loss</th><th>Margin est.</th><th>Return on margin</th><th>Orders</th></tr></thead>
+          <div className="tbl-wrap mt-3"><table className="tbl">
+            <thead><tr><th>Strategy</th><th>Min profit in range</th><th>Max profit</th><th>Max loss</th><th>Margin est.</th><th>Return on margin</th><th>Orders</th></tr></thead>
             <tbody>
               {cmp.items.map((it) => {
                 const a = it.analysis;
                 return (
-                  <tr key={it.id} className="border-t border-[var(--line)]">
-                    <td className="py-1">{it.name}</td><td>{inr(a.min_profit_in_range)}</td>
+                  <tr key={it.id} >
+                    <td>{it.name}</td><td>{inr(a.min_profit_in_range)}</td>
                     <td>{a.max_profit_unlimited ? "Unlimited" : inr(a.max_profit)}</td><td>{a.max_loss_unlimited ? "Unlimited" : inr(a.max_loss)}</td>
                     <td>{inr(a.margin.estimate)}</td><td>{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</td><td>{a.costs.orders}</td>
                   </tr>
                 );
               })}
             </tbody>
-          </table>
+          </table></div>
           <p className="mt-1 text-xs text-[var(--ink-2)]">Values are as saved (prices at save time). The chart is recomputed by the payoff engine from the saved legs.</p>
         </Card>
       )}

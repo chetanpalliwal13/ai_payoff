@@ -43,22 +43,22 @@ export function LegTable({ a }: { a: Analysis }) {
           {copied ? "Copied ✓" : "Copy orders"}
         </Button>
       </div>
-      <div className="overflow-x-auto">
-        <table className="num t-small w-full">
+      <div className="tbl-wrap is-flat">
+        <table className="tbl min-w-[640px]">
           <thead>
-            <tr className="t-label text-left">
-              <th className="py-1.5 pr-3">Side</th><th className="pr-3">Contract</th><th className="pr-3 text-right">Lots</th><th className="pr-3 text-right">Qty</th><th className="pr-3 text-right">Bid</th><th className="pr-3 text-right">Ask</th><th className="pr-3 text-right">Price used</th><th className="pr-3">Basis</th><th className="text-right">Premium</th>
+            <tr>
+              <th >Side</th><th >Contract</th><th className="text-right">Lots</th><th className="text-right">Qty</th><th className="text-right">Bid</th><th className="text-right">Ask</th><th className="text-right">Price used</th><th >Basis</th><th className="text-right">Premium</th>
             </tr>
           </thead>
           <tbody>
             {a.legs.map((l, i) => (
-              <tr key={i} className="border-t border-[var(--line)]">
-                <td className={`py-2 pr-3 font-semibold ${l.side === "BUY" ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>{l.side}</td>
-                <td className="pr-3">{l.strike} {l.right}E <span className="t-caption">{l.expiry}</span></td>
-                <td className="pr-3 text-right">{l.lots}</td><td className="pr-3 text-right">{l.quantity}</td>
-                <td className="pr-3 text-right">{l.bid?.toFixed(2) ?? "—"}</td><td className="pr-3 text-right">{l.ask?.toFixed(2) ?? "—"}</td>
-                <td className="pr-3 text-right font-medium">{l.entry_price.toFixed(2)}</td>
-                <td className="pr-3"><span className={`t-caption ${l.price_basis === "BID_ASK" ? "!text-[var(--ink-2)]" : "!text-[var(--warn-ink)]"}`}>{l.price_basis === "BID_ASK" ? (l.side === "BUY" ? "ask+slip" : "bid−slip") : l.price_basis}</span></td>
+              <tr key={i}>
+                <td className={`font-semibold ${l.side === "BUY" ? "text-[var(--accent)]" : "text-[var(--bad-ink)]"}`}>{l.side === "BUY" ? "Buy" : "Sell"}</td>
+                <td >{l.strike} {l.right}E <span className="t-caption">{l.expiry}</span></td>
+                <td className="text-right">{l.lots}</td><td className="text-right">{l.quantity}</td>
+                <td className="text-right">{l.bid?.toFixed(2) ?? "—"}</td><td className="text-right">{l.ask?.toFixed(2) ?? "—"}</td>
+                <td className="text-right font-medium">{l.entry_price.toFixed(2)}</td>
+                <td ><span className={`t-caption ${l.price_basis === "BID_ASK" ? "!text-[var(--ink-2)]" : "!text-[var(--warn-ink)]"}`}>{l.price_basis === "BID_ASK" ? (l.side === "BUY" ? "ask+slip" : "bid−slip") : l.price_basis}</span></td>
                 <td className={`text-right ${l.premium_cashflow < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{inr(l.premium_cashflow, { sign: true })}</td>
               </tr>
             ))}
@@ -117,10 +117,10 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
         {a.max_loss_unlimited && <b className="text-[var(--bad-ink)]">Loss unlimited</b>}
         <span className="t-caption">Change it under “Trading capital” (Plan or builders).</span>
       </div>
-      <div className="overflow-x-auto">
-        <table className="num t-small w-full">
+      <div className="tbl-wrap is-flat">
+        <table className="tbl min-w-[760px]">
           <thead>
-            <tr className="t-label border-b border-[var(--line)] text-left"><th className="py-2 pl-2">Move</th><th>{a.underlying ?? "NIFTY"}</th><th className="text-right">At expiry</th><th className="text-right" title={`At-expiry P&L as % of your ${baseLabel}`}>% of {baseLabel}</th><th className="text-right">If today (est.)</th><th className="text-right">Today, IV +5</th><th className="pl-4 text-right">Reduce loss</th></tr>
+            <tr><th>Move</th><th>{a.underlying ?? "NIFTY"}</th><th className="text-right">At expiry</th><th className="text-right" title={`At-expiry P&L as % of your ${baseLabel}`}>% of {baseLabel}</th><th className="text-right">If today (est.)</th><th className="text-right">Today, IV +5</th><th className="text-right">Reduce loss</th></tr>
           </thead>
           <tbody>
             {a.stress.map((row) => {
@@ -128,9 +128,9 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
               const n = r?.levels[key]?.length ?? 0;
               const loss = row.expiry_pnl < 0;
               return (
-                <tr key={row.pct} className={`border-t border-[var(--line)] ${loss && r ? "cursor-pointer hover:bg-[var(--surface-2)]" : ""} ${pop.state?.key === key ? "bg-[var(--surface-2)]" : ""} ${row.pct === 0 ? "bg-[var(--accent-soft)] font-semibold" : inRange(row.pct) ? "bg-[color-mix(in_srgb,var(--accent-soft)_55%,transparent)]" : ""}`}
+                <tr key={row.pct} className={`${loss && r ? "cursor-pointer" : ""} ${pop.state?.key === key ? "bg-[var(--surface-2)]" : ""} ${row.pct === 0 ? "bg-[var(--accent-soft)] font-semibold" : inRange(row.pct) ? "bg-[color-mix(in_srgb,var(--accent-soft)_55%,transparent)]" : ""}`}
                   onClick={(e) => loss && r && pop.toggle(key, e.currentTarget)}>
-                  <td className={`py-2 pl-2 ${inRange(row.pct) ? "border-l-4 border-[var(--accent)]" : "border-l-4 border-transparent"}`}>
+                  <td className={`border-l-[3px] ${inRange(row.pct) ? "border-l-[var(--accent)]" : "border-l-transparent"}`}>
                     {row.pct === 0 ? "0%" : pct(row.pct, Number.isInteger(row.pct) ? 0 : 2)}
                     {row.pct === 0 && <span className="t-caption ml-2 rounded-lg border border-[var(--ink)] px-1.5 py-0.5 font-medium !text-[var(--ink)]">You are here</span>}
                     {row.pct !== 0 && (Math.abs(row.pct - dn) < eps || Math.abs(row.pct - upp) < eps) && <span className="t-caption ml-2 rounded-lg border border-[var(--line)] px-1.5 py-0.5 font-medium">Range edge</span>}
@@ -141,8 +141,8 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
                       {i === 0 && <td className={`text-right ${v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{pct(pc(v), 1)}</td>}
                     </Fragment>
                   ))}
-                  <td className="pl-4 text-right">
-                    {loss && r ? <span className="t-caption inline-block rounded-lg border border-[var(--line)] px-2 py-0.5 font-medium !text-[var(--ink)]">{n ? `${n} fix${n > 1 ? "es" : ""}` : "No fix"}</span> : <span className="text-[var(--ink-2)]">—</span>}
+                  <td className="text-right">
+                    {loss && r ? <span className="inline-flex h-6 items-center rounded-full bg-[var(--surface-2)] px-2.5 text-xs font-medium text-[var(--ink)]">{n ? `${n} fix${n > 1 ? "es" : ""}` : "No fix"}</span> : <span className="text-[var(--ink-2)]">—</span>}
                   </td>
                 </tr>
               );
@@ -184,12 +184,12 @@ export function HedgePanel({ a, onApply }: { a: Analysis; onApply?: (leg: HedgeL
               </div>
               {onApply && <Button onClick={() => onApply(s.add_leg)}>Add hedge</Button>}
             </div>
-            <table className="num t-small mt-3 w-full">
-              <thead><tr className="t-label border-b border-[var(--line)] text-left"><th className="py-1.5" /><th className="text-right">Before</th><th className="text-right">After hedge</th></tr></thead>
+            <table className="tbl is-dense mt-3">
+              <thead><tr><th /><th className="text-right">Before</th><th className="text-right">After hedge</th></tr></thead>
               <tbody>
-                <tr className="border-t border-[var(--line)]"><td className="t-caption py-2">Worst loss within ±{h.band_pct}% ({s.side})</td><td className="text-right text-[var(--bad-ink)]">{inr(s.worst_before)}</td><td className="text-right font-semibold">{inr(s.worst_after)}</td></tr>
-                <tr className="border-t border-[var(--line)]"><td className="t-caption py-2">Min profit in your range</td><td className="text-right">{inr(s.before.min_profit_in_range)}</td><td className={`text-right ${s.after.min_profit_in_range < 0 ? "text-[var(--bad-ink)]" : ""}`}>{inr(s.after.min_profit_in_range)}</td></tr>
-                <tr className="border-t border-[var(--line)]"><td className="t-caption py-2">Max loss at expiry</td><td className="text-right">{s.before.max_loss_unlimited ? "Unlimited" : inr(s.before.max_loss)}</td><td className="text-right font-semibold">{s.after.max_loss_unlimited ? "Unlimited" : inr(s.after.max_loss)}</td></tr>
+                <tr><td className="text-[var(--ink-2)]">Worst loss within ±{h.band_pct}% ({s.side})</td><td className="text-right text-[var(--bad-ink)]">{inr(s.worst_before)}</td><td className="text-right font-semibold">{inr(s.worst_after)}</td></tr>
+                <tr><td className="text-[var(--ink-2)]">Min profit in your range</td><td className="text-right">{inr(s.before.min_profit_in_range)}</td><td className={`text-right ${s.after.min_profit_in_range < 0 ? "text-[var(--bad-ink)]" : ""}`}>{inr(s.after.min_profit_in_range)}</td></tr>
+                <tr><td className="text-[var(--ink-2)]">Max loss at expiry</td><td className="text-right">{s.before.max_loss_unlimited ? "Unlimited" : inr(s.before.max_loss)}</td><td className="text-right font-semibold">{s.after.max_loss_unlimited ? "Unlimited" : inr(s.after.max_loss)}</td></tr>
               </tbody>
             </table>
             <p className="t-caption mt-2">

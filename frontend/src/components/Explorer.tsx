@@ -231,22 +231,22 @@ export default function Explorer({ legs, reference, range, compact, lotSize, her
 
       {/* leg contributions */}
       {curve && !compact && !hero && curve.legs.length === legs.length && (   // skip while the curve for the new leg set is loading
-        <div className="overflow-x-auto">
-          <table className="num t-small w-full">
-            <thead><tr className="t-label text-left"><th className="py-1.5">Leg</th><th>Entry</th><th className="text-right">P&amp;L at {lvl(level)}</th></tr></thead>
+        <div className="tbl-wrap is-flat">
+          <table className="tbl is-dense">
+            <thead><tr><th>Leg</th><th>Entry</th><th className="text-right">P&amp;L at {lvl(level)}</th></tr></thead>
             <tbody>
               {legs.map((l, i) => {
                 const v = curve.legs[i] ? interp(curve.x, curve.legs[i], level) : NaN;
                 return (
-                  <tr key={i} className="border-t border-[var(--line)]">
-                    <td className="py-2"><span className={l.lots > 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}>{l.lots > 0 ? "BUY" : "SELL"}</span> {Math.abs(l.lots)} lot{Math.abs(l.lots) > 1 ? "s" : ""} · {l.strike} {l.right}E · {l.expiry}</td>
+                  <tr key={i}>
+                    <td><span className={l.lots > 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}>{l.lots > 0 ? "BUY" : "SELL"}</span> {Math.abs(l.lots)} lot{Math.abs(l.lots) > 1 ? "s" : ""} · {l.strike} {l.right}E · {l.expiry}</td>
                     <td>₹{l.entry_price.toFixed(2)}</td>
                     <td className={`text-right ${tone(v)}`}>{inr(v, { sign: true })}</td>
                   </tr>
                 );
               })}
-              <tr className="border-t-2 border-[var(--line)] font-semibold">
-                <td className="py-2">Portfolio, after all costs</td><td />
+              <tr className="font-semibold [&>td]:border-t [&>td]:border-t-[var(--ink-2)]">
+                <td>Portfolio, after all costs</td><td />
                 <td className={`text-right ${tone(expAt)}`}>{inr(expAt, { sign: true })}</td>
               </tr>
             </tbody>

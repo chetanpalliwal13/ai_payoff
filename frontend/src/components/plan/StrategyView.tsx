@@ -45,40 +45,40 @@ function OrdersTable({ a }: { a: Analysis }) {
   const text = a.legs.map((l) => `${l.side} ${l.lots} lot (${l.quantity} qty) ${a.underlying ?? "NIFTY"} ${l.expiry} ${l.strike} ${l.right}E @ limit ${l.entry_price.toFixed(2)}`).join("\n");
   const charges = Object.values(a.costs.entry).reduce((s, v) => s + (typeof v === "number" ? v : 0), 0);
   const credit = a.net_premium >= 0;
-  const th = "t-label px-3 py-2";
+  const th = "";
   const r = "text-right";
   return (
     <Panel title="Orders to place" right={
       <Button size="sm" icon={<Copy className="size-3.5" />} onClick={() => navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}>
         {copied ? "Copied" : "Copy orders"}
       </Button>}>
-      <div className="-mx-3 overflow-x-auto">
-        <table className="num t-small w-full">
-          <thead><tr className="border-b border-[var(--line)] text-left">
+      <div className="tbl-wrap">
+        <table className="tbl min-w-[620px]">
+          <thead><tr>
             <th className={th}>Action</th><th className={th}>Contract</th><th className={cn(th, r)}>Lots</th><th className={cn(th, r)}>Qty</th>
             <th className={cn(th, r)}>Bid / Ask</th><th className={cn(th, r)}>Limit price</th><th className={cn(th, r)}>Cashflow</th>
           </tr></thead>
           <tbody>
             {a.legs.map((l, i) => (
-              <tr key={i} className="border-b border-[var(--line)]">
-                <td className={cn("px-3 py-3 font-semibold", l.side === "BUY" ? good : bad)}>{l.side}</td>
-                <td className="px-3 py-3 font-medium">{a.underlying ?? "NIFTY"} {l.strike} {l.right === "C" ? "CE" : "PE"} <span className="font-normal text-[var(--ink-2)]">{l.expiry}</span></td>
-                <td className={cn("px-3 py-3", r)}>{l.lots}</td>
-                <td className={cn("px-3 py-3", r)}>{l.quantity}</td>
-                <td className={cn("px-3 py-3 text-[var(--ink-2)]", r)}>{l.bid?.toFixed(2) ?? "—"} / {l.ask?.toFixed(2) ?? "—"}</td>
-                <td className={cn("px-3 py-3 font-medium", r)}>₹{l.entry_price.toFixed(2)}</td>
-                <td className={cn("px-3 py-3", r, l.premium_cashflow < 0 ? bad : good)}>{inr(l.premium_cashflow, { sign: true })}</td>
+              <tr key={i}>
+                <td><span className={cn("inline-flex h-6 items-center rounded-md px-2 text-xs font-semibold", l.side === "BUY" ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--bad-fill)] text-[var(--bad-ink)]")}>{l.side === "BUY" ? "Buy" : "Sell"}</span></td>
+                <td className="font-medium">{a.underlying ?? "NIFTY"} {l.strike} {l.right === "C" ? "CE" : "PE"} <span className="font-normal text-[var(--ink-2)]">{l.expiry}</span></td>
+                <td className={r}>{l.lots}</td>
+                <td className={r}>{l.quantity}</td>
+                <td className={cn("text-[var(--ink-2)]", r)}>{l.bid?.toFixed(2) ?? "—"} / {l.ask?.toFixed(2) ?? "—"}</td>
+                <td className={cn("font-medium", r)}>₹{l.entry_price.toFixed(2)}</td>
+                <td className={cn("font-medium", r, l.premium_cashflow < 0 ? bad : good)}>{inr(l.premium_cashflow, { sign: true })}</td>
               </tr>
             ))}
           </tbody>
           <tfoot>
             <tr>
-              <td colSpan={6} className="px-3 pb-1 pt-3 font-medium">{credit ? "Net credit" : "Net debit"}</td>
-              <td className={cn("px-3 pb-1 pt-3 font-semibold", r, credit ? good : bad)}>{inr(a.net_premium, { sign: true })}</td>
+              <td colSpan={6} className="font-medium">{credit ? "Net credit" : "Net debit"}</td>
+              <td className={cn("font-semibold", r, credit ? good : bad)}>{inr(a.net_premium, { sign: true })}</td>
             </tr>
             <tr className="text-[var(--ink-2)]">
-              <td colSpan={6} className="px-3 py-1">Estimated charges to open (brokerage, taxes, fees)</td>
-              <td className={cn("px-3 py-1", r)}>{inr(charges)}</td>
+              <td colSpan={6}>Estimated charges to open (brokerage, taxes, fees)</td>
+              <td className={r}>{inr(charges)}</td>
             </tr>
           </tfoot>
         </table>

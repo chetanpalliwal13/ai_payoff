@@ -120,14 +120,14 @@ export default function Connect() {
 
       <Card title="Audit log" className="lg:col-span-2">
         <div className="max-h-64 overflow-auto">
-          <table className="num w-full text-xs">
+          <div className="tbl-wrap"><table className="tbl">
             <tbody>
               {audit.map((a, i) => (
-                <tr key={i} className="border-t border-[var(--line)] align-top"><td className="py-1 pr-3 whitespace-nowrap">{new Date(a.at).toLocaleString("en-IN")}</td><td className="pr-3 font-medium">{a.event}</td>
+                <tr key={i} className="align-top"><td className="whitespace-nowrap">{new Date(a.at).toLocaleString("en-IN")}</td><td className="font-medium">{a.event}</td>
                   <td className="text-[var(--ink-2)]"><details><summary className="cursor-pointer truncate">{JSON.stringify(a.detail).slice(0, 100)}…</summary><pre className="mt-1 max-w-full overflow-x-auto whitespace-pre-wrap break-all">{JSON.stringify(a.detail, null, 2)}</pre></details></td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
       </Card>
     </div>

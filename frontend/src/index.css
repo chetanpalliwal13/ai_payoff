@@ -133,7 +133,7 @@
 .hairline { border-color: var(--line); }
 
 /* Flat card: lighter than the black page, no border, no shadow, big radius (Sahi). */
-.card { background: var(--surface); border-radius: 20px; box-shadow: 0 0 0 1px var(--line); }
+.card { min-width: 0; background: var(--surface); border-radius: 20px; box-shadow: 0 0 0 1px var(--line); }
 [data-theme="light"] .card, :root:not([data-theme="dark"]) .card { box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(15,23,42,.04), 0 4px 12px -6px rgba(15,23,42,.06); }
 .card-hover { transition: background .15s; }
 .card-hover:hover { background: var(--surface-2); }
@@ -159,3 +159,28 @@
 .no-scrollbar::-webkit-scrollbar { display: none; }
 @media (prefers-reduced-motion: reduce) { .fade-in { animation: none; } }
 
+
+/* Shared table system. Lives in the components layer so utilities (text-right, whitespace-nowrap, colours) still win. */
+@layer components {
+  .tbl-wrap { overflow-x: auto; margin-inline: -12px; -webkit-overflow-scrolling: touch; }
+  .tbl-wrap.is-flat { margin-inline: 0; }
+  .tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 14px; line-height: 20px; font-variant-numeric: tabular-nums; font-feature-settings: "tnum", "cv11"; }
+  .tbl thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); padding: 10px 12px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-2); text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
+  .tbl tbody td, .tbl tfoot td { padding: 13px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  .tbl tbody tr:last-child td { border-bottom-color: transparent; }
+  .tbl tbody tr { transition: background-color .12s; }
+  .tbl tbody tr:hover td { background: var(--surface-2); }
+  .tbl tbody tr:hover td:first-child { border-top-left-radius: 10px; border-bottom-left-radius: 10px; }
+  .tbl tbody tr:hover td:last-child { border-top-right-radius: 10px; border-bottom-right-radius: 10px; }
+  .tbl tbody tr[aria-selected="true"] td { background: var(--accent-soft); }
+  .tbl tbody tr[aria-selected="true"] td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+  .tbl tbody tr:focus-visible { outline: none; }
+  .tbl tbody tr:focus-visible td { background: var(--surface-2); }
+  .tbl tfoot td { border-bottom: 0; padding-block: 8px; }
+  .tbl tfoot tr:first-child td { border-top: 1px solid var(--line); padding-top: 14px; }
+  .tbl.is-dense tbody td { padding-block: 9px; }
+  .tbl .cell-sub { display: block; font-size: 12px; line-height: 16px; color: var(--ink-2); font-weight: 400; }
+}
+@layer components {
+  .tbl.is-num :is(th, td):not(:first-child) { text-align: right; }
+}

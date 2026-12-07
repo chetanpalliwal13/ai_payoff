@@ -157,40 +157,40 @@ export default function StaticBuilder() {
           setRows((rs) => rs.map((r) => ({ ...r, lots: Math.min(maxLots, Math.max(1, r.lots + d)), manual: true })));
         }} /></div>
         <div className={`overflow-x-auto ${rows.length === 0 ? "hidden" : ""}`}>
-          <table className="num w-full text-sm">
+          <div className="tbl-wrap"><table className="tbl">
             <thead>
-              <tr className="text-left text-xs text-[var(--ink-2)]"><th className="py-1">Buy / Sell</th><th>Type</th><th>Strike</th><th>Lots</th><th>Premium (₹ per unit)</th><th>Model estimate</th><th /></tr>
+              <tr><th>Buy / Sell</th><th>Type</th><th>Strike</th><th>Lots</th><th>Premium (₹ per unit)</th><th>Model estimate</th><th /></tr>
             </thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.id} className="border-t border-[var(--line)]">
-                  <td className="py-2 pr-2">
+                <tr key={r.id} >
+                  <td>
                     {r.manual && <span className="mb-1 block w-fit rounded-md border border-[var(--warn)] px-1.5 py-0.5 text-xs font-bold text-[var(--warn-ink)]" title="Added or changed by you">MANUAL</span>}
                     <button onClick={() => update(r.id, { side: r.side === "BUY" ? "SELL" : "BUY" })}
                       className={`w-16 rounded-lg px-2 py-1 text-sm font-bold ${r.side === "BUY" ? "brand-gradient text-white" : "bg-[var(--ink)] text-[var(--surface)]"}`}>{r.side}</button>
                   </td>
-                  <td className="pr-2">
+                  <td>
                     <select className="px-2 py-1 text-sm" value={r.right} onChange={(e) => update(r.id, { right: e.target.value as Right })}>
                       <option value="C">CE (call)</option><option value="P">PE (put)</option>
                     </select>
                   </td>
-                  <td className="pr-2">
+                  <td>
                     <div className="flex items-center gap-1">
                       <button className="rounded-lg border border-[var(--line)] px-2" onClick={() => update(r.id, { strike: r.strike - step, premium: null })}>−</button>
                       <input className="num w-24 px-2 py-1 text-sm" value={r.strike} onChange={(e) => update(r.id, { strike: Number(e.target.value) || 0 })} />
                       <button className="rounded-lg border border-[var(--line)] px-2" onClick={() => update(r.id, { strike: r.strike + step, premium: null })}>+</button>
                     </div>
                   </td>
-                  <td className="pr-2"><input type="number" min={1} max={maxLots} className="num w-16 px-2 py-1 text-sm" value={r.lots} onChange={(e) => update(r.id, { lots: Math.min(maxLots, Math.max(1, Number(e.target.value) || 1)) })} /></td>
-                  <td className="pr-2"><input type="number" step={0.05} min={0} placeholder="enter" className={`num w-28 px-2 py-1 text-sm ${r.premium === null ? "border-[var(--warn)]" : ""}`} value={r.premium ?? ""} onChange={(e) => update(r.id, { premium: e.target.value === "" ? null : Number(e.target.value) })} /></td>
-                  <td className="pr-2 text-[var(--ink-2)]">
+                  <td><input type="number" min={1} max={maxLots} className="num w-16 px-2 py-1 text-sm" value={r.lots} onChange={(e) => update(r.id, { lots: Math.min(maxLots, Math.max(1, Number(e.target.value) || 1)) })} /></td>
+                  <td><input type="number" step={0.05} min={0} placeholder="enter" className={`num w-28 px-2 py-1 text-sm ${r.premium === null ? "border-[var(--warn)]" : ""}`} value={r.premium ?? ""} onChange={(e) => update(r.id, { premium: e.target.value === "" ? null : Number(e.target.value) })} /></td>
+                  <td className="text-[var(--ink-2)]">
                     <button className="underline" title="Use the Black-Scholes estimate" onClick={() => update(r.id, { premium: model(r.strike, r.right) })}>₹{model(r.strike, r.right).toFixed(2)}</button>
                   </td>
                   <td className="text-right"><button aria-label="Remove leg" className="text-[var(--ink-2)] hover:text-[var(--bad-ink)]" onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}>✕</button></td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button onClick={addRow}>+ Add leg</Button>

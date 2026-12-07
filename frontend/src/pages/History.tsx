@@ -91,12 +91,12 @@ export default function History() {
         <>
           <div className="grid gap-4 lg:grid-cols-3">
             <Card title="Suggested ranges by profile" className="lg:col-span-2">
-              <table className="num w-full text-sm">
-                <thead><tr className="text-left text-xs text-[var(--ink-2)]"><th className="py-1">Profile</th><th>Coverage target</th><th>Range (close-to-close)</th><th>Stayed inside intraweek</th><th /></tr></thead>
+              <div className="tbl-wrap"><table className="tbl">
+                <thead><tr><th>Profile</th><th>Coverage target</th><th>Range (close-to-close)</th><th>Stayed inside intraweek</th><th /></tr></thead>
                 <tbody>
                   {Object.entries(rep.profiles).map(([name, p]) => (
-                    <tr key={name} className="border-t border-[var(--line)]">
-                      <td className="py-1.5 capitalize">{name}</td>
+                    <tr key={name} >
+                      <td className="capitalize">{name}</td>
                       <td>{p.coverage_target_pct}% of weeks</td>
                       <td className="font-semibold">{pct(p.down_pct)} … {pct(p.up_pct)}</td>
                       <td>{p.observed_intraperiod_coverage_pct}%</td>
@@ -104,7 +104,7 @@ export default function History() {
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
               <p className="mt-2 text-xs text-[var(--ink-2)]">Coverage = share of past weeks whose close-to-close move stayed in the range. It is <b>not</b> a probability of profit; markets change and the past does not repeat exactly.</p>
             </Card>
             <Card title="Volatility regime">
@@ -120,44 +120,44 @@ export default function History() {
           <div className="grid gap-4 lg:grid-cols-2">
             <Card title="Weekly move distribution"><Histogram data={rep.histogram} /></Card>
             <Card title="How often weeks exceed a move">
-              <table className="num w-full text-sm">
-                <thead><tr className="text-left text-xs text-[var(--ink-2)]"><th className="py-1">Move</th><th>Closed beyond ±</th><th>Closed up &gt;</th><th>Closed down &gt;</th><th>Touched up</th><th>Touched down</th></tr></thead>
+              <div className="tbl-wrap"><table className="tbl is-num">
+                <thead><tr><th>Move</th><th>Closed beyond ±</th><th>Closed up &gt;</th><th>Closed down &gt;</th><th>Touched up</th><th>Touched down</th></tr></thead>
                 <tbody>
                   {Object.entries(rep.all.exceedance_pct_of_weeks).map(([t, e]) => (
-                    <tr key={t} className="border-t border-[var(--line)]"><td className="py-1">{t}%</td><td>{e.close_abs}%</td><td>{e.close_up}%</td><td>{e.close_down}%</td><td>{e.intraperiod_up}%</td><td>{e.intraperiod_down}%</td></tr>
+                    <tr key={t} ><td>{t}%</td><td>{e.close_abs}%</td><td>{e.close_up}%</td><td>{e.close_down}%</td><td>{e.intraperiod_up}%</td><td>{e.intraperiod_down}%</td></tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </Card>
           </div>
 
           <Card title="Percentiles of weekly moves (%)">
             <div className="overflow-x-auto">
-              <table className="num w-full text-sm">
-                <thead><tr className="text-left text-xs text-[var(--ink-2)]"><th className="py-1">Measure</th>{P.map((p) => <th key={p}>P{p}</th>)}</tr></thead>
+              <div className="tbl-wrap"><table className="tbl is-num">
+                <thead><tr><th>Measure</th>{P.map((p) => <th key={p}>P{p}</th>)}</tr></thead>
                 <tbody>
                   {([["Up weeks: close-to-close", "up_moves"], ["Down weeks: close-to-close (size)", "down_moves"], ["Any week: |close-to-close|", "abs_close_to_close"], ["Max rise during week (MFE)", "up_excursion"], ["Max fall during week (MAE)", "down_excursion"], ["|Open-to-close|", "open_to_close_abs"]] as const).map(([label, key]) => (
-                    <tr key={key} className="border-t border-[var(--line)]"><td className="py-1">{label}</td>{P.map((p) => <td key={p}>{rep.all.percentiles[key][p]?.toFixed(2) ?? "—"}</td>)}</tr>
+                    <tr key={key} ><td>{label}</td>{P.map((p) => <td key={p}>{rep.all.percentiles[key][p]?.toFixed(2) ?? "—"}</td>)}</tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
           </Card>
 
           <Card title="Rolling windows">
             <div className="overflow-x-auto">
-              <table className="num w-full text-sm">
-                <thead><tr className="text-left text-xs text-[var(--ink-2)]"><th className="py-1">Window</th><th>Weeks</th><th>Period</th><th>Weekly σ</th><th>Annualised vol</th><th>P70 |move|</th><th>P90 |move|</th><th>Weeks beyond ±2%</th></tr></thead>
+              <div className="tbl-wrap"><table className="tbl is-num">
+                <thead><tr><th>Window</th><th>Weeks</th><th>Period</th><th>Weekly σ</th><th>Annualised vol</th><th>P70 |move|</th><th>P90 |move|</th><th>Weeks beyond ±2%</th></tr></thead>
                 <tbody>
                   {Object.entries(rep.rolling).map(([w, s]) => (
-                    <tr key={w} className="border-t border-[var(--line)]">
-                      <td className="py-1">{w}</td>
+                    <tr key={w} >
+                      <td>{w}</td>
                       {s.available ? (<><td>{s.periods}</td><td>{s.from} → {s.to}</td><td>{s.std_pct.toFixed(2)}%</td><td>{s.annualised_vol_pct}%</td><td>{s.percentiles.abs_close_to_close["70"]?.toFixed(2)}%</td><td>{s.percentiles.abs_close_to_close["90"]?.toFixed(2)}%</td><td>{s.exceedance_pct_of_weeks["2"].close_abs}%</td></>)
                         : <td colSpan={7} className="text-[var(--ink-2)]">Unavailable: {s.reason}</td>}
                     </tr>
                   ))}
                 </tbody>
-              </table>
+              </table></div>
             </div>
             <details className="mt-2 text-xs text-[var(--ink-2)]"><summary className="cursor-pointer">Methodology</summary><pre className="mt-1 whitespace-pre-wrap">{rep.methodology.definition}</pre><p>Weeks are built from actual trading days, so holidays shorten a week instead of being filled in.</p></details>
           </Card>
