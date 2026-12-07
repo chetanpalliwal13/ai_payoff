@@ -94,21 +94,6 @@ interface Props {
   onEdit?: () => void; onApplyHedge: (h: HedgeLeg) => void; onMap: (add: RepairLeg[], title?: string) => void;
 }
 
-/** What the strategy does, in one sentence, with the numbers set in colour. */
-function Outcome({ a }: { a: Analysis }) {
-  const loss = a.max_loss_unlimited || a.max_loss === null ? "unlimited" : inr(Math.abs(a.max_loss));
-  const ok = a.min_profit_in_range >= 0;
-  return (
-    <p className="max-w-4xl text-base leading-relaxed text-[var(--ink-2)]">
-      {ok ? "Makes at least " : "Loses up to "}
-      <b className={cn("num font-bold", ok ? good : bad)}>{inr(Math.abs(a.min_profit_in_range))}</b>
-      {" "}anywhere between <b className="num font-bold text-[var(--ink)]">{lvl(a.range.low)}</b> and <b className="num font-bold text-[var(--ink)]">{lvl(a.range.high)}</b>
-      <span className="num"> ({pct(a.range.down_pct)} to {pct(a.range.up_pct)})</span>.
-      {" "}Worst case <b className={cn("num font-bold", bad)}>{loss}</b>, on <b className="num font-bold text-[var(--ink)]">{inr(a.margin.estimate)}</b> margin.
-    </p>
-  );
-}
-
 /** Max profit vs max loss as one split bar: the single visual in the risk panel. */
 function RiskBar({ a }: { a: Analysis }) {
   const p = a.max_profit_unlimited || a.max_profit === null ? null : Math.max(a.max_profit, 0);
@@ -248,8 +233,7 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
           {!a.executable && <Tag tone="warn" title={a.pricing_label}>Indicative</Tag>}
           <span className="num t-small text-[var(--ink-2)]">{a.legs.length} legs · {a.expiries.join(", ")} · spot {lvl(a.reference_spot)}</span>
         </div>
-        <Outcome a={a} />
-        {a.summary && <p className="t-small max-w-4xl leading-relaxed text-[var(--ink-2)]">{a.summary}</p>}
+        {a.summary && <p className="t-body max-w-4xl leading-relaxed text-[var(--ink-2)]">{a.summary}</p>}
       </header>
 
       <StatStrip a={a} />
