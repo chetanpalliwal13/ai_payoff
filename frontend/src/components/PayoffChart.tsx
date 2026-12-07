@@ -203,7 +203,7 @@ export default function PayoffChart({ series, reference, range, breakevens = [],
       </svg>
       {hover !== null && (
         <div
-          className="pointer-events-none absolute z-10 rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-xs shadow-lg"
+          className="pointer-events-none absolute z-10 t-small rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-2 shadow-lg"
           style={{ left: Math.min(sx(hover) + 12, w - 200), top: M.t + 4 }}
         >
           <div className="num font-semibold">NIFTY {lvl(hover)} <span className="muted">({pct((hover / reference - 1) * 100)})</span></div>

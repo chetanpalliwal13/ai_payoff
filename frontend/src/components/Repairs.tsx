@@ -39,39 +39,39 @@ export function RepairList({ a, keyName, ids, onMap, heading }: {
   const shown = sortRepairIds(a, keyName, ids).map((i) => r.pool[i]);
   return (
     <div className="flex flex-col gap-2">
-      <div className="text-sm font-semibold">{heading}</div>
+      <div className="t-body font-semibold">{heading}</div>
       {shown.length === 0 ? (
-        <p className="text-sm text-[var(--ink-2)]">
+        <p className="t-body text-[var(--ink-2)]">
           No extra option(s) reduce this loss without pulling your range profit below {inr(r.floor)}. Best option: close or roll the position before NIFTY gets there.
         </p>
       ) : (
-        <ol className="flex flex-col gap-2">
+        <ol className="flex flex-col divide-y divide-[var(--line)] border-y border-[var(--line)]">
           {shown.map((s, i) => {
             const m = measure(s, a, keyName);
             const good = m.after !== null && m.after >= 0;
             const open = pick === s.id;
             return (
-              <li key={s.id} className={`rounded-xl p-3 ${i === 0 ? "border-2 border-[var(--good)] bg-[var(--good-fill)] shadow-md" : open ? "border border-[var(--accent)] bg-[var(--accent-soft)]" : "border border-[var(--line)] bg-[var(--surface)]"}`}>
+              <li key={s.id} className={`py-3 ${open ? "bg-[var(--surface-2)] px-3" : ""}`}>
                 <button className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 text-left" onClick={() => setPick(open ? null : s.id)}>
-                  <span className="brand-gradient rounded-md px-2 py-0.5 text-xs font-bold text-white">Sug{i + 1}</span>
-                  {i === 0 && <span className="rounded-md bg-[var(--good)] px-2 py-0.5 text-xs font-bold text-white">★ BEST</span>}
-                  <span className="font-medium">{s.title}</span>
+                  <span className="t-caption rounded-lg border border-[var(--line)] px-1.5 py-0.5 font-medium !text-[var(--ink)]">Sug{i + 1}</span>
+                  {i === 0 && <span className="t-caption rounded-lg border border-[var(--good)] px-1.5 py-0.5 font-medium !text-[var(--good-ink)]">Best</span>}
+                  <span className="t-body font-medium">{s.title}</span>
                   <span className={`num ml-auto font-semibold ${good ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>
                     {m.unlimitedAfter ? "Unlimited" : `${good ? "profit" : "loss"} ${m.after !== null ? inr(m.after, { sign: true }) : "—"}`}
                   </span>
                 </button>
-                <div className="num mt-1 text-sm text-[var(--ink-2)]">
+                <div className="num t-small mt-1 text-[var(--ink-2)]">
                   {fmtM(m.before, m.unlimitedBefore)} → <b className={good ? "text-[var(--good-ink)]" : "text-[var(--ink)]"}>{fmtM(m.after, m.unlimitedAfter)}</b>
                   {" · "}{s.premium >= 0 ? "pay" : "receive"} {inr(Math.abs(s.premium))} premium · min profit in range stays {inr(s.after.min_profit_in_range)}
                 </div>
                 {open && (
-                  <div className="mt-3 flex flex-col gap-2 border-t border-[var(--line)] pt-3 text-sm">
+                  <div className="mt-3 t-small flex flex-col gap-2 border-t border-[var(--line)] pt-3">
                     <ul className="list-disc pl-5">
                       {s.add_legs.map((l, k) => (
                         <li key={k}>{l.lots > 0 ? "BUY" : "SELL"} {Math.abs(l.lots)} lot{Math.abs(l.lots) > 1 ? "s" : ""} {l.strike} {l.right}E @ ₹{l.price.toFixed(2)}</li>
                       ))}
                     </ul>
-                    <div className="text-xs text-[var(--ink-2)]">Price: {s.pricing}. Re-checked with the payoff engine.</div>
+                    <div className="t-caption">Price: {s.pricing}. Re-checked with the payoff engine.</div>
                     {onMap && <div><Button kind="primary" onClick={() => onMap(s.add_legs, s.title)}>Map it → open all legs in builder</Button></div>}
                   </div>
                 )}
@@ -131,7 +131,7 @@ export function FloatingPanel({ anchor, onClose, children }: { anchor: HTMLEleme
 
   return createPortal(
     <div ref={ref} role="dialog" aria-label="Suggestions"
-      className="fixed z-[60] overflow-y-auto rounded-2xl border-2 border-[var(--accent)] bg-[var(--surface)] p-4 shadow-2xl fade-in"
+      className="card fixed z-[60] overflow-y-auto p-5 shadow-2xl fade-in"
       style={{ top: pos?.top ?? 0, left: pos?.left ?? 0, width: pos?.width ?? 720, maxHeight: pos?.maxH ?? "80vh", visibility: pos ? "visible" : "hidden" }}>
       {children}
     </div>,
@@ -147,22 +147,22 @@ export function MaxLossSugs({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
   const ids = sortRepairIds(a, "max", r.max_loss);
   return (
     <div className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center gap-2 text-sm">
-        <span className="text-[var(--ink-2)]">Reduce max loss:</span>
+      <div className="t-small flex flex-wrap items-center gap-2">
+        <span className="t-label">Reduce max loss</span>
         {ids.length === 0 && <span className="text-[var(--ink-2)]">no extra option helps without hurting your target</span>}
         {ids.map((id, i) => {
           const s = r.pool[id];
           const ml = s.after.max_loss_unlimited ? "Unlimited" : s.after.max_loss === null ? "—" : inr(s.after.max_loss);
           return (
             <button key={id} onClick={() => setOpen(true)} title={s.title}
-              className={`num rounded-lg border px-2 py-0.5 hover:underline ${i === 0 ? "border-[var(--good)] bg-[var(--good-fill)] font-semibold text-[var(--good-ink)]" : "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]"}`}>
-              {i === 0 && "★ "}Sug{i + 1} → {ml}
+              className={`num t-small rounded-lg border px-2.5 py-1 font-medium hover:bg-[var(--surface-2)] ${i === 0 ? "border-[var(--good)] text-[var(--good-ink)]" : "border-[var(--line)] text-[var(--ink)]"}`}>
+              Sug{i + 1} → {ml}
             </button>
           );
         })}
       </div>
       {open && ids.length > 0 && (
-        <div className="rounded-2xl border border-[var(--line)] bg-[var(--surface-2)] p-3">
+        <div className="border-t border-[var(--line)] pt-3">
           <div className="mb-2 flex justify-end"><Button kind="ghost" onClick={() => setOpen(false)}>Close</Button></div>
           <RepairList a={a} keyName="max" ids={ids} onMap={onMap}
             heading={<>Ways to reduce the maximum loss (range profit stays at or above {inr(r.floor)})</>} />
