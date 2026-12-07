@@ -8,7 +8,7 @@ import AllLegsLots from "../components/AllLegsLots";
 import { useVersions } from "../hooks/useVersions";
 import { describeLegs, describeParams, joinLabel } from "../lib/versionLabels";
 import ManualLegForm from "../components/ManualLegForm";
-import StrategyGallery from "../components/StrategyGallery";
+import StrategyGallery, { PayoffThumb } from "../components/StrategyGallery";
 import { TEMPLATES, templateByName } from "../lib/templates";
 import { StrategyDetail } from "../components/Strategy";
 import Explorer from "../components/Explorer";
@@ -57,15 +57,15 @@ function chainStats(chain: OptionChain | null, spot: number | null) {
   };
 }
 
-/** Sticks under the header while you scroll the chain, so the position you are building stays in view. */
+/** The position you are building, shown with the chain so it is always in view. */
 function LiveSummary({ a, legs, busy, index }: { a: Analysis | null; legs: number; busy: boolean; index: string }) {
   if (!legs) return null;
   const item = (label: string, v: string, tone?: string) => (
     <div className="flex min-w-0 flex-col px-3 py-1.5 sm:px-4"><span className="text-xs text-[var(--ink-2)]">{label}</span><span className={cn("num truncate text-[15px] font-semibold", tone)}>{v}</span></div>
   );
   return (
-    <div className="sticky top-[calc(var(--header-h,68px)+4px)] z-20 order-first">
-      <div className="card no-scrollbar flex items-center divide-x divide-[var(--line)] overflow-x-auto bg-[color-mix(in_srgb,var(--surface)_92%,transparent)] backdrop-blur">
+    <div className="mb-3">
+      <div className="no-scrollbar flex items-center divide-x divide-[var(--line)] overflow-x-auto rounded-xl bg-[var(--surface-2)]">
         <div className="flex shrink-0 flex-col px-3 py-1.5 sm:px-4"><span className="text-xs text-[var(--ink-2)]">{index}</span><span className="text-[15px] font-semibold">{legs} leg{legs > 1 ? "s" : ""}</span></div>
         {a ? <>
           {item(a.net_premium >= 0 ? "Net credit" : "Net debit", inr(Math.abs(a.net_premium)), a.net_premium >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
@@ -183,7 +183,8 @@ export default function Builder() {
   const [down, setDown] = useState(-2);
   const [up, setUp] = useState(2);
   const [target, setTarget] = useState<number | null>(10000);
-  const [rows, setRows] = useState(12);
+  const chainBox = useRef<HTMLDivElement>(null);
+  const centredFor = useRef("");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [analysisKey, setAnalysisKey] = useState("");
   const [manual, setManual] = useState<string[]>([]);
@@ -282,17 +283,24 @@ export default function Builder() {
   const strikes = useMemo(() => {
     if (!chain) return [];
     const all = [...new Set(chain.quotes.map((q) => q.strike))].sort((a, b) => a - b);
-    if (!spot) return all;
-    const atm = all.reduce((b, k) => (Math.abs(k - spot) < Math.abs(b - spot) ? k : b), all[0]);
-    const i = all.indexOf(atm);
-    return all.slice(Math.max(0, i - rows), i + rows + 1);
-  }, [chain, spot, rows]);
+    return all;
+  }, [chain]);
   const q = (k: number, r: Right) => chain?.quotes.find((x) => x.strike === k && x.right === r);
   const maxOI = useMemo(() => {
     const m = { C: 1, P: 1 };
     chain?.quotes.forEach((x) => { m[x.right] = Math.max(m[x.right], x.open_interest ?? 0); });
     return m;
   }, [chain]);
+  const centreOnSpot = (smooth = false) => {
+    const box = chainBox.current, row = box?.querySelector<HTMLElement>("tr[data-atm]");
+    if (box && row) box.scrollTo({ top: row.offsetTop - box.clientHeight / 2 + row.clientHeight / 2, behavior: smooth ? "smooth" : "auto" });
+  };
+  useEffect(() => {
+    const key = `${index}|${expiry}`;
+    if (!strikes.length || centredFor.current === key) return;
+    centredFor.current = key;
+    requestAnimationFrame(() => centreOnSpot());
+  }, [strikes.length, index, expiry]); // eslint-disable-line react-hooks/exhaustive-deps
   const atmStrike = strikes.length && spot ? strikes.reduce((b, k) => (Math.abs(k - spot) < Math.abs(b - spot) ? k : b)) : null;
 
   // ---- hover preview: what would the position look like after this click? ----
@@ -401,7 +409,6 @@ export default function Builder() {
       </div>
     )}
     {tip && createPortal(<TipCard tip={tip} a={tipA} base={legs.length ? analysis : null} />, document.body)}
-    <LiveSummary a={analysis} legs={legs.length} busy={busy} index={index} />
     <IndexBar infos={infos} quotes={quotes} value={index} onChange={switchIndex} chain={chain} spot={spot} info={info} />
     <div className="grid gap-5 xl:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-[calc(var(--header-h,68px)+64px)] xl:self-start">
@@ -409,6 +416,7 @@ export default function Builder() {
           title={<span className="flex items-center gap-2">Option chain <DataBadge status={chain?.status} /></span>}
           right={<span className="num t-caption">{index} {lvl(spot)} · lot {chain?.lot_size ?? "—"} · {ago(chain?.as_of)}</span>}
         >
+          <LiveSummary a={analysis} legs={legs.length} busy={busy} index={index} />
           <div className="no-scrollbar -mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Expiry">
             {expiries.slice(0, 8).map((e) => (
               <Chip key={e} on={e === expiry} onClick={() => setExpiry(e)} className="shrink-0">
@@ -420,7 +428,7 @@ export default function Builder() {
           {chain?.notes.map((n, i) => <p key={i} className="t-caption mb-1">{n}</p>)}
           <p className="t-caption mb-3">Click a <b className="text-[var(--bad-ink)]">bid</b> to sell 1 lot or an <b className="text-[var(--accent)]">ask</b> to buy 1 lot. Click again to add lots (max {maxLots} per strike) or the other side to reduce.</p>
           <div className="relative h-[640px] min-h-[420px] xl:h-[calc(100vh-var(--header-h,68px)-330px)] xl:min-h-[460px]">
-          <div className="absolute inset-0 overflow-auto rounded-xl border border-[var(--line)]">
+          <div ref={chainBox} className="absolute inset-0 overflow-auto rounded-xl border border-[var(--line)]">
             <table className="w-full text-sm" aria-label={`${index} option chain`}>
               <thead className="t-caption sticky top-0 z-10 bg-[var(--surface)] shadow-[0_1px_0_var(--line)]">
                 <tr><th colSpan={5} className="t-label py-2 text-center">Calls</th><th /><th colSpan={5} className="t-label py-2 text-center">Puts</th></tr>
@@ -437,7 +445,7 @@ export default function Builder() {
                   const p = cell(q(k, "P"), k, "P");
                   return (
                     <Fragment key={k}>
-                    <tr className={cn("border-t border-[color-mix(in_srgb,var(--line)_60%,transparent)] transition-colors hover:bg-[var(--surface-2)]", k === atmStrike && "bg-[color-mix(in_srgb,var(--accent-soft)_55%,transparent)]")}>
+                    <tr data-atm={k === atmStrike ? "" : undefined} className={cn("border-t border-[color-mix(in_srgb,var(--line)_60%,transparent)] transition-colors hover:bg-[var(--surface-2)]", k === atmStrike && "bg-[color-mix(in_srgb,var(--accent-soft)_55%,transparent)]")}>
                       {c.cells}
                       <td className={cn("num px-3 py-2 text-center text-[15px] font-bold tracking-tight whitespace-nowrap", k === atmStrike ? "text-[var(--accent)]" : "bg-[var(--surface-2)]")}><span className="inline-flex items-center justify-center gap-1.5">{c.tag}{k}{p.tag}</span></td>
                       {p.cells}
@@ -459,8 +467,8 @@ export default function Builder() {
           </div>
           </div>
           <div className="t-small mt-3 flex items-center justify-between">
-            <Button size="sm" onClick={() => setRows((r) => r + 6)}>Show more strikes</Button>
-            <span className="t-caption">Shaded = in the money · highlighted = at the money</span>
+            <Button size="sm" onClick={() => centreOnSpot(true)}>Jump to spot</Button>
+            <span className="t-caption">{strikes.length} strikes · shaded = in the money</span>
           </div>
         </Card>
       </div>
@@ -494,7 +502,7 @@ export default function Builder() {
             <div className="mb-3 flex flex-wrap gap-1">
               <span className="t-caption self-center pr-1">Swap to</span>
               {TEMPLATES.map((t) => (
-                <Chip key={t.name} onClick={() => template(t.name)} title={t.hint}>{t.name}</Chip>
+                <Chip key={t.name} onClick={() => template(t.name)} title={t.hint} className="pl-1.5" icon={<PayoffThumb legs={t.legs} className="h-6 w-11 rounded-full bg-[var(--surface-2)]" />}>{t.name}</Chip>
               ))}
             </div>
           )}

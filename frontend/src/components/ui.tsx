@@ -35,7 +35,7 @@ export function Button({ children, onClick, kind = "default", size = "md", disab
   const sizes = { sm: "h-9 rounded-[10px] px-3.5 text-[13px]", md: "h-10 rounded-[10px] px-4 text-sm", lg: "h-12 rounded-[10px] px-6 text-[15px]" };
   const looks: Record<BtnKind, string> = {
     primary: "btn-primary hover:bg-transparent",
-    default: "border-0 bg-[var(--surface-2)] text-[var(--ink)] hover:bg-[var(--line)]",
+    default: "border-0 bg-[var(--surface)] text-[var(--ink)] shadow-[0_0_0_1px_var(--line),0_1px_2px_rgba(16,24,40,.06)] hover:bg-[var(--surface-2)]",
     ghost: "text-[var(--ink-2)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]",
     danger: "border-[var(--bad)] text-[var(--bad-ink)] bg-transparent hover:bg-[var(--bad-fill)]",
   };
@@ -141,11 +141,12 @@ export function Segmented<T extends string | number>({ options, value, onChange,
 }
 
 /** Selectable pill: quick views, expiry picks, filters. */
-export function Chip({ on, onClick, title, children, className = "" }: { on?: boolean; onClick?: () => void; title?: string; children: ReactNode; className?: string }) {
+export function Chip({ on, onClick, title, children, className = "", icon }: { on?: boolean; onClick?: () => void; title?: string; children: ReactNode; className?: string; icon?: ReactNode }) {
   return (
     <button type="button" aria-pressed={on} title={title} onClick={onClick}
-      className={cn("inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border px-3 text-[13px] font-medium transition-colors",
-        on ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]" : "border-[var(--line)] text-[var(--ink)] hover:bg-[var(--surface-2)]", className)}>
+      className={cn("inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-all active:scale-[0.97]",
+        on ? "bg-[var(--accent-soft)] text-[var(--accent)] shadow-[0_0_0_1.5px_var(--accent)]" : "bg-[var(--surface)] text-[var(--ink)] shadow-[0_0_0_1px_var(--line),0_1px_2px_rgba(16,24,40,.05)] hover:bg-[var(--surface-2)]", className)}>
+      {icon}
       {children}
     </button>
   );

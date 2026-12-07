@@ -122,6 +122,7 @@ export default function Explorer({ legs, reference, range, compact, lotSize, her
   const mtmAt = curve?.mtm ? interp(curve.x, curve.mtm, level) : null;
 
   const tile = "flex flex-col gap-0.5 rounded-xl bg-[var(--surface-2)] px-4 py-3";
+  const pnlTile = `flex flex-col gap-0.5 rounded-xl px-4 py-3 ${expAt === null ? "bg-[var(--surface-2)]" : expAt < 0 ? "bg-[linear-gradient(135deg,var(--bad-fill),transparent_80%)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--bad)_28%,transparent)]" : "bg-[linear-gradient(135deg,var(--good-fill),transparent_80%)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--good)_30%,transparent)]"}`;
   const cap = "t-label";
   const tone = (v: number | null) => (v !== null && v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]");
   const step = (d: number) => setMovePct((m) => Math.max(-15, Math.min(15, snapPct(m + d))));
@@ -156,7 +157,7 @@ export default function Explorer({ legs, reference, range, compact, lotSize, her
           <span className="num t-title">{lvl(level)}</span>
           <span className="num t-caption">{pct(fromRef)} from spot {lvl(reference)}</span>
         </div>
-        <div className={tile}>
+        <div className={pnlTile}>
           <span className={cap}>P&amp;L at expiry, after costs</span>
           <span className={`num t-display ${tone(expAt)}`}>{expAt === null ? "—" : inr(expAt, { sign: true })}</span>
           <span className="t-caption">{curve?.expiry_exact ? "Exact settlement value" : "Model value (mixed expiries)"}</span>

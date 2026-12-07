@@ -1,6 +1,7 @@
 import { useId, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Segmented } from "./ui";
+import { cn } from "@/lib/utils";
 import { TEMPLATES, VIEWS, thumbSeries, type Template, type View } from "../lib/templates";
 
 /** Tiny expiry-payoff picture: green above the zero line, red below. A shape guide only. */
@@ -17,7 +18,7 @@ export function PayoffThumb({ legs, className = "" }: { legs: Template["legs"]; 
   const line = pts.map((p, i) => `${i ? "L" : "M"}${X(p.x).toFixed(1)},${Y(p.y).toFixed(1)}`).join(" ");
   const area = `${line} L${W},${zero.toFixed(1)} L0,${zero.toFixed(1)} Z`;
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className={`h-12 w-24 ${className}`} role="img" aria-hidden>
+    <svg viewBox={`0 0 ${W} ${H}`} className={cn("h-12 w-24", className)} role="img" aria-hidden>
       <defs>
         <clipPath id={`${id}-up`}><rect x="0" y="0" width={W} height={zero} /></clipPath>
         <clipPath id={`${id}-dn`}><rect x="0" y={zero} width={W} height={H - zero} /></clipPath>
