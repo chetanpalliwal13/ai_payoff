@@ -1,6 +1,5 @@
 import { Check } from "lucide-react";
 import { daysTo } from "../../lib/format";
-import { Chip } from "../ui";
 import { cn } from "@/lib/utils";
 
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
@@ -13,6 +12,15 @@ export const isMonthly = (iso: string) => {
   return n.getMonth() !== d.getMonth();
 };
 const label = (iso: string) => { const d = new Date(iso + "T00:00:00"); return `${WD[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`; };
+
+/** Quiet toggle chip: hairline outline; selected = ink outline + subtle fill. */
+export const chipCls = (on: boolean) => cn(
+  "inline-flex h-8 items-center whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
+  on ? "border-[var(--ink)] bg-[var(--surface-2)] text-[var(--ink)]" : "border-[var(--line)] text-[var(--ink-2)] hover:border-[var(--ink-2)] hover:text-[var(--ink)]");
+
+function QChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
+  return <button type="button" aria-pressed={on} onClick={onClick} className={chipCls(on)}>{children}</button>;
+}
 
 /** Choose which expiries to search: quick presets (nearest N / weekly / monthly / all) plus individual dates. */
 export default function ExpiryPicker({ expiries, chosen, setChosen, auto, setAuto }: {
@@ -30,30 +38,30 @@ export default function ExpiryPicker({ expiries, chosen, setChosen, auto, setAut
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center gap-1.5">
         {[1, 2, 3, 4].map((n) => (
-          <Chip key={n} on={chosen === null && auto === n} onClick={() => { setChosen(null); setAuto(n); }}>Nearest {n}</Chip>
+          <QChip key={n} on={chosen === null && auto === n} onClick={() => { setChosen(null); setAuto(n); }}>Nearest {n}</QChip>
         ))}
-        {hasWeekly && <Chip on={sameSet(weekly)} onClick={() => setChosen(weekly)}>Weekly only</Chip>}
-        {hasWeekly && <Chip on={sameSet(monthly)} onClick={() => setChosen(monthly)}>Monthly only</Chip>}
-        <Chip on={sameSet(list)} onClick={() => setChosen(list)}>All {list.length}</Chip>
+        {hasWeekly && <QChip on={sameSet(weekly)} onClick={() => setChosen(weekly)}>Weekly</QChip>}
+        {hasWeekly && <QChip on={sameSet(monthly)} onClick={() => setChosen(monthly)}>Monthly</QChip>}
+        <QChip on={sameSet(list)} onClick={() => setChosen(list)}>All {list.length}</QChip>
       </div>
-      <div className="flex flex-wrap gap-1.5">
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(6.75rem,1fr))] gap-1.5">
         {list.map((e) => {
           const on = picked.includes(e);
           const inAuto = chosen === null && list.indexOf(e) < auto;
           return (
             <button key={e} type="button" aria-pressed={on} onClick={() => setChosen(on ? picked.filter((x) => x !== e) : [...picked, e])}
-              className={cn("flex h-11 min-w-[6.5rem] items-center gap-2 rounded-xl px-3 text-left transition-colors",
-                on ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface-2)] hover:bg-[var(--line)]", inAuto && "ring-1 ring-[var(--ink-2)]/50")}>
-              {on && <Check className="size-3.5 shrink-0" />}
-              <span className="flex flex-col leading-tight">
-                <span className="num text-[13px] font-semibold">{label(e)}</span>
-                <span className={cn("num text-[11px]", on ? "opacity-70" : "text-[var(--ink-2)]")}>{daysTo(e).toFixed(0)}d · {isMonthly(e) ? "Monthly" : "Weekly"}</span>
+              className={cn("flex h-10 items-center gap-2 rounded-[10px] border px-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
+                on ? "border-[var(--ink)] bg-[var(--surface-2)]" : inAuto ? "border-[var(--ink-2)]/60" : "border-[var(--line)] hover:border-[var(--ink-2)]")}>
+              <span className="flex min-w-0 flex-col leading-tight">
+                <span className="num text-[13px] font-medium">{label(e)}</span>
+                <span className="num text-[11px] text-[var(--ink-2)]">{daysTo(e).toFixed(0)}d · {isMonthly(e) ? "Monthly" : "Weekly"}</span>
               </span>
+              {on && <Check className="ml-auto size-3.5 shrink-0" />}
             </button>
           );
         })}
       </div>
-      <p className="text-xs text-[var(--ink-2)]">{summary}. More dates means a longer search.</p>
+      <p className="text-xs text-[var(--ink-2)]">{summary}</p>
     </div>
   );
 }

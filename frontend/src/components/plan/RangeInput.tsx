@@ -1,53 +1,89 @@
-import { useState } from "react";
-import { NumberInput, Segmented } from "../ui";
-import { lvl, pct } from "../../lib/format";
+import { useState, type ReactNode } from "react";
+import { NumberInput } from "../ui";
+import { pct } from "../../lib/format";
+import { cn } from "@/lib/utils";
 
 type Mode = "pct" | "pts" | "level";
 const MODE_KEY = "qd_range_mode";
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
-/** The expected range as %, as points from spot, or as exact index levels: all three edit the same range. */
-export default function RangeInput({ downPct, upPct, spot, step, onChange }: {
-  downPct: number; upPct: number; spot: number | null; step: number; onChange: (down: number, up: number) => void;
+/** Form-wide control look: 40px high, 10px radius, 15px values. */
+export const CONTROL = "!h-10 !rounded-[10px] [&_input]:text-[15px] [&_input]:font-medium";
+
+/** Calm segmented control: one recessed track, the selected option is a raised segment. */
+export function Seg<T extends string | number>({ options, value, onChange, cols, label }: {
+  options: { value: T; label: ReactNode; title?: string }[]; value: T; onChange: (v: T) => void; cols?: number; label?: string;
+}) {
+  return (
+    <div role="radiogroup" aria-label={label} style={{ gridTemplateColumns: `repeat(${cols ?? options.length}, minmax(0, 1fr))` }}
+      className={cn("grid h-10 gap-0.5 rounded-[10px] bg-[var(--surface-2)] p-0.5", !cols && "w-fit")}>
+      {options.map((o) => {
+        const on = o.value === value;
+        return (
+          <button key={String(o.value)} type="button" role="radio" aria-checked={on} title={o.title} onClick={() => onChange(o.value)}
+            className={cn("whitespace-nowrap rounded-[8px] px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
+              on ? "bg-[var(--surface)] text-[var(--ink)] shadow-sm ring-1 ring-[var(--line)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]")}>
+            {o.label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+function Field({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <label className="flex min-w-0 flex-col gap-1.5">
+      <span className="text-[13px] text-[var(--ink-2)]">{label}</span>
+      {children}
+    </label>
+  );
+}
+
+/** The expected range as %, as points from spot, or as exact index levels: all three edit the same range. `children` render between the inputs and the caption (the range track). */
+export default function RangeInput({ downPct, upPct, spot, step, onChange, children }: {
+  downPct: number; upPct: number; spot: number | null; step: number; onChange: (down: number, up: number) => void; children?: ReactNode;
 }) {
   const [mode, setModeState] = useState<Mode>(() => (localStorage.getItem(MODE_KEY) as Mode) || "pct");
   const setMode = (m: Mode) => { setModeState(m); localStorage.setItem(MODE_KEY, m); };
   const usable = spot !== null && spot > 0;
   const m: Mode = usable ? mode : "pct";
-  const tile = "flex flex-col gap-0.5 rounded-2xl bg-[var(--surface-2)] px-4 py-3";
-  const big = "!h-9 !rounded-none !border-0 !px-0 text-xl font-semibold focus-within:!ring-0";
 
   const toPct = (v: number, kind: "pts" | "level") => (kind === "pts" ? (v / spot!) * 100 : (v / spot! - 1) * 100);
   const setDown = (p: number) => onChange(r3(Math.min(0, p)), upPct);
   const setUp = (p: number) => onChange(downPct, r3(Math.max(0, p)));
 
   return (
-    <div className="flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-2">
-        <Segmented size="sm" value={m} onChange={setMode} options={[
-          { value: "pct", label: "%", title: "Percent move from today's level" },
-          { value: "pts", label: "Points", title: "Index points from today's level" },
-          { value: "level", label: "Price level", title: "Exact index levels you expect it to stay between" },
-        ]} />
-        {!usable && <span className="text-xs text-[var(--ink-2)]">Points and levels need a live price</span>}
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-[13px] text-[var(--ink-2)]">Range at expiry</span>
+        <div className="flex items-center gap-2">
+          {!usable && <span className="text-xs text-[var(--ink-2)]">Points and levels need a live price</span>}
+          <Seg label="Range unit" value={m} onChange={setMode} options={[
+            { value: "pct", label: "%", title: "Percent move from today's level" },
+            { value: "pts", label: "Points", title: "Index points from today's level" },
+            { value: "level", label: "Price level", title: "Exact index levels you expect it to stay between" },
+          ]} />
+        </div>
       </div>
-      <div className="grid grid-cols-2 gap-2">
+      <div className="grid grid-cols-2 gap-3">
         {m === "pct" && (<>
-          <label className={tile}><span className="text-[13px] text-[var(--ink-2)]">Down to</span><NumberInput className={big} value={downPct} step={0.25} max={0} suffix="%" onChange={(v) => setDown(v ?? 0)} /></label>
-          <label className={tile}><span className="text-[13px] text-[var(--ink-2)]">Up to</span><NumberInput className={big} value={upPct} step={0.25} min={0} suffix="%" onChange={(v) => setUp(v ?? 0)} /></label>
+          <Field label="Down to"><NumberInput className={CONTROL} value={downPct} step={0.25} max={0} suffix="%" onChange={(v) => setDown(v ?? 0)} /></Field>
+          <Field label="Up to"><NumberInput className={CONTROL} value={upPct} step={0.25} min={0} suffix="%" onChange={(v) => setUp(v ?? 0)} /></Field>
         </>)}
         {m === "pts" && (<>
-          <label className={tile}><span className="text-[13px] text-[var(--ink-2)]">Down by</span><NumberInput className={big} value={Math.round((spot! * downPct) / 100)} step={step} max={0} suffix="pts" onChange={(v) => setDown(toPct(Math.min(0, v ?? 0), "pts"))} /></label>
-          <label className={tile}><span className="text-[13px] text-[var(--ink-2)]">Up by</span><NumberInput className={big} value={Math.round((spot! * upPct) / 100)} step={step} min={0} suffix="pts" onChange={(v) => setUp(toPct(Math.max(0, v ?? 0), "pts"))} /></label>
+          <Field label="Down by"><NumberInput className={CONTROL} value={Math.round((spot! * downPct) / 100)} step={step} max={0} suffix="pts" onChange={(v) => setDown(toPct(Math.min(0, v ?? 0), "pts"))} /></Field>
+          <Field label="Up by"><NumberInput className={CONTROL} value={Math.round((spot! * upPct) / 100)} step={step} min={0} suffix="pts" onChange={(v) => setUp(toPct(Math.max(0, v ?? 0), "pts"))} /></Field>
         </>)}
         {m === "level" && (<>
-          <label className={tile}><span className="text-[13px] text-[var(--ink-2)]">Low</span><NumberInput className={big} value={Math.round(spot! * (1 + downPct / 100))} step={step} max={Math.round(spot!)} onChange={(v) => setDown(toPct(Math.min(spot!, v ?? spot!), "level"))} /></label>
-          <label className={tile}><span className="text-[13px] text-[var(--ink-2)]">High</span><NumberInput className={big} value={Math.round(spot! * (1 + upPct / 100))} step={step} min={Math.round(spot!)} onChange={(v) => setUp(toPct(Math.max(spot!, v ?? spot!), "level"))} /></label>
+          <Field label="Low"><NumberInput className={CONTROL} value={Math.round(spot! * (1 + downPct / 100))} step={step} max={Math.round(spot!)} onChange={(v) => setDown(toPct(Math.min(spot!, v ?? spot!), "level"))} /></Field>
+          <Field label="High"><NumberInput className={CONTROL} value={Math.round(spot! * (1 + upPct / 100))} step={step} min={Math.round(spot!)} onChange={(v) => setUp(toPct(Math.max(spot!, v ?? spot!), "level"))} /></Field>
         </>)}
       </div>
+      {children}
       {usable && (
         <p className="num text-xs text-[var(--ink-2)]">
-          {lvl(spot! * (1 + downPct / 100))} … {lvl(spot! * (1 + upPct / 100))} · {pct(downPct)} / {pct(upPct)} · {Math.round((spot! * downPct) / 100)} / +{Math.round((spot! * upPct) / 100)} pts
+          {pct(downPct)} / {pct(upPct)} · {Math.round((spot! * downPct) / 100)} / +{Math.round((spot! * upPct) / 100)} pts
         </p>
       )}
     </div>
