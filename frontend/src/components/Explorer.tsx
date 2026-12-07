@@ -122,21 +122,21 @@ export default function Explorer({ legs, reference, range, compact, lotSize, her
 
       {/* readout: what happens if the index ends at the marked level */}
       {hero ? (
-        <div className="grid grid-cols-1 divide-y divide-[var(--line)] overflow-hidden rounded-2xl border border-[var(--line)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-          <div className="flex flex-col gap-0.5 px-4 py-3">
+        <div className="grid grid-cols-1 divide-y divide-[var(--line)] border-b border-[var(--line)] pb-4 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="flex flex-col gap-0.5 px-5 py-2 first:pl-0">
             <span className={cap}>{u} at expiry</span>
             <span className="num text-2xl font-semibold">{lvl(level)}</span>
             <span className="num text-xs text-[var(--ink-2)]">{pct(fromRef)} from spot {lvl(reference)}</span>
           </div>
-          <div className={`flex flex-col gap-0.5 px-4 py-3 ${expAt === null ? "" : expAt < 0 ? "bg-[var(--bad-fill)]" : "bg-[var(--good-fill)]"}`}>
-            <span className={cap}>P&amp;L at expiry, after costs</span>
+          <div className="flex flex-col gap-0.5 px-5 py-2">
+            <span className={cap}>P&amp;L at expiry</span>
             <span className={`num text-2xl font-semibold ${tone(expAt)}`}>{expAt === null ? "—" : inr(expAt, { sign: true })}</span>
-            <span className="text-xs text-[var(--ink-2)]">{curve?.expiry_exact ? "Exact settlement value" : "Model value (mixed expiries)"}</span>
+            <span className="text-xs text-[var(--ink-2)]">{curve?.expiry_exact ? "After costs, exact settlement" : "After costs, model (mixed expiries)"}</span>
           </div>
-          <div className="flex flex-col gap-0.5 px-4 py-3">
+          <div className="flex flex-col gap-0.5 px-5 py-2 first:pl-0">
             <span className={cap}>If it happened {mtmDays ? `in ${mtmDays}d` : "today"}</span>
             <span className={`num text-2xl font-semibold ${tone(mtmAt)}`}>{mtmAt === null ? "—" : inr(mtmAt, { sign: true })}</span>
-            <span className="text-xs text-[var(--ink-2)]">Estimated mark-to-market (model)</span>
+            <span className="text-xs text-[var(--ink-2)]">Est. mark-to-market</span>
           </div>
         </div>
       ) : (
@@ -179,7 +179,7 @@ export default function Explorer({ legs, reference, range, compact, lotSize, her
       </div>
 
       {/* move the marker: slider, one-tap levels, exact entry */}
-      <div className="flex flex-col gap-3 rounded-2xl bg-[var(--surface-2)] p-4">
+      <div className={hero ? "flex flex-col gap-3 border-t border-[var(--line)] pt-4" : "flex flex-col gap-3 rounded-2xl bg-[var(--surface-2)] p-4"}>
         <div className="flex items-center gap-3">
           <span className="num w-16 text-right text-xs text-[var(--ink-2)]">{lvl(center * 0.85)}</span>
           <input aria-label={`${u} move`} type="range" min={-15} max={15} step={0.25} value={movePct}
