@@ -109,7 +109,7 @@ export interface OptimizeResult {
   underlying?: string; lot_size?: number;
 }
 
-export interface IndexInfo { code: string; name: string; exchange: string; lot_size: number; strike_step: number; weekly: boolean; expiry_weekday: number; available: boolean }
+export interface IndexInfo { code: string; name: string; exchange: string; lot_size: number; strike_step: number; weekly: boolean; expiry_weekday: number; available: boolean; unavailable_reason?: string; popular?: boolean; group?: string }
 export interface IndexQuote { code: string; name: string; spot: number; prev_close: number | null; change: number | null; change_pct: number | null; status: string; updated_at: string | null }
 
 export interface OptimizeRequest {
