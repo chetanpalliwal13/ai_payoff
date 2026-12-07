@@ -2,7 +2,7 @@ import { useId } from "react";
 import { motion } from "framer-motion";
 import { CountUp, spring, ease } from "../../lib/motion";
 import type { Analysis } from "../../api";
-import { fmtDate, inr } from "../../lib/format";
+import { fmtDate, inr, inrShort } from "../../lib/format";
 import { cn } from "@/lib/utils";
 
 /** Expiry payoff shape from the real priced legs (before costs): green above zero, red below. */
@@ -58,7 +58,8 @@ export default function StrategyCard({ rank, a, title, emptyReason, best, select
       </div>
     );
   }
-  const loss = a.max_loss_unlimited ? "Unlimited" : a.max_loss === null ? "—" : inr(a.max_loss);
+  const loss = a.max_loss_unlimited ? "Unlimited" : a.max_loss === null ? "—" : inrShort(a.max_loss);
+  const lossFull = a.max_loss_unlimited ? "Unlimited loss" : a.max_loss === null ? "" : inr(a.max_loss);
   const ok = a.min_profit_in_range >= 0;
   return (
     <motion.button onClick={onClick} aria-pressed={selected} whileHover={{ y: -4 }} whileTap={{ scale: 0.985 }} transition={spring}
@@ -66,7 +67,7 @@ export default function StrategyCard({ rank, a, title, emptyReason, best, select
         selected && "outline outline-2 outline-[var(--accent)]")}>
       <div className="flex flex-col gap-1">
         <div className="t-caption flex items-center justify-between gap-2">
-          <span className="num min-w-0 truncate">#{rank}{best && <span className="ml-2 font-medium text-[var(--good-ink)]">Best on risk</span>}</span>
+          <span className="num min-w-0">#{rank}{best && <span className="ml-2 font-medium text-[var(--good-ink)]">Best on risk</span>}</span>
           <span className={cn("shrink-0 font-medium", a.naked && "text-[var(--bad-ink)]")}>{a.naked ? "High risk" : "Defined risk"}</span>
         </div>
         <div className="t-title break-words">{a.name}</div>
@@ -77,10 +78,10 @@ export default function StrategyCard({ rank, a, title, emptyReason, best, select
         <div className="t-caption">Min profit in range</div>
         <div className={cn("t-display num", ok ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}><CountUp value={a.min_profit_in_range} format={signed} /></div>
       </div>
-      <dl className="num mt-auto grid grid-cols-3 gap-x-3 border-t border-[var(--line)] pt-3">
-        <div className="min-w-0"><dt className="t-caption">Max loss</dt><dd className="t-small truncate">{loss}</dd></div>
-        <div className="min-w-0"><dt className="t-caption">Margin</dt><dd className="t-small truncate">{inr(a.margin.estimate)}</dd></div>
-        <div className="min-w-0"><dt className="t-caption">Return</dt><dd className="t-small truncate">{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</dd></div>
+      <dl className="num mt-auto grid grid-cols-3 gap-x-4 border-t border-[var(--line)] pt-3">
+        <div title={lossFull}><dt className="t-caption">Max loss</dt><dd className="t-body whitespace-nowrap font-medium">{loss}</dd></div>
+        <div title={inr(a.margin.estimate)}><dt className="t-caption">Margin</dt><dd className="t-body whitespace-nowrap font-medium">{inrShort(a.margin.estimate)}</dd></div>
+        <div><dt className="t-caption">Return</dt><dd className="t-body whitespace-nowrap font-medium">{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</dd></div>
       </dl>
     </motion.button>
   );

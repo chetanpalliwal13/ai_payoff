@@ -164,7 +164,7 @@ export default function Plan() {
         {bestRank !== null && <span className="t-caption"><span className="text-[var(--good-ink)]">★</span> best on risk: #{bestRank}</span>}
       </div>
       {view === "cards" || busy ? (
-        <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
+        <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))" }}>
           {busy && Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-[19.5rem] rounded-[14px]" />)}
           {!busy && res?.slots.filter((sl) => sl.strategy).map((sl) => {
             const c = currentOf(sl.rank);
