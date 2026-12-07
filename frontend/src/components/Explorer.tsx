@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type Curve, type PricedLeg } from "../api";
+import { useUnderlying } from "../lib/underlying";
 import { daysTo, inr, lvl, pct } from "../lib/format";
 import { interp, snapPct } from "../lib/interp";
 import PayoffChart, { type Series } from "./PayoffChart";
@@ -19,6 +20,7 @@ interface Props {
 
 /** Interactive ±15% payoff explorer. Every number comes from the backend payoff engine. */
 export default function Explorer({ legs, reference, range, compact, lotSize }: Props) {
+  const u = useUnderlying();
   const [center, setCenter] = useState(reference);
   const [movePct, setMovePct] = useState(0);         // slider, relative to `center`
   const [zoom, setZoom] = useState<number>(15);
@@ -115,7 +117,7 @@ export default function Explorer({ legs, reference, range, compact, lotSize }: P
       {/* readout */}
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <div className="rounded-lg bg-[var(--surface-2)] p-3">
-          <div className="text-xs font-medium uppercase tracking-wide text-[var(--ink-2)]">NIFTY at expiry</div>
+          <div className="text-xs font-medium uppercase tracking-wide text-[var(--ink-2)]">{u} at expiry</div>
           <div className="num text-xl font-semibold">{lvl(level)}</div>
           <div className="num text-xs text-[var(--ink-2)]">{pct(fromRef)} from spot {lvl(reference)}</div>
         </div>
@@ -164,7 +166,7 @@ export default function Explorer({ legs, reference, range, compact, lotSize }: P
         <div className="flex items-center gap-3">
           <span className="num w-16 text-right text-xs text-[var(--ink-2)]">{lvl(center * 0.85)}</span>
           <input
-            aria-label="NIFTY move" type="range" min={-15} max={15} step={0.25} value={movePct}
+            aria-label={`${u} move`} type="range" min={-15} max={15} step={0.25} value={movePct}
             onChange={(e) => setMovePct(Number(e.target.value))}
             className="h-2 flex-1"
           />
@@ -186,7 +188,7 @@ export default function Explorer({ legs, reference, range, compact, lotSize }: P
           <Button kind="ghost" onClick={() => setMovePct((m) => Math.max(-15, snapPct(m - 0.25)))} title="−0.25% (←)">−0.25%</Button>
           <Button kind="ghost" onClick={() => setMovePct((m) => Math.min(15, snapPct(m + 0.25)))} title="+0.25% (→)">+0.25%</Button>
           <form className="flex items-center gap-1" onSubmit={(e) => { e.preventDefault(); const v = Number(typed); if (v > 0) goLevel(v); }}>
-            <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder="Go to NIFTY level" inputMode="decimal" className="num w-36 px-2 py-1 text-sm" />
+            <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={`Go to ${u} level`} inputMode="decimal" className="num w-36 px-2 py-1 text-sm" />
             <Button type="submit">Go</Button>
           </form>
           <Segmented size="sm" value={zoom} onChange={setZoom} options={[15, 10, 5, 3, 1].map((z) => ({ value: z, label: `±${z}%`, title: "Zoom" }))} />

@@ -4,6 +4,7 @@ import { useApp } from "../../App";
 import { api, toPricedLegs, type Analysis, type RepairLeg } from "../../api";
 import { inr, lvl, pct } from "../../lib/format";
 import Explorer from "../Explorer";
+import { UnderlyingCtx } from "../../lib/underlying";
 import { MaxLossSugs } from "../Repairs";
 import { CostPanel, HedgePanel, NakedWarning, StressTable, type HedgeLeg } from "../Strategy";
 import { Button, DataBadge, KpiTile, Pill, Segmented } from "../ui";
@@ -25,7 +26,7 @@ function Panel({ title, right, children, className = "" }: { title: ReactNode; r
 /** Orders as compact leg cards: side chip, contract, size, price, premium. */
 function LegList({ a }: { a: Analysis }) {
   const [copied, setCopied] = useState(false);
-  const text = a.legs.map((l) => `${l.side} ${l.lots} lot (${l.quantity} qty) NIFTY ${l.expiry} ${l.strike} ${l.right}E @ limit ${l.entry_price.toFixed(2)}`).join("\n");
+  const text = a.legs.map((l) => `${l.side} ${l.lots} lot (${l.quantity} qty) ${a.underlying ?? "NIFTY"} ${l.expiry} ${l.strike} ${l.right}E @ limit ${l.entry_price.toFixed(2)}`).join("\n");
   return (
     <div className="flex flex-col gap-2">
       {a.legs.map((l, i) => (
@@ -53,12 +54,12 @@ function LegList({ a }: { a: Analysis }) {
 
 interface Props {
   a: Analysis; rank: number; title: string; best?: string;
-  combos: Analysis[]; comboIdx: number; onCombo: (i: number) => void;
-  onEdit: () => void; onApplyHedge: (h: HedgeLeg) => void; onMap: (add: RepairLeg[], title?: string) => void;
+  combos: Analysis[]; comboIdx: number; all?: CompareRow[]; onCombo: (i: number) => void; onPick?: (rank: number) => void;
+  onEdit?: () => void; onApplyHedge: (h: HedgeLeg) => void; onMap: (add: RepairLeg[], title?: string) => void;
 }
 
 /** Selected strategy: headline + actions, KPI strip, payoff explorer; orders & costs beside; analysis tabs below. */
-export default function StrategyView({ a, rank, title, best, combos, comboIdx, onCombo, onEdit, onApplyHedge, onMap }: Props) {
+export default function StrategyView({ a, rank, title, best, combos, comboIdx, onCombo, onEdit, onApplyHedge, onMap, all, onPick }: Props) {
   const { capital } = useApp();
   const [note, setNote] = useState<string | null>(null);
   const legs = toPricedLegs(a);
@@ -77,7 +78,9 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
     URL.revokeObjectURL(url);
   };
   const unl = (v: number | null, u: boolean) => (u || v === null ? "Unlimited" : inr(v));
+  const u = a.underlying ?? "NIFTY";
   return (
+    <UnderlyingCtx.Provider value={u}>
     <div className="flex flex-col gap-4">
       {/* headline */}
       <div className="card flex flex-wrap items-start justify-between gap-4 p-5">
@@ -100,7 +103,7 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
           {note && <span className="text-sm text-[var(--good-ink)]">{note}</span>}
           <Button icon={<Save className="size-4" />} onClick={save}>Save</Button>
           <Button icon={<Download className="size-4" />} onClick={exportReport}>Report</Button>
-          <Button kind="primary" icon={<Pencil className="size-4" />} onClick={onEdit}>Edit in builder</Button>
+          <Button kind="primary" icon={<Pencil className="size-4" />} onClick={onEdit} disabled={!onEdit} title={onEdit ? undefined : "The builders are NIFTY-only for now. Use Save or Report."}>Edit in builder</Button>
         </div>
       </div>
 
@@ -129,6 +132,8 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
             Breakevens
             {a.breakevens.length ? a.breakevens.map((b) => <span key={b.level} className="rounded-full bg-[var(--surface)] px-3 py-1 text-[var(--ink)]">{lvl(b.level)} <span className="text-[var(--ink-2)]">{pct(b.pct)}</span></span>) : "none"}
           </div>
+          <Scenarios a={a} />
+          {capital ? <CapitalBar margin={a.margin.estimate} capital={capital} /> : null}
           <MaxLossSugs a={a} onMap={onMap} />
           <Panel title="Payoff explorer"><Explorer legs={legs} reference={a.reference_spot} range={[a.range.low, a.range.high]} lotSize={a.lot_size} /></Panel>
         </div>
@@ -145,11 +150,13 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
             <TabsTrigger value="stress">Stress test</TabsTrigger>
             {a.hedges && <TabsTrigger value="hedges">Hedges</TabsTrigger>}
             <TabsTrigger value="check">Validation</TabsTrigger>
+            {all && all.length > 1 && <TabsTrigger value="compare">Compare 5</TabsTrigger>}
           </TabsList>
           <span className="num hidden text-xs text-[var(--ink-2)] md:block">Net delta {a.greeks.delta_units} · theta {inr(a.greeks.theta_per_day)}/day</span>
         </div>
         <TabsContent value="stress" className="p-4"><StressTable a={a} onMap={onMap} /></TabsContent>
         {a.hedges && <TabsContent value="hedges" className="p-4"><HedgePanel a={a} onApply={onApplyHedge} /></TabsContent>}
+        {all && all.length > 1 && <TabsContent value="compare" className="p-4"><CompareTable rows={all} current={rank} onPick={onPick} /></TabsContent>}
         <TabsContent value="check" className="p-4">
           {a.validation ? (
             <p className="flex items-start gap-2 text-sm text-[var(--ink-2)]">
@@ -159,6 +166,69 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
           ) : <p className="text-sm text-[var(--ink-2)]">No validation data for this strategy.</p>}
         </TabsContent>
       </Tabs>
+    </div>
+    </UnderlyingCtx.Provider>
+  );
+}
+
+export interface CompareRow { rank: number; title: string; a: Analysis }
+
+/** Margin as a share of your capital: green under 60%, amber to 90%, red above. */
+function CapitalBar({ margin, capital }: { margin: number; capital: number }) {
+  const used = margin / capital;
+  const tone = used > 0.9 ? "var(--bad)" : used > 0.6 ? "var(--warn)" : "var(--good)";
+  return (
+    <div className="card flex flex-col gap-2 p-4">
+      <div className="flex items-baseline justify-between text-sm">
+        <span className="text-[var(--ink-2)]">Capital used</span>
+        <span className="num"><b>{(used * 100).toFixed(0)}%</b> <span className="text-[var(--ink-2)]">{inr(margin)} of {inr(capital)}</span></span>
+      </div>
+      <div className="h-2 overflow-hidden rounded-full bg-[var(--surface-2)]" role="meter" aria-valuenow={Math.round(used * 100)} aria-valuemin={0} aria-valuemax={100}>
+        <div className="h-full rounded-full" style={{ width: `${Math.min(100, used * 100)}%`, background: tone }} />
+      </div>
+    </div>
+  );
+}
+
+/** Profit and loss at the three levels people ask about: range low, today, range high. */
+function Scenarios({ a }: { a: Analysis }) {
+  const pts = [
+    { label: "Range low", at: a.range.low, pnl: a.stress?.find((s) => s.pct <= a.range.down_pct + 0.01)?.expiry_pnl },
+    { label: "Range high", at: a.range.high, pnl: a.stress?.find((s) => s.pct >= a.range.up_pct - 0.01)?.expiry_pnl },
+  ].filter((p) => p.pnl !== undefined);
+  if (!pts.length) return null;
+  return (
+    <div className="grid grid-cols-2 gap-2">
+      {pts.map((p) => (
+        <KpiTile key={p.label} label={`${p.label} · ${lvl(p.at)}`} value={inr(p.pnl!)} tone={p.pnl! >= 0 ? "good" : "bad"} />
+      ))}
+    </div>
+  );
+}
+
+/** All five strategies side by side; click a row to open it. */
+function CompareTable({ rows, current, onPick }: { rows: CompareRow[]; current: number; onPick?: (rank: number) => void }) {
+  const cell = "px-3 py-2 text-right num";
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead><tr className="text-left text-xs text-[var(--ink-2)]">
+          <th className="px-3 py-2">Strategy</th><th className={cell}>Min profit</th><th className={cell}>Max loss</th><th className={cell}>Margin</th><th className={cell}>Return</th><th className={cell}>Reward : risk</th><th className="px-3 py-2">Expiry</th>
+        </tr></thead>
+        <tbody>
+          {rows.map(({ rank, title, a }) => (
+            <tr key={rank} onClick={() => onPick?.(rank)} className={cn("cursor-pointer border-t border-[var(--line)] hover:bg-[var(--surface-2)]", rank === current && "bg-[var(--surface-2)]")}>
+              <td className="px-3 py-2"><span className="text-[var(--ink-2)]">#{rank}</span> {a.name}<div className="text-xs text-[var(--ink-2)]">{title}</div></td>
+              <td className={cn(cell, a.min_profit_in_range >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{inr(a.min_profit_in_range)}</td>
+              <td className={cell}>{a.max_loss_unlimited || a.max_loss === null ? "Unlimited" : inr(a.max_loss)}</td>
+              <td className={cell}>{inr(a.margin.estimate)}</td>
+              <td className={cell}>{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</td>
+              <td className={cell}>{a.reward_risk === null ? "—" : `1 : ${(1 / a.reward_risk).toFixed(2)}`}</td>
+              <td className="num px-3 py-2">{a.expiries.join(", ")}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }

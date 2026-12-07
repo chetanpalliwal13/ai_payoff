@@ -38,13 +38,16 @@ class ReplayAdapter(MarketDataAdapter):
                              message=f"REPLAY of {self.data.get('source')} data recorded at {self.data['recorded_at']}",
                              market_data_type="replay")
 
-    async def get_spot(self):
+    async def get_spot(self, underlying: str = "NIFTY"):
+        self.require_nifty(underlying)
         return self.data["spot"], DataStatus.REPLAY, datetime.fromisoformat(self.data["recorded_at"])
 
-    async def get_expiries(self) -> list[date]:
+    async def get_expiries(self, underlying: str = "NIFTY") -> list[date]:
+        self.require_nifty(underlying)
         return sorted(date.fromisoformat(c["expiry"]) for c in self.data["chains"])
 
-    async def get_chain(self, expiry: date) -> OptionChain:
+    async def get_chain(self, expiry: date, underlying: str = "NIFTY") -> OptionChain:
+        self.require_nifty(underlying)
         for c in self.data["chains"]:
             if c["expiry"] == str(expiry):
                 ch = OptionChain.model_validate(c)

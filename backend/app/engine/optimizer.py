@@ -56,6 +56,8 @@ RISK_PROFILES = {
 
 
 class OptimizeRequest(BaseModel):
+    underlying: str = "NIFTY"
+    lot_size: int | None = Field(None, ge=1)   # None = the index default
     down_pct: float = -2.0
     up_pct: float = 2.0
     target_profit: float = 10000.0

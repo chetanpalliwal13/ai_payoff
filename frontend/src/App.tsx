@@ -1,12 +1,14 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Activity, Bookmark, History as HistoryIcon, Moon, Plug, Search, SlidersHorizontal, Sparkles, Sun, type LucideIcon } from "lucide-react";
-import type { AdapterStatus, LegIn } from "./api";
+import type { AdapterStatus, IndexQuote, LegIn } from "./api";
 import ErrorBoundary from "./components/ErrorBoundary";
 import CommandPalette, { openPalette } from "./components/CommandPalette";
 import { Toaster } from "./components/shadcn/sonner";
 import { DataBadge, Kbd, PageHeader } from "./components/ui";
 import { useMarket } from "./hooks/useMarket";
+import { useIndexQuotes } from "./hooks/useIndexQuotes";
+import Ticker from "./components/Ticker";
 import { ago, lvl } from "./lib/format";
 import Builder from "./pages/Builder";
 import Connect from "./pages/Connect";
@@ -33,6 +35,11 @@ export interface BuilderMeta {
 
 interface AppState {
   status: AdapterStatus | null;
+  /** live quotes for every supported index */
+  quotes: IndexQuote[];
+  /** index the Plan page is working on */
+  planIndex: string;
+  setPlanIndex: (code: string) => void;
   go: (p: Page) => void;
   planRange: { down: number; up: number } | null;
   setPlanRange: (r: { down: number; up: number } | null) => void;
@@ -63,6 +70,9 @@ export default function App() {
   const [backTo, setBackTo] = useState<Page | null>(null);
   const [capital, setCapitalState] = useState<number | null>(() => { const v = localStorage.getItem("qd_capital"); return v === null ? 500000 : v === "" ? null : Number(v); });
   const setCapital = (c: number | null) => { setCapitalState(c); localStorage.setItem("qd_capital", c === null ? "" : String(c)); };
+  const [planIndex, setPlanIndexState] = useState<string>(() => localStorage.getItem("qd_index") ?? "NIFTY");
+  const setPlanIndex = (c: string) => { setPlanIndexState(c); localStorage.setItem("qd_index", c); };
+  const quotes = useIndexQuotes();
   const scrollAt = useRef(0);
   const { status, socketUp } = useMarket(null);
   const [, tick] = useState(0);
@@ -92,7 +102,7 @@ export default function App() {
   };
 
   return (
-    <Ctx.Provider value={{ status, go, planRange, setPlanRange, builderLegs, setBuilderLegs, backTo, mapToBuilder, builderMeta, goBack, capital, setCapital }}>
+    <Ctx.Provider value={{ status, quotes, planIndex, setPlanIndex, go, planRange, setPlanRange, builderLegs, setBuilderLegs, backTo, mapToBuilder, builderMeta, goBack, capital, setCapital }}>
       <div className="flex min-h-full">
         {/* left rail: icon over label, active item = soft pill (Sahi) */}
         <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[var(--line)] bg-[var(--page)] px-1 py-1 md:inset-y-0 md:right-auto md:w-[76px] md:flex-col md:items-center md:justify-start md:gap-2 md:border-r-0 md:px-0 md:py-4">
@@ -113,6 +123,7 @@ export default function App() {
         </nav>
         <div className="flex min-h-full min-w-0 flex-1 flex-col pb-16 md:pb-0 md:pl-[76px]">
         <header className="sticky top-0 z-20 bg-[var(--page)]/90 backdrop-blur-xl">
+          <div className="border-b border-[var(--line)] px-5"><Ticker quotes={quotes} active={planIndex} onPick={(c) => { setPlanIndex(c); go("plan"); }} /></div>
           <div className="mx-auto flex max-w-[1500px] items-center gap-3 px-5 py-3">
             <span className="text-[15px] font-medium">{PAGES.find((x) => x.id === page)?.label}</span>
             <div className="ml-auto flex items-center gap-3 text-sm">
@@ -140,6 +151,7 @@ export default function App() {
         </header>
         <CommandPalette items={[
           ...PAGES.map((p, i) => ({ id: p.id, group: "Go to", label: p.label, hint: p.hint, shortcut: String(i + 1), icon: <p.icon className="size-4" />, run: () => go(p.id) })),
+          ...quotes.map((q) => ({ id: `idx-${q.code}`, group: "Plan for index", label: `Plan ${q.code}`, hint: q.name, run: () => { setPlanIndex(q.code); go("plan"); } })),
           { id: "theme", group: "Actions", label: theme === "dark" ? "Switch to light theme" : "Switch to dark theme", icon: theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />, run: () => setTheme(theme === "dark" ? "light" : "dark") },
         ]} />
         <Toaster theme={theme === "dark" ? "dark" : "light"} position="bottom-right" />

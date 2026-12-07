@@ -11,6 +11,7 @@ from app.adapters.ibkr import IBKRAdapter
 from app.adapters.mock import MockAdapter
 from app.adapters.replay import ReplayAdapter
 from app.core.config import Settings, get_settings
+from app.core.indices import get_index
 from app.core.models import CostConfig, DataStatus, OptionChain
 from app.db.models import AuditLog, Setting
 from app.db.session import SessionLocal
@@ -59,8 +60,8 @@ class MarketService:
     def __init__(self, settings: Settings):
         self.settings = settings
         self.adapter: MarketDataAdapter = self._make(settings.data_source, settings)
-        self._cache: dict[date, tuple[OptionChain, float]] = {}
-        self._locks: dict[date, asyncio.Lock] = {}
+        self._cache: dict[tuple[str, date], tuple[OptionChain, float]] = {}
+        self._locks: dict[tuple[str, date], asyncio.Lock] = {}
         self._lock = asyncio.Lock()
 
     @staticmethod
@@ -77,6 +78,11 @@ class MarketService:
     @property
     def lot_size(self) -> int:
         return getattr(self.adapter, "lot_size", self.settings.lot_size)
+
+    def lot_for(self, underlying: str) -> int:
+        """Lot size for an index: the adapter's own value for NIFTY, the registry default otherwise."""
+        spec = get_index(underlying)
+        return self.lot_size if spec.code == "NIFTY" else spec.lot_size
 
     async def switch(self, source: str, overrides: dict | None = None) -> AdapterStatus:
         async with self._lock:
@@ -96,28 +102,29 @@ class MarketService:
         self._cache.clear()
         audit("broker.disconnect", adapter=self.adapter.name)
 
-    async def chain(self, expiry: date, max_age: float = 2.0) -> OptionChain:
+    async def chain(self, expiry: date, max_age: float = 2.0, underlying: str = "NIFTY") -> OptionChain:
+        key = (underlying.upper(), expiry)
         now = asyncio.get_event_loop().time()
-        hit = self._cache.get(expiry)
+        hit = self._cache.get(key)
         if hit and now - hit[1] < max_age:
             return hit[0]
         # one fetch per expiry at a time: IBKR streams a single expiry, so concurrent callers share the result
-        lock = self._locks.setdefault(expiry, asyncio.Lock())
+        lock = self._locks.setdefault(key, asyncio.Lock())
         async with lock:
             now = asyncio.get_event_loop().time()
-            hit = self._cache.get(expiry)
+            hit = self._cache.get(key)
             if hit and now - hit[1] < max_age:
                 return hit[0]
-            ch = await self.adapter.get_chain(expiry)
-            self._cache[expiry] = (ch, asyncio.get_event_loop().time())
+            ch = await self.adapter.get_chain(expiry, underlying)
+            self._cache[key] = (ch, asyncio.get_event_loop().time())
             return ch
 
-    async def chains(self, expiries: list[date]) -> dict[date, OptionChain]:
+    async def chains(self, expiries: list[date], underlying: str = "NIFTY") -> dict[date, OptionChain]:
         """IBKR streams one expiry at a time (market-data line limit), so expiries are fetched sequentially
         and each chain is a snapshot at its own `as_of` time."""
         out = {}
         for e in expiries:
-            out[e] = await self.chain(e, max_age=30.0 if self.adapter.name != "ibkr" else 5.0)
+            out[e] = await self.chain(e, max_age=30.0 if self.adapter.name != "ibkr" else 5.0, underlying=underlying)
         return out
 
 

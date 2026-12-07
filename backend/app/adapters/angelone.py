@@ -25,11 +25,14 @@ class AngelOneAdapter(MarketDataAdapter):
     async def status(self) -> AdapterStatus:
         return await self.connect()
 
-    async def get_spot(self):
+    async def get_spot(self, underlying: str = "NIFTY"):
+        self.require_nifty(underlying)
         return None, DataStatus.UNAVAILABLE, None
 
-    async def get_expiries(self):
+    async def get_expiries(self, underlying: str = "NIFTY"):
+        self.require_nifty(underlying)
         return []
 
-    async def get_chain(self, expiry):
+    async def get_chain(self, expiry, underlying: str = "NIFTY"):
+        self.require_nifty(underlying)
         raise NotImplementedError("Angel One adapter not implemented yet")

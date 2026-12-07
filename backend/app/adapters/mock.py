@@ -11,6 +11,7 @@ import random
 from datetime import date, datetime, timedelta
 
 from app.adapters.base import AdapterStatus, HistoryBar, MarketDataAdapter
+from app.core.indices import IndexSpec, get_index
 from app.core.models import DataStatus, OptionChain, OptionQuote
 from app.engine.bs import bs_price
 from app.engine.payoff import IST, years_to_expiry
@@ -20,16 +21,38 @@ def _round_tick(x: float, tick: float = 0.05) -> float:
     return round(round(x / tick) * tick, 2)
 
 
-def nifty_weekly_expiries(today: date, n: int = 6, weekday: int = 1) -> list[date]:
-    """NIFTY weekly options expire on Tuesday (weekday=1) since Sep-2025. Holidays not modelled in mock."""
-    d = today
-    out = []
+def _last_weekday_of_month(year: int, month: int, weekday: int) -> date:
+    d = date(year + (month == 12), month % 12 + 1, 1) - timedelta(days=1)
+    while d.weekday() != weekday:
+        d -= timedelta(days=1)
+    return d
+
+
+def expiries_for(spec: IndexSpec, today: date, n: int = 6) -> list[date]:
+    """Weekly indexes: next `n` expiry weekdays. Monthly-only indexes: next `n` last-weekday-of-month dates.
+    Holidays are not modelled in the mock. An expiry day that is already past 15:30 IST is skipped."""
     now = datetime.now(IST)
+    closed_today = now.hour * 60 + now.minute > 15 * 60 + 30
+    out: list[date] = []
+    if spec.weekly:
+        d = today
+        while len(out) < n:
+            if d.weekday() == spec.expiry_weekday and not (d == now.date() and closed_today):
+                out.append(d)
+            d += timedelta(days=1)
+        return out
+    y, m = today.year, today.month
     while len(out) < n:
-        if d.weekday() == weekday and not (d == now.date() and now.hour * 60 + now.minute > 15 * 60 + 30):
+        d = _last_weekday_of_month(y, m, spec.expiry_weekday)
+        if d > today or (d == today and not closed_today):
             out.append(d)
-        d += timedelta(days=1)
+        y, m = y + (m == 12), m % 12 + 1
     return out
+
+
+def nifty_weekly_expiries(today: date, n: int = 6, weekday: int = 1) -> list[date]:
+    """NIFTY weekly options expire on Tuesday (weekday=1) since Sep-2025."""
+    return expiries_for(get_index("NIFTY"), today, n)
 
 
 class MockAdapter(MarketDataAdapter):
@@ -45,11 +68,31 @@ class MockAdapter(MarketDataAdapter):
         self.frozen = frozen  # tests use frozen=True for deterministic prices
         self.connected = False
 
-    def _spot(self) -> float:
+    def _spec(self, underlying: str) -> tuple[IndexSpec, float, int, float]:
+        """(spec, base level, lot size, strike step). NIFTY keeps the configured values; others use the registry."""
+        spec = get_index(underlying)
+        if spec.code == "NIFTY":
+            return spec, self.base_spot, self.lot_size, self.step
+        return spec, spec.mock_spot, spec.lot_size, spec.strike_step
+
+    def _spot(self, underlying: str = "NIFTY") -> float:
+        _, base, _, _ = self._spec(underlying)
         if self.frozen:
-            return self.base_spot
+            return base
         t = datetime.now(IST).timestamp()
-        return round(self.base_spot * (1 + 0.002 * math.sin(t / 300.0) + 0.0005 * math.sin(t / 17.0)), 2)
+        ph = (sum(map(ord, underlying)) % 7) * 31.0     # different wiggle per index
+        return round(base * (1 + 0.002 * math.sin((t + ph) / 300.0) + 0.0005 * math.sin((t + ph) / 17.0)), 2)
+
+    async def get_index_quotes(self) -> list[dict]:
+        out = []
+        for code, spec in __import__("app.core.indices", fromlist=["INDICES"]).INDICES.items():
+            px = self._spot(code)
+            _, base, _, _ = self._spec(code)
+            prev = round(base * 0.9965, 2)               # synthetic previous close
+            out.append({"code": code, "name": spec.name, "spot": px, "prev_close": prev,
+                        "change": round(px - prev, 2), "change_pct": round((px / prev - 1) * 100, 2),
+                        "status": DataStatus.MOCK.value, "updated_at": datetime.now(IST).isoformat()})
+        return out
 
     async def connect(self) -> AdapterStatus:
         self.connected = True
@@ -63,26 +106,27 @@ class MockAdapter(MarketDataAdapter):
                              message="MOCK data - synthetic, not market prices", spot=self._spot(),
                              spot_updated_at=datetime.now(IST), market_data_type="synthetic")
 
-    async def get_spot(self):
-        return self._spot(), DataStatus.MOCK, datetime.now(IST)
+    async def get_spot(self, underlying: str = "NIFTY"):
+        return self._spot(underlying), DataStatus.MOCK, datetime.now(IST)
 
-    async def get_expiries(self) -> list[date]:
-        return nifty_weekly_expiries(datetime.now(IST).date())
+    async def get_expiries(self, underlying: str = "NIFTY") -> list[date]:
+        return expiries_for(get_index(underlying), datetime.now(IST).date())
 
     def iv_for(self, strike: float, spot: float, T: float) -> float:
         m = math.log(strike / spot)
         base = 0.115 + 0.01 * min(T * 12, 1.0)
         return max(base - 0.25 * m + 1.8 * m * m, 0.06)
 
-    async def get_chain(self, expiry: date) -> OptionChain:
-        spot = self._spot()
+    async def get_chain(self, expiry: date, underlying: str = "NIFTY") -> OptionChain:
+        spec, _, lot_size, step = self._spec(underlying)
+        spot = self._spot(underlying)
         now = datetime.now(IST)
         T = max(years_to_expiry(expiry, now), 1.0 / (365 * 24))
         rnd = random.Random(f"{self.seed}-{expiry}")
-        atm = round(spot / self.step) * self.step
+        atm = round(spot / step) * step
         quotes = []
         for k in range(-60, 61):
-            strike = atm + k * self.step
+            strike = atm + k * step
             for right in ("C", "P"):
                 iv = self.iv_for(strike, spot, T)
                 theo = float(bs_price(spot, strike, T, self.r, iv, right))
@@ -98,12 +142,12 @@ class MockAdapter(MarketDataAdapter):
                     expiry=expiry, strike=strike, right=right,
                     bid=None if no_book or bid <= 0 else bid, ask=None if no_book else ask,
                     ltp=_round_tick(theo * (1 + 0.01 * (rnd.random() - 0.5))),
-                    bid_size=float(rnd.randint(1, 40) * self.lot_size), ask_size=float(rnd.randint(1, 40) * self.lot_size),
+                    bid_size=float(rnd.randint(1, 40) * lot_size), ask_size=float(rnd.randint(1, 40) * lot_size),
                     volume=float(int(oi * 3 * rnd.random())), open_interest=float(int(oi)),
                     iv=round(iv, 4), updated_at=now, status=DataStatus.MOCK,
                 ))
-        return OptionChain(underlying="NIFTY", spot=spot, spot_status=DataStatus.MOCK, spot_updated_at=now,
-                           expiry=expiry, lot_size=self.lot_size, quotes=quotes, source="mock",
+        return OptionChain(underlying=spec.code, spot=spot, spot_status=DataStatus.MOCK, spot_updated_at=now,
+                           expiry=expiry, lot_size=lot_size, quotes=quotes, source="mock",
                            status=DataStatus.MOCK, as_of=now,
                            notes=["MOCK: synthetic Black-Scholes prices with a volatility smile. Not market data."])
 

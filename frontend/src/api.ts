@@ -80,6 +80,7 @@ export interface Analysis {
   hedges?: Hedges;
   repairs?: Repairs;
   combos?: Analysis[];
+  underlying?: string;
 }
 
 export interface HedgeMetrics {
@@ -105,9 +106,14 @@ export interface OptimizeResult {
   stats: { candidates_validated: number; milp_solves: number; expiries_searched: string[]; seconds: number };
   reference_spot: number; spot_status: DataStatus; spot_updated_at: string | null; data_status: string[];
   chain_as_of: Record<string, string>; disclaimer: string;
+  underlying?: string; lot_size?: number;
 }
 
+export interface IndexInfo { code: string; name: string; exchange: string; lot_size: number; strike_step: number; weekly: boolean; expiry_weekday: number; available: boolean }
+export interface IndexQuote { code: string; name: string; spot: number; prev_close: number | null; change: number | null; change_pct: number | null; status: string; updated_at: string | null }
+
 export interface OptimizeRequest {
+  underlying: string; lot_size: number | null;
   down_pct: number; up_pct: number; target_profit: number; capital: number | null;
   max_lots_per_strike: number; limit_scope: "instrument" | "strike"; max_total_lots: number | null;
   max_legs: number; expiries: string[] | null; auto_expiries: number; risk_profile: string;
@@ -151,7 +157,9 @@ export const api = {
   status: () => req<AdapterStatus>("/api/broker/status"),
   connect: (body: Record<string, unknown>) => post<AdapterStatus>("/api/broker/connect", body),
   disconnect: () => post<AdapterStatus>("/api/broker/disconnect", {}),
-  expiries: () => req<{ expiries: string[] }>("/api/market/expiries"),
+  expiries: (underlying = "NIFTY") => req<{ expiries: string[] }>(`/api/market/expiries?underlying=${underlying}`),
+  indices: () => req<{ indices: IndexInfo[]; lot_size_note: string }>("/api/indices"),
+  indexQuotes: () => req<{ quotes: IndexQuote[] }>("/api/market/indices"),
   chain: (expiry: string) => req<OptionChain>(`/api/market/chain?expiry=${expiry}`),
   record: () => post<{ path: string; chains: number; recorded_at: string }>("/api/market/record", {}),
   evaluate: (body: Record<string, unknown>) => post<Analysis>("/api/strategy/evaluate", body),

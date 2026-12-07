@@ -177,7 +177,8 @@ class IBKRAdapter(MarketDataAdapter):
                      "errors": self.errors[-5:]},
         )
 
-    async def get_spot(self):
+    async def get_spot(self, underlying: str = "NIFTY"):
+        self.require_nifty(underlying)
         t = self.index_ticker
         if t is None:
             return None, DataStatus.UNAVAILABLE, None
@@ -188,7 +189,8 @@ class IBKRAdapter(MarketDataAdapter):
             st = DataStatus.FROZEN  # previous close (market closed / no live data)
         return px, (st if px else DataStatus.UNAVAILABLE), ts
 
-    async def get_expiries(self) -> list[date]:
+    async def get_expiries(self, underlying: str = "NIFTY") -> list[date]:
+        self.require_nifty(underlying)
         today = datetime.now(IST).date()
         return sorted(d for d in self.expiry_map if d >= today)
 
@@ -226,7 +228,8 @@ class IBKRAdapter(MarketDataAdapter):
         self.sub_expiry = expiry
         await asyncio.sleep(2.0)  # let the first ticks arrive
 
-    async def get_chain(self, expiry: date) -> OptionChain:
+    async def get_chain(self, expiry: date, underlying: str = "NIFTY") -> OptionChain:
+        self.require_nifty(underlying)
         await self.ensure_connected()
         if not self._is_connected():
             raise ConnectionError("Not connected to TWS.")

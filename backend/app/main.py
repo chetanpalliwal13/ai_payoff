@@ -20,6 +20,7 @@ from sqlalchemy import delete, select
 
 from app.adapters.replay import record_snapshot
 from app.core.config import get_settings
+from app.core.indices import INDICES, get_index
 from app.core.models import CostConfig, Leg, PriceBasis
 from app.db.models import AuditLog, HistoricalBar, SavedStrategy
 from app.db.session import SessionLocal, init_db
@@ -108,15 +109,36 @@ async def broker_disconnect():
 
 
 # ---------------------------------------------------------------- market data
+@app.get("/api/indices", dependencies=[api])
+async def indices():
+    """Supported underlyings with default lot size / strike step / expiry rule, and what the active source can serve."""
+    only_nifty = service().adapter.name != "mock"
+    return {"indices": [{"code": s.code, "name": s.name, "exchange": s.exchange, "lot_size": s.lot_size,
+                         "strike_step": s.strike_step, "weekly": s.weekly, "expiry_weekday": s.expiry_weekday,
+                         "available": (s.code == "NIFTY") or not only_nifty} for s in INDICES.values()],
+            "lot_size_note": "Default lot sizes change by exchange circular. Verify with your broker; override in Advanced."}
+
+
+@app.get("/api/market/indices", dependencies=[api])
+async def market_indices():
+    return {"quotes": await service().adapter.get_index_quotes()}
+
+
 @app.get("/api/market/spot", dependencies=[api])
-async def market_spot():
-    px, st, ts = await service().adapter.get_spot()
+async def market_spot(underlying: str = "NIFTY"):
+    try:
+        px, st, ts = await service().adapter.get_spot(underlying)
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from e
     return {"spot": px, "status": st, "updated_at": ts}
 
 
 @app.get("/api/market/expiries", dependencies=[api])
-async def market_expiries():
-    return {"expiries": await service().adapter.get_expiries()}
+async def market_expiries(underlying: str = "NIFTY"):
+    try:
+        return {"expiries": await service().adapter.get_expiries(underlying)}
+    except ValueError as e:
+        raise HTTPException(409, str(e)) from e
 
 
 @app.get("/api/market/chain", dependencies=[api])
@@ -337,22 +359,46 @@ async def payoff_curve(body: CurveIn):
 
 
 # ---------------------------------------------------------------- optimizer
+def _label_underlying(node, code: str):
+    """Engine text is written for NIFTY; relabel string values for another index and tag each analysis."""
+    if code == "NIFTY":
+        return node
+    if isinstance(node, str):
+        return node.replace("NIFTY", code)
+    if isinstance(node, list):
+        return [_label_underlying(x, code) for x in node]
+    if isinstance(node, dict):
+        out = {k: _label_underlying(v, code) for k, v in node.items()}
+        if "legs" in out and "min_profit_in_range" in out:
+            out["underlying"] = code
+        return out
+    return node
+
+
 @app.post("/api/optimize", dependencies=[api])
 async def run_optimize(req: OptimizeRequest):
     svc = service()
-    px, st, ts = await svc.adapter.get_spot()
-    if not px:
-        raise HTTPException(409, "No NIFTY spot price available. Check the data connection.")
-    if req.costs == CostConfig():
-        req.costs = get_costs()
-    exps = req.expiries or (await svc.adapter.get_expiries())[: req.auto_expiries]
     try:
-        chains = await svc.chains(exps)
+        spec = get_index(req.underlying)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    try:
+        px, st, ts = await svc.adapter.get_spot(spec.code)
+        if not px:
+            raise HTTPException(409, f"No {spec.code} spot price available. Check the data connection.")
+        if req.costs == CostConfig():
+            req.costs = get_costs()
+        exps = req.expiries or (await svc.adapter.get_expiries(spec.code))[: req.auto_expiries]
+        chains = await svc.chains(exps, spec.code)
     except (ValueError, ConnectionError, NotImplementedError) as e:
         raise HTTPException(409, str(e)) from e
+    lot = req.lot_size or svc.lot_for(spec.code)
     statuses = {c.status for c in chains.values()}
     data_status = "/".join(sorted(s.value for s in statuses)) or st.value
-    res = await asyncio.to_thread(optimize, chains, px, req, svc.lot_size, data_status)
+    res = await asyncio.to_thread(optimize, chains, px, req, lot, data_status)
+    res["underlying"] = spec.code
+    res["lot_size"] = lot
+    res["slots"] = _label_underlying(res["slots"], spec.code)
     res["reference_spot"] = px
     res["spot_status"] = st
     res["spot_updated_at"] = ts
