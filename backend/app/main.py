@@ -144,9 +144,9 @@ async def market_expiries(underlying: str = "NIFTY"):
 
 
 @app.get("/api/market/chain", dependencies=[api])
-async def market_chain(expiry: date):
+async def market_chain(expiry: date, underlying: str = "NIFTY"):
     try:
-        return await service().chain(expiry)
+        return await service().chain(expiry, underlying=get_index(underlying).code)
     except (ValueError, ConnectionError, NotImplementedError) as e:
         raise HTTPException(409, str(e)) from e
 
@@ -163,7 +163,7 @@ async def market_record(expiries: int = 3):
 
 
 @app.websocket("/ws/market")
-async def ws_market(ws: WebSocket, expiry: str | None = None, token: str | None = None):
+async def ws_market(ws: WebSocket, expiry: str | None = None, token: str | None = None, underlying: str = "NIFTY"):
     if settings.api_token and token != settings.api_token:
         await ws.close(code=4401)
         return
@@ -176,7 +176,7 @@ async def ws_market(ws: WebSocket, expiry: str | None = None, token: str | None 
     async def fetch_chain():
         nonlocal last_chain, last_err
         try:
-            ch = await service().chain(date.fromisoformat(expiry))
+            ch = await service().chain(date.fromisoformat(expiry), underlying=get_index(underlying).code)
             last_chain, last_err = ch.model_dump(mode="json"), None
         except Exception as e:  # noqa: BLE001
             last_err = str(e) or e.__class__.__name__
@@ -223,19 +223,21 @@ class EvaluateIn(BaseModel):
     stress_points: list[float] = Field(default_factory=list)
     costs: CostConfig | None = None
     light: bool = False     # background scoring: cached prices only, no hedge/repair search, never touches the live feed
+    underlying: str = "NIFTY"
 
 
-async def _price_legs(legs_in: list[LegIn], costs: CostConfig, cache_only: bool = False) -> tuple[list[Leg], list[str]]:
+async def _price_legs(legs_in: list[LegIn], costs: CostConfig, cache_only: bool = False, underlying: str = "NIFTY") -> tuple[list[Leg], list[str]]:
     svc = service()
+    und = underlying.upper()
     legs, notes = [], []
     for li in legs_in:
         q = None
         try:
             if cache_only:
-                hit = svc._cache.get(li.expiry)
+                hit = svc._cache.get((und, li.expiry))
                 ch = hit[0] if hit else None
             else:
-                ch = await svc.chain(li.expiry, max_age=5.0)
+                ch = await svc.chain(li.expiry, max_age=5.0, underlying=und)
             q = next((x for x in ch.quotes if x.strike == li.strike and x.right == li.right), None) if ch else None
         except Exception as e:  # noqa: BLE001
             notes.append(f"Could not load chain for {li.expiry}: {e}")
@@ -246,10 +248,10 @@ async def _price_legs(legs_in: list[LegIn], costs: CostConfig, cache_only: bool 
             if p is None:
                 # Strike outside the streamed chain (or no usable quote): price with Black-Scholes, labelled MODEL,
                 # instead of failing the whole analysis (e.g. a hedge leg mapped from a suggestion).
-                spot_px = (await svc.adapter.get_spot())[0]
+                spot_px = (await svc.adapter.get_spot(und))[0]
                 if not spot_px:
                     raise HTTPException(409, f"No quote for {li.strike:g} {li.right}E {li.expiry}; enter a manual price.")
-                ivs = [x.iv for x in (svc._cache.get(li.expiry)[0].quotes if svc._cache.get(li.expiry) else []) if x.iv]
+                ivs = [x.iv for x in (svc._cache.get((und, li.expiry))[0].quotes if svc._cache.get((und, li.expiry)) else []) if x.iv]
                 iv_ = float(sum(ivs) / len(ivs)) / (100.0 if ivs and sum(ivs) / len(ivs) > 3 else 1.0) if ivs else 0.13
                 mp = float(bs_price(spot_px, li.strike, years_to_expiry(li.expiry), settings.risk_free_rate, iv_, li.right))
                 mp = max(0.05, mp + (costs.slippage_per_unit if li.lots > 0 else -costs.slippage_per_unit))
@@ -269,14 +271,21 @@ async def _price_legs(legs_in: list[LegIn], costs: CostConfig, cache_only: bool 
 @app.post("/api/strategy/evaluate", dependencies=[api])
 async def strategy_evaluate(body: EvaluateIn):
     costs = body.costs or get_costs()
-    legs, notes = await _price_legs(body.legs, costs, cache_only=body.light)
+    try:
+        und = get_index(body.underlying).code
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    legs, notes = await _price_legs(body.legs, costs, cache_only=body.light, underlying=und)
     validate_legs(legs, body.max_lots_per_strike, body.limit_scope)
-    px, st, _ = await service().adapter.get_spot()
+    px, st, _ = await service().adapter.get_spot(und)
     ref = body.reference_spot or px
     if not ref:
         raise HTTPException(409, "No reference spot available; enter one.")
-    eng = PayoffEngine(legs, service().lot_size, costs, ref, settings.risk_free_rate)
+    lot = service().lot_for(und)
+    eng = PayoffEngine(legs, lot, costs, ref, settings.risk_free_rate)
     a = analyze(eng, ref, body.down_pct, body.up_pct, body.target_profit, body.stress_points, st.value)
+    a["underlying"] = und
+    a["lot_size"] = lot
     a["notes"] = notes
     a["priced_legs"] = [l.model_dump(mode="json") for l in legs]
     svc = service()
@@ -284,20 +293,20 @@ async def strategy_evaluate(body: EvaluateIn):
         return a
 
     def quote(expiry, strike, right):
-        hit = svc._cache.get(expiry)
+        hit = svc._cache.get((und, expiry))
         q = next((x for x in hit[0].quotes if x.strike == strike and x.right == right), None) if hit else None
         return execution_price(+1, q.bid, q.ask, q.ltp, costs.slippage_per_unit) if q else None
 
-    a["hedges"] = suggest_hedges(legs, svc.lot_size, costs, ref, body.down_pct, body.up_pct, quote,
+    a["hedges"] = suggest_hedges(legs, lot, costs, ref, body.down_pct, body.up_pct, quote,
                                  body.max_lots_per_strike or 3)
 
     def side_quote(expiry, strike, right, sign):
-        hit = svc._cache.get(expiry)
+        hit = svc._cache.get((und, expiry))
         q = next((x for x in hit[0].quotes if x.strike == strike and x.right == right), None) if hit else None
         return execution_price(sign, q.bid, q.ask, q.ltp, costs.slippage_per_unit) if q else None
 
-    a["repairs"] = suggest_repairs(legs, svc.lot_size, costs, ref, body.down_pct, body.up_pct, body.target_profit,
-                                   side_quote if svc._cache.get(min(l.expiry for l in legs)) else None,
+    a["repairs"] = suggest_repairs(legs, lot, costs, ref, body.down_pct, body.up_pct, body.target_profit,
+                                   side_quote if svc._cache.get((und, min(l.expiry for l in legs))) else None,
                                    body.max_lots_per_strike or 3, levels=stress_levels(body.down_pct, body.up_pct, body.stress_points))
     return a
 

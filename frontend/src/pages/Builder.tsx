@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, summaryOf, type Analysis, type LegIn, type OptionQuote, type Right } from "../api";
+import { api, summaryOf, type Analysis, type IndexInfo, type IndexQuote, type LegIn, type OptionChain, type OptionQuote, type Right } from "../api";
 import { useApp } from "../App";
 import VersionHistory from "../components/VersionHistory";
 import AllLegsLots from "../components/AllLegsLots";
@@ -17,7 +17,7 @@ import { cn } from "@/lib/utils";
 const fmt = (x: number | null | undefined, d = 2) => (x === null || x === undefined ? "—" : x.toFixed(d));
 const fmtOI = (x: number | null) => (x === null ? "—" : x >= 1e5 ? `${(x / 1e5).toFixed(1)}L` : x.toLocaleString("en-IN"));
 
-interface BState { legs: LegIn[]; down: number; up: number; target: number | null; maxLots: number; manual?: string[] }
+interface BState { legs: LegIn[]; down: number; up: number; target: number | null; maxLots: number; manual?: string[]; underlying?: string }
 const BUY_CLS = "bg-[var(--accent-soft)] text-[var(--accent)]";
 const SELL_CLS = "bg-[var(--bad-fill)] text-[var(--bad-ink)]";
 const legKey = (l: { expiry: string; strike: number; right: string }) => `${l.expiry}|${l.strike}|${l.right}`;
@@ -30,14 +30,76 @@ const normB = (st: BState): BState => ({ ...st, manual: st.manual ?? [] });
 const fetchB = (st: BState) => {
   const today = new Date().toISOString().slice(0, 10);
   if (!st.legs.length || st.legs.some((l) => l.expiry < today)) return Promise.resolve(null);   // expired: nothing to price
-  return api.evaluate({ legs: st.legs, down_pct: st.down, up_pct: st.up, target_profit: st.target, max_lots_per_strike: st.maxLots, light: true }).then(summaryOf);
+  return api.evaluate({ legs: st.legs, down_pct: st.down, up_pct: st.up, target_profit: st.target, max_lots_per_strike: st.maxLots, light: true, underlying: st.underlying ?? "NIFTY" }).then(summaryOf);
 };
 
+const mid = (q?: OptionQuote) => (!q ? null : q.bid && q.ask ? (q.bid + q.ask) / 2 : q.ltp ?? null);
+
+/** Quick read of the loaded expiry: ATM IV, the straddle's implied move, put/call OI ratio and the biggest OI strikes. */
+function chainStats(chain: OptionChain | null, spot: number | null) {
+  if (!chain || !spot || !chain.quotes.length) return null;
+  const ks = [...new Set(chain.quotes.map((q) => q.strike))];
+  const atm = ks.reduce((b, k) => (Math.abs(k - spot) < Math.abs(b - spot) ? k : b), ks[0]);
+  const c = chain.quotes.find((q) => q.strike === atm && q.right === "C"), p = chain.quotes.find((q) => q.strike === atm && q.right === "P");
+  const sc = mid(c), sp = mid(p);
+  const straddle = sc !== null && sp !== null ? sc + sp : null;
+  const ivs = [c?.iv, p?.iv].filter((x): x is number => !!x);
+  const sum = (r: Right) => chain.quotes.filter((q) => q.right === r).reduce((a, q) => a + (q.open_interest ?? 0), 0);
+  const top = (r: Right) => chain.quotes.filter((q) => q.right === r && q.open_interest).sort((a, b) => (b.open_interest ?? 0) - (a.open_interest ?? 0))[0]?.strike ?? null;
+  return {
+    atm, straddle, movePct: straddle !== null ? (straddle / spot) * 100 : null,
+    iv: ivs.length ? (ivs.reduce((a, b) => a + b, 0) / ivs.length) * 100 : null,
+    pcr: sum("C") ? sum("P") / sum("C") : null, callWall: top("C"), putWall: top("P"),
+  };
+}
+
+function IndexBar({ infos, quotes, value, onChange, chain, spot, info }: {
+  infos: IndexInfo[]; quotes: IndexQuote[]; value: string; onChange: (c: string) => void; chain: OptionChain | null; spot: number | null; info?: IndexInfo;
+}) {
+  const st = chainStats(chain, spot);
+  const cell = (label: string, v: string, sub?: string) => (
+    <div className="px-4 py-3 sm:px-5"><div className="t-caption">{label}</div><div className="num t-title">{v}</div>{sub && <div className="t-caption">{sub}</div>}</div>
+  );
+  return (
+    <div className="card overflow-hidden">
+      <div className="no-scrollbar flex gap-1.5 overflow-x-auto p-2" role="radiogroup" aria-label="Index">
+        {quotes.map((q) => {
+          const on = q.code === value;
+          const inf = infos.find((i) => i.code === q.code);
+          const off = inf ? !inf.available : false;
+          const up = (q.change_pct ?? 0) >= 0;
+          return (
+            <button key={q.code} role="radio" aria-checked={on} disabled={off} onClick={() => onChange(q.code)} title={off ? inf?.unavailable_reason : q.name}
+              className={cn("flex min-w-[8.5rem] shrink-0 flex-col items-start rounded-xl px-3.5 py-2.5 text-left transition-colors disabled:cursor-not-allowed disabled:opacity-40",
+                on ? "bg-[var(--accent-soft)] shadow-[inset_0_0_0_1.5px_var(--accent)]" : "hover:bg-[var(--surface-2)]")}>
+              <span className={cn("text-[13px] font-semibold", on && "text-[var(--accent)]")}>{q.code}</span>
+              <span className="num text-[15px] font-medium">{lvl(q.spot)}</span>
+              {q.change_pct !== null && <span className={cn("num text-xs font-medium", up ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{up ? "+" : "−"}{Math.abs(q.change_pct).toFixed(2)}%</span>}
+            </button>
+          );
+        })}
+      </div>
+      <div className="grid grid-cols-2 divide-x divide-y divide-[var(--line)] border-t border-[var(--line)] sm:grid-cols-3 sm:divide-y-0 lg:grid-cols-6">
+        {cell("Lot size", String(chain?.lot_size ?? info?.lot_size ?? "—"), info ? `strike step ${info.strike_step}` : undefined)}
+        {cell("ATM implied vol", st?.iv ? `${st.iv.toFixed(1)}%` : "—", st ? `strike ${st.atm}` : undefined)}
+        {cell("Implied move", st?.movePct ? `±${st.movePct.toFixed(2)}%` : "—", st?.straddle ? `ATM straddle ₹${st.straddle.toFixed(0)}` : undefined)}
+        {cell("Put/call OI", st?.pcr ? st.pcr.toFixed(2) : "—", st?.pcr ? (st.pcr > 1.1 ? "more puts written" : st.pcr < 0.9 ? "more calls written" : "balanced") : undefined)}
+        {cell("Call OI wall", st?.callWall ? String(st.callWall) : "—", "most open interest above")}
+        {cell("Put OI wall", st?.putWall ? String(st.putWall) : "—", "most open interest below")}
+      </div>
+    </div>
+  );
+}
+
 export default function Builder() {
-  const { builderLegs, setBuilderLegs, builderMeta, backTo, goBack, capital, setCapital } = useApp();
+  const { builderLegs, setBuilderLegs, builderMeta, backTo, goBack, capital, setCapital, planIndex, quotes } = useApp();
+  const [index, setIndexState] = useState<string>(() => localStorage.getItem("qd_live_index") ?? planIndex);
+  const [infos, setInfos] = useState<IndexInfo[]>([]);
   const [expiries, setExpiries] = useState<string[]>([]);
   const [expiry, setExpiry] = useState<string | null>(null);
-  const { chain, chainError, status } = useMarket(expiry);
+  const { chain: chainRaw, chainError, status } = useMarket(expiry, index);
+  const chain = chainRaw && chainRaw.underlying === index ? chainRaw : null;
+  const info = infos.find((i) => i.code === index);
   const [legs, setLegs] = useState<LegIn[]>([]);
   const [maxLots, setMaxLots] = useState(3);
   const [down, setDown] = useState(-2);
@@ -54,13 +116,20 @@ export default function Builder() {
   const ver = useVersions<BState>("qd_versions_build", fetchB, normB);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const adoptIndex = (c: string) => { setIndexState(c); localStorage.setItem("qd_live_index", c); };
+  /** switching index starts a fresh strategy: legs from another index must never be priced against this chain */
+  const switchIndex = (c: string) => {
+    if (c === index) return;
+    adoptIndex(c); setLegs([]); setManual([]); setAnalysis(null); setExpiry(null); setExpiries([]); setErr(null);
+  };
+  useEffect(() => { api.indices().then((r) => setInfos(r.indices)).catch(() => undefined); }, []);
 
   useEffect(() => {
-    api.expiries().then((e) => { setExpiries(e.expiries); setExpiry((x) => x ?? e.expiries[0] ?? null); }).catch((e) => setErr(String(e.message)));
-  }, [status?.adapter]);
+    api.expiries(index).then((e) => { setExpiries(e.expiries); setExpiry((x) => x ?? e.expiries[0] ?? null); setErr(null); }).catch((e) => setErr(String(e.message)));
+  }, [status?.adapter, index]);
   // coming back later: continue from the state that was shown last
   useEffect(() => {
-    if (!builderLegs && ver.current) { const st = ver.current.state; setLegs(st.legs); setDown(st.down); setUp(st.up); setTarget(st.target); setMaxLots(st.maxLots); setManual(st.manual ?? []); if (st.legs[0]) setExpiry(st.legs[0].expiry); }
+    if (!builderLegs && ver.current) { const st = ver.current.state; setLegs(st.legs); setDown(st.down); setUp(st.up); setTarget(st.target); setMaxLots(st.maxLots); setManual(st.manual ?? []); adoptIndex(st.underlying ?? "NIFTY"); if (st.legs[0]) setExpiry(st.legs[0].expiry); }
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
@@ -73,13 +142,13 @@ export default function Builder() {
       if (m.appliedLabel) ver.setNote(m.appliedLabel);
       if (m.params) { setDown(m.params.down); setUp(m.params.up); setTarget(m.params.target); }
     }
-    setManual([]); setLegs(builderLegs); setMaxLots((x) => Math.max(m?.params?.maxLots ?? x, lots));
+    adoptIndex(planIndex); setManual([]); setLegs(builderLegs); setMaxLots((x) => Math.max(m?.params?.maxLots ?? x, lots));
     if (builderLegs[0]) setExpiry(builderLegs[0].expiry);
     setBuilderLegs(null);
   }, [builderLegs, setBuilderLegs]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // snapshot every settled change (legs or any parameter)
-  const bstate: BState = { legs, down, up, target, maxLots, manual };
+  const bstate: BState = { legs, down, up, target, maxLots, manual, underlying: index };
   useEffect(() => {
     if (!legs.length && !ver.items.length) return;
     const t = setTimeout(() => ver.commit(bstate, describeB), 600);
@@ -92,6 +161,7 @@ export default function Builder() {
   const restore = (id: number) => {
     const st = ver.restore(id);
     if (!st) return;
+    adoptIndex(st.underlying ?? "NIFTY");
     setLegs(st.legs); setDown(st.down); setUp(st.up); setTarget(st.target); setMaxLots(st.maxLots); setManual(st.manual ?? []);
     if (st.legs[0]) setExpiry(st.legs[0].expiry);
   };
@@ -107,16 +177,16 @@ export default function Builder() {
     let cancel = false;
     setBusy(true);
     const t = setTimeout(() => {
-      api.evaluate({ legs, down_pct: down, up_pct: up, target_profit: target, max_lots_per_strike: maxLots })
+      api.evaluate({ legs, down_pct: down, up_pct: up, target_profit: target, max_lots_per_strike: maxLots, underlying: index })
         .then((a) => { if (!cancel) { setAnalysis(a); setAnalysisKey(JSON.stringify({ legs, down, up, target, maxLots, manual })); setOkAt(Date.now()); setErr(null); } })
         .catch((e) => !cancel && setErr(String(e.message)))
         .finally(() => !cancel && setBusy(false));
     }, force.current ? 0 : 350);
     force.current = false;
     return () => { cancel = true; clearTimeout(t); };
-  }, [JSON.stringify(legs), down, up, target, maxLots, tick, JSON.stringify(manual)]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [JSON.stringify(legs), down, up, target, maxLots, tick, JSON.stringify(manual), index]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const spot = chain?.spot ?? status?.spot ?? null;
+  const spot = chain?.spot ?? quotes.find((x) => x.code === index)?.spot ?? (index === "NIFTY" ? status?.spot : null) ?? null;
   const strikes = useMemo(() => {
     if (!chain) return [];
     const all = [...new Set(chain.quotes.map((q) => q.strike))].sort((a, b) => a - b);
@@ -145,7 +215,7 @@ export default function Builder() {
   const template = (name: string) => {
     const t = templateByName(name);
     if (!t || !expiry || !atmStrike) return;
-    const s = 50;
+    const s = info?.strike_step ?? 50;
     setLegs(t.legs.map(([o, r, side]) => ({ expiry, strike: atmStrike + o * s, right: r, lots: side === "BUY" ? 1 : -1 })));
   };
 
@@ -187,11 +257,12 @@ export default function Builder() {
         <span className="text-sm text-[var(--ink-2)]">All legs of the chosen suggestion are loaded below. Adjust them freely, or go back to your 5 strategies.</span>
       </div>
     )}
+    <IndexBar infos={infos} quotes={quotes} value={index} onChange={switchIndex} chain={chain} spot={spot} info={info} />
     <div className="grid gap-5 xl:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-4">
         <Card className="flex flex-1 flex-col" bodyClassName="flex min-h-0 flex-1 flex-col"
           title={<span className="flex items-center gap-2">Option chain <DataBadge status={chain?.status} /></span>}
-          right={<span className="num t-caption">NIFTY {lvl(spot)} · lot {chain?.lot_size ?? "—"} · {ago(chain?.as_of)}</span>}
+          right={<span className="num t-caption">{index} {lvl(spot)} · lot {chain?.lot_size ?? "—"} · {ago(chain?.as_of)}</span>}
         >
           <div className="no-scrollbar -mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Expiry">
             {expiries.slice(0, 8).map((e) => (

@@ -160,7 +160,7 @@ export const api = {
   expiries: (underlying = "NIFTY") => req<{ expiries: string[] }>(`/api/market/expiries?underlying=${underlying}`),
   indices: () => req<{ indices: IndexInfo[]; lot_size_note: string }>("/api/indices"),
   indexQuotes: () => req<{ quotes: IndexQuote[] }>("/api/market/indices"),
-  chain: (expiry: string) => req<OptionChain>(`/api/market/chain?expiry=${expiry}`),
+  chain: (expiry: string, underlying = "NIFTY") => req<OptionChain>(`/api/market/chain?expiry=${expiry}&underlying=${underlying}`),
   record: () => post<{ path: string; chains: number; recorded_at: string }>("/api/market/record", {}),
   evaluate: (body: Record<string, unknown>) => post<Analysis>("/api/strategy/evaluate", body),
   analyzeStatic: (body: Record<string, unknown>) => post<Analysis>("/api/strategy/analyze", body),
