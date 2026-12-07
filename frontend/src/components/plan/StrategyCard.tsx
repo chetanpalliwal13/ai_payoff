@@ -1,5 +1,5 @@
 import { useId } from "react";
-import { Star } from "lucide-react";
+import { Check, Star } from "lucide-react";
 import type { Analysis } from "../../api";
 import { fmtDate, inr } from "../../lib/format";
 import { cn } from "@/lib/utils";
@@ -48,7 +48,7 @@ interface Props {
 export default function StrategyCard({ rank, a, title, emptyReason, best, selected, onClick }: Props) {
   if (!a) {
     return (
-      <div className="flex min-h-[15rem] flex-col gap-2 rounded-2xl bg-[var(--surface)] p-4 opacity-70">
+      <div className="flex min-h-[19rem] flex-col gap-2 rounded-2xl bg-[var(--surface)] p-4 opacity-70">
         <span className="flex size-6 items-center justify-center rounded-full bg-[var(--surface-2)] text-xs font-semibold text-[var(--ink-2)]">{rank}</span>
         <div className="text-sm font-semibold">{title}</div>
         <p className="text-xs leading-relaxed text-[var(--ink-2)]">{emptyReason}</p>
@@ -56,28 +56,33 @@ export default function StrategyCard({ rank, a, title, emptyReason, best, select
     );
   }
   const loss = a.max_loss_unlimited ? "Unlimited" : a.max_loss === null ? "—" : inr(a.max_loss);
+  const ok = a.min_profit_in_range >= 0;
   return (
     <button onClick={onClick} aria-pressed={selected}
-      className={cn("group relative flex min-w-0 flex-col gap-3 rounded-2xl p-4 text-left transition-colors duration-150",
-        selected ? "bg-[var(--surface-2)] ring-2 ring-[var(--ink)]" : "bg-[var(--surface)] hover:bg-[var(--surface-2)]")}>
-      <div className="flex items-center justify-between gap-2">
-        <span className={cn("flex size-6 items-center justify-center rounded-full text-xs font-bold", a.naked ? "bg-[var(--bad)] text-white" : "bg-[var(--ink)] text-[var(--page)]")}>{rank}</span>
-        {best && <span className="flex items-center gap-1 rounded-full bg-[var(--good-fill)] px-2 py-0.5 text-[11px] font-semibold text-[var(--good-ink)]"><Star className="size-3 fill-current" /> Best on risk</span>}
-        {a.naked && <span className="rounded-full bg-[var(--bad-fill)] px-2 py-0.5 text-[11px] font-semibold text-[var(--bad-ink)]">High risk</span>}
-        {!best && !a.naked && <span className="text-[11px] text-[var(--ink-2)]">Defined risk</span>}
+      className={cn("group relative flex min-h-[19rem] min-w-0 flex-col overflow-hidden rounded-2xl text-left transition-[background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]",
+        selected ? "bg-[var(--surface)] shadow-lg ring-2 ring-[var(--ink)]" : "bg-[var(--surface)] ring-1 ring-[var(--line)] hover:bg-[var(--surface-2)]")}>
+      <div className={cn("flex items-center justify-between gap-2 px-4 py-1.5 text-[11px] font-semibold", best ? "bg-[var(--good-fill)] text-[var(--good-ink)]" : "bg-[var(--surface-2)] text-[var(--ink-2)]")}>
+        <span className="flex items-center gap-1">{best ? <><Star className="size-3 fill-current" /> Best on risk</> : `Strategy ${rank}`}</span>
+        {selected && <span className="flex items-center gap-1 text-[var(--ink)]"><Check className="size-3" /> Open below</span>}
       </div>
-      <div className="min-w-0">
-        <div className="truncate text-[15px] font-semibold tracking-tight">{a.name}</div>
-        <div className="num truncate text-xs text-[var(--ink-2)]">{a.expiries.map(fmtDate).join(" · ")} · {a.legs.length} legs</div>
-      </div>
-      <PayoffSpark a={a} />
-      <div>
-        <div className="text-[11px] text-[var(--ink-2)]">Min profit in range</div>
-        <div className={cn("num-hero text-2xl font-semibold", a.min_profit_in_range >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{inr(a.min_profit_in_range)}</div>
-      </div>
-      <div className="num grid grid-cols-2 gap-2 pt-1 text-xs">
-        <div><div className="text-[var(--ink-2)]">Max loss</div><div className="font-medium text-[var(--bad-ink)]">{loss}</div></div>
-        <div><div className="text-[var(--ink-2)]">Margin</div><div className="font-medium">{inr(a.margin.estimate)}</div></div>
+      <div className="flex flex-1 flex-col gap-3 p-4">
+        <div className="flex items-start justify-between gap-2">
+          <div className="min-w-0">
+            <div className="break-words text-base font-semibold leading-snug tracking-tight">{a.name}</div>
+            <div className="num mt-0.5 text-xs text-[var(--ink-2)]">{a.expiries.map(fmtDate).join(" · ")} · {a.legs.length} legs</div>
+          </div>
+          <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", a.naked ? "bg-[var(--bad-fill)] text-[var(--bad-ink)]" : "bg-[var(--good-fill)] text-[var(--good-ink)]")}>{a.naked ? "High risk" : "Defined risk"}</span>
+        </div>
+        <PayoffSpark a={a} className="h-20" />
+        <div>
+          <div className="text-[11px] text-[var(--ink-2)]">Min profit in range</div>
+          <div className={cn("num-hero text-2xl font-semibold", ok ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{inr(a.min_profit_in_range)}</div>
+        </div>
+        <dl className="num mt-auto grid grid-cols-3 gap-2 border-t border-[var(--line)] pt-3 text-xs">
+          <div><dt className="text-[var(--ink-2)]">Max loss</dt><dd className="font-medium text-[var(--bad-ink)]">{loss}</dd></div>
+          <div><dt className="text-[var(--ink-2)]">Margin</dt><dd className="font-medium">{inr(a.margin.estimate)}</dd></div>
+          <div><dt className="text-[var(--ink-2)]">Return</dt><dd className="font-medium">{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</dd></div>
+        </dl>
       </div>
     </button>
   );

@@ -16,10 +16,11 @@ interface Props {
   range?: [number, number] | null;
   compact?: boolean;
   lotSize?: number;            // static builder: lot size typed by the user
+  hero?: boolean;              // strategy screen: readouts as a compact strip above a taller chart, no leg table
 }
 
 /** Interactive ±15% payoff explorer. Every number comes from the backend payoff engine. */
-export default function Explorer({ legs, reference, range, compact, lotSize }: Props) {
+export default function Explorer({ legs, reference, range, compact, lotSize, hero }: Props) {
   const u = useUnderlying();
   const [center, setCenter] = useState(reference);
   const [movePct, setMovePct] = useState(0);         // slider, relative to `center`
@@ -120,6 +121,25 @@ export default function Explorer({ legs, reference, range, compact, lotSize }: P
       {err && <ErrorNote>{err}</ErrorNote>}
 
       {/* readout: what happens if the index ends at the marked level */}
+      {hero ? (
+        <div className="grid grid-cols-1 divide-y divide-[var(--line)] overflow-hidden rounded-2xl border border-[var(--line)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <div className="flex flex-col gap-0.5 px-4 py-3">
+            <span className={cap}>{u} at expiry</span>
+            <span className="num text-2xl font-semibold">{lvl(level)}</span>
+            <span className="num text-xs text-[var(--ink-2)]">{pct(fromRef)} from spot {lvl(reference)}</span>
+          </div>
+          <div className={`flex flex-col gap-0.5 px-4 py-3 ${expAt === null ? "" : expAt < 0 ? "bg-[var(--bad-fill)]" : "bg-[var(--good-fill)]"}`}>
+            <span className={cap}>P&amp;L at expiry, after costs</span>
+            <span className={`num text-2xl font-semibold ${tone(expAt)}`}>{expAt === null ? "—" : inr(expAt, { sign: true })}</span>
+            <span className="text-xs text-[var(--ink-2)]">{curve?.expiry_exact ? "Exact settlement value" : "Model value (mixed expiries)"}</span>
+          </div>
+          <div className="flex flex-col gap-0.5 px-4 py-3">
+            <span className={cap}>If it happened {mtmDays ? `in ${mtmDays}d` : "today"}</span>
+            <span className={`num text-2xl font-semibold ${tone(mtmAt)}`}>{mtmAt === null ? "—" : inr(mtmAt, { sign: true })}</span>
+            <span className="text-xs text-[var(--ink-2)]">Estimated mark-to-market (model)</span>
+          </div>
+        </div>
+      ) : (
       <div className={`grid gap-2 ${compact ? "grid-cols-2" : "grid-cols-1 sm:grid-cols-3"}`}>
         <div className={tile}>
           <span className={cap}>{u} at expiry</span>
@@ -137,6 +157,7 @@ export default function Explorer({ legs, reference, range, compact, lotSize }: P
           <span className="text-xs text-[var(--ink-2)]">Estimated mark-to-market (model)</span>
         </div>
       </div>
+      )}
 
       {/* chart toolbar: zoom on the left, overlays on the right */}
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -152,7 +173,7 @@ export default function Explorer({ legs, reference, range, compact, lotSize }: P
         {curve && (
           <PayoffChart
             series={series} reference={reference} range={range} breakevens={curve.breakevens}
-            marker={level} domain={zoomDomain} onPick={goLevel} height={compact ? 300 : 440}
+            marker={level} domain={zoomDomain} onPick={goLevel} height={compact ? 300 : hero ? 480 : 440}
           />
         )}
       </div>
@@ -194,7 +215,7 @@ export default function Explorer({ legs, reference, range, compact, lotSize }: P
       </div>
 
       {/* leg contributions */}
-      {curve && !compact && curve.legs.length === legs.length && (   // skip while the curve for the new leg set is loading
+      {curve && !compact && !hero && curve.legs.length === legs.length && (   // skip while the curve for the new leg set is loading
         <div className="overflow-x-auto">
           <table className="num w-full text-sm">
             <thead><tr className="text-left text-xs text-[var(--ink-2)]"><th className="py-1.5 font-normal">Leg</th><th className="font-normal">Entry</th><th className="text-right font-normal">P&amp;L at {lvl(level)}</th></tr></thead>
