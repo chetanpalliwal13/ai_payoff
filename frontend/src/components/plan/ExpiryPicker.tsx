@@ -1,6 +1,6 @@
-import { Check } from "lucide-react";
 import { daysTo } from "../../lib/format";
 import { cn } from "@/lib/utils";
+import { Seg, idleCls, selectedCls } from "./RangeInput";
 
 const WD = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
@@ -13,16 +13,14 @@ export const isMonthly = (iso: string) => {
 };
 const label = (iso: string) => { const d = new Date(iso + "T00:00:00"); return `${WD[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`; };
 
-/** Quiet toggle chip: hairline outline; selected = ink outline + subtle fill. */
+/** Toggle chip: borderless, 8px radius, 32px; selected = solid (shared selectedCls). */
 export const chipCls = (on: boolean) => cn(
-  "inline-flex h-8 items-center whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
-  on ? "border-[var(--ink)] bg-[var(--surface-2)] text-[var(--ink)]" : "border-[var(--line)] text-[var(--ink-2)] hover:border-[var(--ink-2)] hover:text-[var(--ink)]");
+  "inline-flex h-8 items-center whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
+  on ? selectedCls : idleCls);
 
-function QChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
-  return <button type="button" aria-pressed={on} onClick={onClick} className={chipCls(on)}>{children}</button>;
-}
+type Preset = number | "all";
 
-/** Choose which expiries to search: quick presets (nearest N / weekly / monthly / all) plus individual dates. */
+/** Choose which expiries to search: dates grouped under month labels in one compact band, plus quick presets as joined segmented controls. */
 export default function ExpiryPicker({ expiries, chosen, setChosen, auto, setAuto }: {
   expiries: string[]; chosen: string[] | null; setChosen: (c: string[] | null) => void; auto: number; setAuto: (n: number) => void;
 }) {
@@ -33,35 +31,54 @@ export default function ExpiryPicker({ expiries, chosen, setChosen, auto, setAut
   const monthly = list.filter(isMonthly);
   const hasWeekly = weekly.length > 0 && monthly.length > 0;
   const summary = chosen === null ? `Nearest ${auto} expir${auto > 1 ? "ies" : "y"}` : chosen.length ? `${chosen.length} selected: ${[...chosen].sort().map(label).join(", ")}` : "Nothing selected: using nearest";
-  if (!list.length) return <span className="text-xs text-[var(--ink-2)]">No expiries yet. Check the connection.</span>;
+  if (!list.length) return <span className="t-caption">No expiries yet. Check the connection.</span>;
+
+  const nearest: Preset | null = chosen === null ? auto : sameSet(list) ? "all" : null;
+  const kind = sameSet(weekly) ? "weekly" : sameSet(monthly) ? "monthly" : null;
+
+  const months: { key: string; name: string; items: string[] }[] = [];
+  for (const e of list) {
+    const d = new Date(e + "T00:00:00");
+    const key = `${d.getFullYear()}-${d.getMonth()}`;
+    const name = `${MON[d.getMonth()]}${d.getFullYear() !== new Date().getFullYear() ? ` '${String(d.getFullYear()).slice(2)}` : ""}`;
+    const g = months.find((m) => m.key === key);
+    if (g) g.items.push(e); else months.push({ key, name, items: [e] });
+  }
+
   return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-wrap items-center gap-1.5">
-        {[1, 2, 3, 4].map((n) => (
-          <QChip key={n} on={chosen === null && auto === n} onClick={() => { setChosen(null); setAuto(n); }}>Nearest {n}</QChip>
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <Seg<Preset> label="Nearest expiries" value={nearest as Preset} onChange={(v) => { if (v === "all") setChosen(list); else { setChosen(null); setAuto(v); } }}
+          options={[{ value: 1, label: "Nearest 1" }, { value: 2, label: "2" }, { value: 3, label: "3" }, { value: 4, label: "4" }, { value: "all", label: `All ${list.length}` }]} />
+        {hasWeekly && (
+          <Seg<string> label="Expiry type" value={kind as string} onChange={(v) => setChosen(v === "weekly" ? weekly : monthly)}
+            options={[{ value: "weekly", label: "Weekly" }, { value: "monthly", label: "Monthly" }]} />
+        )}
+      </div>
+      <div className="flex items-start gap-5 overflow-x-auto pb-1" role="group" aria-label="Expiry dates">
+        {months.map((m) => (
+          <div key={m.key} className="flex shrink-0 flex-col gap-1.5">
+            <span className="t-caption">{m.name}</span>
+            <div className="flex gap-1">
+              {m.items.map((e) => {
+                const on = picked.includes(e);
+                const inAuto = chosen === null && list.indexOf(e) < auto;
+                const d = new Date(e + "T00:00:00");
+                return (
+                  <button key={e} type="button" aria-pressed={on} title={`${label(e)} · ${daysTo(e).toFixed(0)}d · ${isMonthly(e) ? "Monthly" : "Weekly"}`}
+                    onClick={() => setChosen(on ? picked.filter((x) => x !== e) : [...picked, e])}
+                    className={cn("num flex h-10 min-w-10 flex-col items-center justify-center rounded-lg px-1.5 text-sm leading-none transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
+                      on ? selectedCls : inAuto ? "bg-[var(--surface-2)] text-[var(--ink)]" : idleCls, isMonthly(e) ? "font-semibold" : "font-medium")}>
+                    {d.getDate()}
+                    <span className="mt-0.5 text-xs font-normal opacity-70">{WD[d.getDay()].slice(0, 1)}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
         ))}
-        {hasWeekly && <QChip on={sameSet(weekly)} onClick={() => setChosen(weekly)}>Weekly</QChip>}
-        {hasWeekly && <QChip on={sameSet(monthly)} onClick={() => setChosen(monthly)}>Monthly</QChip>}
-        <QChip on={sameSet(list)} onClick={() => setChosen(list)}>All {list.length}</QChip>
       </div>
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(6.75rem,1fr))] gap-1.5">
-        {list.map((e) => {
-          const on = picked.includes(e);
-          const inAuto = chosen === null && list.indexOf(e) < auto;
-          return (
-            <button key={e} type="button" aria-pressed={on} onClick={() => setChosen(on ? picked.filter((x) => x !== e) : [...picked, e])}
-              className={cn("flex h-10 items-center gap-2 rounded-[10px] border px-2.5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
-                on ? "border-[var(--ink)] bg-[var(--surface-2)]" : inAuto ? "border-[var(--ink-2)]/60" : "border-[var(--line)] hover:border-[var(--ink-2)]")}>
-              <span className="flex min-w-0 flex-col leading-tight">
-                <span className="num text-[13px] font-medium">{label(e)}</span>
-                <span className="num text-[11px] text-[var(--ink-2)]">{daysTo(e).toFixed(0)}d · {isMonthly(e) ? "Monthly" : "Weekly"}</span>
-              </span>
-              {on && <Check className="ml-auto size-3.5 shrink-0" />}
-            </button>
-          );
-        })}
-      </div>
-      <p className="text-xs text-[var(--ink-2)]">{summary}</p>
+      <p className="t-caption">{summary} · bold dates are monthly expiries</p>
     </div>
   );
 }

@@ -106,18 +106,18 @@ export default function App() {
       <div className="flex min-h-full">
         {/* left rail: icon over label, active item = soft pill (Sahi) */}
         <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[var(--line)] bg-[var(--page)] px-1 py-1 md:inset-y-0 md:right-auto md:w-[76px] md:flex-col md:items-center md:justify-start md:gap-2 md:border-r-0 md:px-0 md:py-4">
-          <a href="#plan" onClick={() => go("plan")} className="hidden md:mb-3 md:block" aria-label="QuantDrift home"><img src="/favicon.svg" alt="" className="size-9 rounded-xl" /></a>
+          <a href="#plan" onClick={() => go("plan")} className="hidden md:mb-3 md:block" aria-label="QuantDrift home"><img src="/favicon.svg" alt="" className="size-9 rounded-[10px]" /></a>
           {PAGES.map((p) => {
             const on = page === p.id;
             return (
               <button key={p.id} title={p.hint} onClick={() => go(p.id)} aria-current={on ? "page" : undefined}
-                className={`flex w-16 flex-col items-center gap-1 rounded-2xl py-2 text-[10.5px] font-medium leading-none transition-colors ${on ? "bg-[var(--surface-2)] text-[var(--ink)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
+                className={`flex w-16 flex-col items-center gap-1 rounded-[10px] py-2 text-xs font-medium leading-none transition-colors ${on ? "bg-[var(--surface-2)] text-[var(--ink)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
                 <p.icon className="size-[18px]" aria-hidden />
                 <span className="max-w-full truncate">{p.short}</span>
               </button>
             );
           })}
-          <button aria-label="Toggle dark mode" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="hidden size-10 items-center justify-center rounded-full text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)] md:mt-auto md:flex">
+          <button aria-label="Toggle dark mode" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="hidden size-10 items-center justify-center rounded-[10px] text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)] md:mt-auto md:flex">
             {theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
           </button>
         </nav>
@@ -125,22 +125,22 @@ export default function App() {
         <header className="sticky top-0 z-20 bg-[var(--page)]/90 backdrop-blur-xl">
           <div className="flex items-center gap-3 border-b border-[var(--line)] px-5 py-1.5">
             <div className="min-w-0 flex-1"><Ticker quotes={quotes} active={planIndex} onPick={(c) => { setPlanIndex(c); go("plan"); }} /></div>
-            <div className="flex shrink-0 items-center gap-3 text-sm">
-              <button onClick={openPalette} aria-label="Jump to page or action" className="hidden items-center gap-2 rounded-full bg-[var(--surface)] py-2 pl-3.5 pr-2 text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] lg:flex 2xl:w-56">
-                <Search className="size-4" /> <span className="hidden flex-1 text-left text-[13px] 2xl:inline">Search or jump to…</span> <Kbd>⌘K</Kbd>
+            <div className="flex shrink-0 items-center gap-3 t-body">
+              <button onClick={openPalette} aria-label="Jump to page or action" className="hidden h-10 items-center gap-2 rounded-[10px] bg-[var(--surface)] pl-3.5 pr-2 text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] lg:flex 2xl:w-56">
+                <Search className="size-4" /> <span className="t-small hidden flex-1 text-left 2xl:inline">Search or jump to…</span> <Kbd>⌘K</Kbd>
               </button>
               <button aria-label="Toggle light/dark theme" title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                className="flex size-9 items-center justify-center rounded-full bg-[var(--surface)] text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]">
+                className="flex size-10 items-center justify-center rounded-[10px] bg-[var(--surface)] text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]">
                 {theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
               </button>
-              <button onClick={() => go("connect")} className="flex items-center gap-2.5 rounded-full bg-[var(--surface)] py-1.5 pl-3 pr-3.5 hover:bg-[var(--surface-2)]" title={status?.message}>
+              <button onClick={() => go("connect")} className="flex h-10 items-center gap-2.5 rounded-[10px] bg-[var(--surface)] pl-3 pr-3.5 hover:bg-[var(--surface-2)]" title={status?.message}>
                 <DataBadge status={socketUp ? status?.status : "UNAVAILABLE"} className="border-0 bg-transparent p-0" />
-                <span className="num hidden text-xs text-[var(--ink-2)] 2xl:inline">{ago(status?.spot_updated_at)}</span>
+                <span className="num t-caption hidden 2xl:inline">{ago(status?.spot_updated_at)}</span>
               </button>
             </div>
           </div>
           {status && status.status !== "LIVE" && (
-            <div className="bg-[var(--surface)] px-4 py-1.5 text-center text-xs text-[var(--ink-2)]">
+            <div className="bg-[var(--surface)] px-4 py-1.5 text-center t-caption">
               {status.status === "MOCK" && "MOCK mode: synthetic prices for testing. Connect IBKR TWS for real data."}
               {status.status === "DELAYED" && "Delayed market data: results are indicative, not executable. Check your IBKR NSE market-data subscription."}
               {status.status === "FROZEN" && "Market closed or frozen data: last available prices shown. Results are indicative."}
@@ -173,7 +173,7 @@ export default function App() {
             )}
           </AnimatePresence>
         </main>
-        <footer className="shrink-0 border-t border-[var(--line)] px-4 py-1.5 text-center text-[11px] leading-tight text-[var(--ink-2)]">
+        <footer className="shrink-0 border-t border-[var(--line)] px-4 py-2 text-center t-caption">
           Decision support only. QuantDrift never places orders. Options can lose more than the premium; payoffs, costs and margins are estimates; verify with your broker. Historical coverage is not a probability of profit.
         </footer>
         </div>

@@ -10,19 +10,23 @@ const r3 = (n: number) => Math.round(n * 1000) / 1000;
 /** Form-wide control look: 40px high, 10px radius, 15px values. */
 export const CONTROL = "!h-10 !rounded-[10px] [&_input]:text-[15px] [&_input]:font-medium";
 
-/** Calm segmented control: one recessed track, the selected option is a raised segment. */
+/** ONE place for the selected look of every pill / chip / segment (retarget to --brand later). Unselected = borderless, ink text, hover tint. */
+export const selectedCls = "bg-[var(--accent)] text-[var(--accent-ink)] shadow-sm";
+export const idleCls = "text-[var(--ink)] hover:bg-[var(--surface-2)]";
+
+/** Joined segmented control: one recessed track, the selected option is a raised segment. */
 export function Seg<T extends string | number>({ options, value, onChange, cols, label }: {
   options: { value: T; label: ReactNode; title?: string }[]; value: T; onChange: (v: T) => void; cols?: number; label?: string;
 }) {
   return (
     <div role="radiogroup" aria-label={label} style={{ gridTemplateColumns: `repeat(${cols ?? options.length}, minmax(0, 1fr))` }}
-      className={cn("grid h-10 gap-0.5 rounded-[10px] bg-[var(--surface-2)] p-0.5", !cols && "w-fit")}>
+      className={cn("grid h-10 gap-1 rounded-[10px] bg-[var(--surface-2)] p-1", !cols && "w-fit")}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <button key={String(o.value)} type="button" role="radio" aria-checked={on} title={o.title} onClick={() => onChange(o.value)}
-            className={cn("whitespace-nowrap rounded-[8px] px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
-              on ? "bg-[var(--surface)] text-[var(--ink)] shadow-sm ring-1 ring-[var(--line)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]")}>
+            className={cn("whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
+              on ? selectedCls : "text-[var(--ink)] hover:bg-[var(--line)]")}>
             {o.label}
           </button>
         );
@@ -34,7 +38,7 @@ export function Seg<T extends string | number>({ options, value, onChange, cols,
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="text-[13px] text-[var(--ink-2)]">{label}</span>
+      <span className="t-label">{label}</span>
       {children}
     </label>
   );
@@ -56,9 +60,9 @@ export default function RangeInput({ downPct, upPct, spot, step, onChange, child
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[13px] text-[var(--ink-2)]">Range at expiry</span>
+        <span className="t-label">Range at expiry</span>
         <div className="flex items-center gap-2">
-          {!usable && <span className="text-xs text-[var(--ink-2)]">Points and levels need a live price</span>}
+          {!usable && <span className="t-caption">Points and levels need a live price</span>}
           <Seg label="Range unit" value={m} onChange={setMode} options={[
             { value: "pct", label: "%", title: "Percent move from today's level" },
             { value: "pts", label: "Points", title: "Index points from today's level" },
@@ -82,7 +86,7 @@ export default function RangeInput({ downPct, upPct, spot, step, onChange, child
       </div>
       {children}
       {usable && (
-        <p className="num text-xs text-[var(--ink-2)]">
+        <p className="num t-caption">
           {pct(downPct)} / {pct(upPct)} · {Math.round((spot! * downPct) / 100)} / +{Math.round((spot! * upPct) / 100)} pts
         </p>
       )}
