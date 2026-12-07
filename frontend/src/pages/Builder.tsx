@@ -79,7 +79,7 @@ function LiveSummary({ a, legs, busy, index }: { a: Analysis | null; legs: numbe
 }
 
 /** Floating "what if I click this?" card: the position after the click, with the change against what you hold now. */
-function TipCard({ tip, a, base, index }: { tip: { k: number; r: Right; dir: 1 | -1; px: number | null; rect: DOMRect }; a: Analysis | "loading" | "maxed" | null; base: Analysis | null; index: string }) {
+function TipCard({ tip, a, base }: { tip: { k: number; r: Right; dir: 1 | -1; px: number | null; rect: DOMRect }; a: Analysis | "loading" | "maxed" | null; base: Analysis | null }) {
   const W = 272;
   const cx = Math.min(window.innerWidth - W / 2 - 8, Math.max(W / 2 + 8, tip.rect.left + tip.rect.width / 2));
   const above = tip.rect.top > 250;
@@ -350,19 +350,19 @@ export default function Builder() {
     const sold = !!pos && pos.lots < 0, bought = !!pos && pos.lots > 0;
     const bidBtn = (
       <button disabled={!quote?.bid && !quote?.ltp} onClick={() => add(k, r, -1)} {...hoverProps(k, r, -1, quote?.bid)} title="Sell at bid" aria-label={`Sell 1 lot ${k} ${r === "C" ? "call" : "put"} at bid ${quote?.bid ?? "n/a"}${sold ? ", currently sold" : ""}`}
-        className={cn("num w-full rounded-md px-2 py-1.5 text-right transition-colors max-sm:py-3 hover:bg-[var(--bad-fill)] disabled:opacity-40", sold && `${SELL_CLS} font-semibold`)}><Px value={quote?.bid} /></button>
+        className={cn("num w-full rounded-md px-2 py-2 text-right text-[14px] font-medium transition-colors max-sm:py-3 hover:bg-[var(--bad-fill)] disabled:opacity-40", sold && `${SELL_CLS} font-semibold`)}><Px value={quote?.bid} /></button>
     );
     const askBtn = (
       <button disabled={!quote?.ask && !quote?.ltp} onClick={() => add(k, r, 1)} {...hoverProps(k, r, 1, quote?.ask)} title="Buy at ask" aria-label={`Buy 1 lot ${k} ${r === "C" ? "call" : "put"} at ask ${quote?.ask ?? "n/a"}${bought ? ", currently bought" : ""}`}
-        className={cn("num w-full rounded-md px-2 py-1.5 text-right transition-colors max-sm:py-3 hover:bg-[var(--accent-soft)] disabled:opacity-40", bought && `${BUY_CLS} font-semibold`)}><Px value={quote?.ask} /></button>
+        className={cn("num w-full rounded-md px-2 py-2 text-right text-[14px] font-medium transition-colors max-sm:py-3 hover:bg-[var(--accent-soft)] disabled:opacity-40", bought && `${BUY_CLS} font-semibold`)}><Px value={quote?.ask} /></button>
     );
     const bg = itm ? "bg-[var(--surface-2)]/60" : "";
     const oiPct = quote?.open_interest ? Math.min(100, (quote.open_interest / maxOI[r]) * 100) : 0;
     const oiBar = { backgroundImage: `linear-gradient(to ${r === "C" ? "right" : "left"}, color-mix(in srgb, var(${r === "C" ? "--bad" : "--good"}) 24%, transparent) ${oiPct}%, transparent ${oiPct}%)` };
     const cols = [
-      <td key="oi" className={`num px-2 py-1.5 text-right text-[var(--ink-2)] ${bg}`} style={oiBar}>{fmtOI(quote?.open_interest ?? null)}</td>,
-      <td key="iv" className={`num px-1.5 py-1.5 text-right text-[var(--ink-2)] ${bg}`}>{quote?.iv ? (quote.iv * 100).toFixed(1) : "—"}</td>,
-      <td key="ltp" className={`num px-1.5 py-1.5 text-right ${bg}`}><Px value={quote?.ltp} /></td>,
+      <td key="oi" className={`num px-2.5 py-2 text-right text-[13px] text-[var(--ink-2)] ${bg}`} style={oiBar}>{fmtOI(quote?.open_interest ?? null)}</td>,
+      <td key="iv" className={`num px-2 py-2 text-right text-[13px] text-[var(--ink-2)] ${bg}`}>{quote?.iv ? (quote.iv * 100).toFixed(1) : "—"}</td>,
+      <td key="ltp" className={`num px-2 py-2 text-right text-[14px] font-semibold ${bg}`}><Px value={quote?.ltp} /></td>,
       <td key="bid" className={`px-0.5 ${bg}`}>{bidBtn}</td>,
       <td key="ask" className={`px-0.5 ${bg}`}>{askBtn}</td>,
     ];
@@ -385,12 +385,12 @@ export default function Builder() {
         <span className="text-sm text-[var(--ink-2)]">All legs of the chosen suggestion are loaded below. Adjust them freely, or go back to your 5 strategies.</span>
       </div>
     )}
-    {tip && createPortal(<TipCard tip={tip} a={tipA} base={legs.length ? analysis : null} index={index} />, document.body)}
+    {tip && createPortal(<TipCard tip={tip} a={tipA} base={legs.length ? analysis : null} />, document.body)}
     <LiveSummary a={analysis} legs={legs.length} busy={busy} index={index} />
     <IndexBar infos={infos} quotes={quotes} value={index} onChange={switchIndex} chain={chain} spot={spot} info={info} />
     <div className="grid gap-5 xl:grid-cols-2">
-      <div className="flex min-w-0 flex-col gap-4">
-        <Card className="flex flex-1 flex-col" bodyClassName="flex min-h-0 flex-1 flex-col"
+      <div className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-[calc(var(--header-h,68px)+64px)] xl:self-start">
+        <Card className="flex flex-col" bodyClassName="flex min-h-0 flex-col"
           title={<span className="flex items-center gap-2">Option chain <DataBadge status={chain?.status} /></span>}
           right={<span className="num t-caption">{index} {lvl(spot)} · lot {chain?.lot_size ?? "—"} · {ago(chain?.as_of)}</span>}
         >
@@ -404,15 +404,15 @@ export default function Builder() {
           {chainError && <ErrorNote>{chainError}</ErrorNote>}
           {chain?.notes.map((n, i) => <p key={i} className="t-caption mb-1">{n}</p>)}
           <p className="t-caption mb-3">Click a <b className="text-[var(--bad-ink)]">bid</b> to sell 1 lot or an <b className="text-[var(--accent)]">ask</b> to buy 1 lot. Click again to add lots (max {maxLots} per strike) or the other side to reduce.</p>
-          <div className="relative h-[640px] min-h-[420px] xl:h-auto xl:min-h-[520px] xl:flex-1">
+          <div className="relative h-[640px] min-h-[420px] xl:h-[calc(100vh-var(--header-h,68px)-330px)] xl:min-h-[460px]">
           <div className="absolute inset-0 overflow-auto rounded-xl border border-[var(--line)]">
             <table className="w-full text-sm" aria-label={`${index} option chain`}>
               <thead className="t-caption sticky top-0 z-10 bg-[var(--surface)] shadow-[0_1px_0_var(--line)]">
                 <tr><th colSpan={5} className="t-label py-2 text-center">Calls</th><th /><th colSpan={5} className="t-label py-2 text-center">Puts</th></tr>
                 <tr className="text-right">
-                  <th className="px-2 py-1.5 font-medium">OI</th><th className="px-2 py-1.5 font-medium">IV</th><th className="px-2 py-1.5 font-medium">LTP</th><th className="px-2 py-1.5 font-medium">Bid</th><th className="px-2 py-1.5 font-medium">Ask</th>
-                  <th className="px-2 py-1.5 font-medium text-center">Strike</th>
-                  <th className="px-2 py-1.5 font-medium">Ask</th><th className="px-2 py-1.5 font-medium">Bid</th><th className="px-2 py-1.5 font-medium">LTP</th><th className="px-2 py-1.5 font-medium">IV</th><th className="px-2 py-1.5 font-medium">OI</th>
+                  <th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">OI</th><th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">IV</th><th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">LTP</th><th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">Bid</th><th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">Ask</th>
+                  <th className="px-3 py-2 text-center text-xs font-semibold text-[var(--ink)]">Strike</th>
+                  <th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">Ask</th><th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">Bid</th><th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">LTP</th><th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">IV</th><th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">OI</th>
                 </tr>
               </thead>
               <tbody>
@@ -422,9 +422,9 @@ export default function Builder() {
                   const p = cell(q(k, "P"), k, "P");
                   return (
                     <Fragment key={k}>
-                    <tr className={cn("border-t border-[var(--line)]", k === atmStrike && "bg-[color-mix(in_srgb,var(--accent-soft)_55%,transparent)]")}>
+                    <tr className={cn("border-t border-[color-mix(in_srgb,var(--line)_60%,transparent)] transition-colors hover:bg-[var(--surface-2)]", k === atmStrike && "bg-[color-mix(in_srgb,var(--accent-soft)_55%,transparent)]")}>
                       {c.cells}
-                      <td className={cn("num px-2 py-1.5 text-center text-[15px] font-semibold whitespace-nowrap", k === atmStrike ? "text-[var(--accent)]" : "bg-[var(--surface-2)]")}><span className="inline-flex items-center justify-center gap-1.5">{c.tag}{k}{p.tag}</span></td>
+                      <td className={cn("num px-3 py-2 text-center text-[15px] font-bold tracking-tight whitespace-nowrap", k === atmStrike ? "text-[var(--accent)]" : "bg-[var(--surface-2)]")}><span className="inline-flex items-center justify-center gap-1.5">{c.tag}{k}{p.tag}</span></td>
                       {p.cells}
                     </tr>
                     {spot !== null && k <= spot && strikes[i + 1] > spot && (
