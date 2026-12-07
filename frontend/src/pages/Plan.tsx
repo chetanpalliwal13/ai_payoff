@@ -1,5 +1,4 @@
 import { useEffect, useState } from "react";
-import { Activity, Bookmark, ChevronRight, History as HistoryIcon, Pencil, SlidersHorizontal, Sparkles } from "lucide-react";
 import { api, riskOf, type HistoryReport, type IndexInfo, type OptimizeRequest, type OptimizeResult } from "../api";
 import { useApp } from "../App";
 import { pickBest } from "../lib/best";
@@ -7,9 +6,13 @@ import PlanForm, { type Profile } from "../components/plan/PlanForm";
 import StrategyCard from "../components/plan/StrategyCard";
 import StrategyView from "../components/plan/StrategyView";
 import CompareTable, { type CompareRow } from "../components/plan/CompareTable";
-import { Button, DataBadge, ErrorNote, KpiTile, Segmented } from "../components/ui";
+import { DataBadge, ErrorNote, Segmented } from "../components/ui";
+import PlanSidePanel from "../components/plan/PlanSidePanel";
+import ViewBar from "../components/plan/ViewBar";
+import EmptySlotsNote from "../components/plan/EmptySlotsNote";
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/shadcn/sheet";
 import { Skeleton } from "@/components/shadcn/skeleton";
-import { fmtDate, inr, lvl, pct } from "../lib/format";
+import { inr, lvl, pct } from "../lib/format";
 
 const PROFILE_DEFAULTS: Record<Exclude<Profile, "custom">, { down: number; up: number; definedOnly: boolean; legs: number; coverage: number }> = {
   conservative: { down: -3, up: 3, definedOnly: true, legs: 4, coverage: 85 },
@@ -122,94 +125,31 @@ export default function Plan() {
     { name: "Wide swings", blurb: "A big move either way is possible.", down: -4, up: 4 },
   ];
   const applyExample = (e: { down: number; up: number }) => { setReq((r) => ({ ...r, down_pct: e.down, up_pct: e.up })); setProfile("custom"); };
-  const chip = "rounded-full bg-[var(--surface-2)] px-3 py-1 text-[13px]";
-  const h2 = "mb-2 text-[15px] font-medium";
   const hasRes = !!res;
-  const railForm = !hasRes || editing;
-
-  const rail = railForm ? (
-    <section className="card p-5">
-      <div className="mb-4 flex items-center justify-between gap-2">
-        <h2 className="text-lg font-medium">Your view</h2>
-        {hasRes && <Button size="sm" kind="ghost" onClick={() => setEditing(false)}>Collapse</Button>}
-      </div>
-      {form}
-    </section>
-  ) : (
-    <section className="card flex flex-col gap-3 p-5">
-      <h2 className="text-lg font-medium">Your view</h2>
-      <div className="flex flex-wrap gap-1.5">
-        <span className={`${chip} num font-semibold`}>{planIndex} {pct(req.down_pct)} … {pct(req.up_pct)}</span>
-        <span className={`${chip} num`}>min profit {inr(req.target_profit)}</span>
-        <span className={`${chip} num`}>capital {req.capital ? inr(req.capital) : "no limit"}</span>
-        <span className={`${chip} num`}>{res?.lot_size ? `lot ${res.lot_size} · ` : ""}{req.max_lots_per_strike} lots · {req.max_legs} legs{req.defined_risk_only ? " · defined risk" : ""}</span>
-      </div>
-      <div className="flex gap-2">
-        <Button size="sm" icon={<Pencil className="size-3.5" />} onClick={() => setEditing(true)}>Edit view</Button>
-        <Button size="sm" kind="primary" loading={busy} onClick={run} disabled={busy || !spot}>Re-run</Button>
-      </div>
-    </section>
-  );
+  const wide = "mx-auto w-full max-w-[1920px]";
 
   const landing = (
-    <div className="flex min-w-0 flex-col gap-5">
-      <section className="card flex flex-col gap-1.5 px-7 py-6">
-        <span className="flex items-center gap-1.5 text-[13px] text-[var(--ink-2)]"><Sparkles className="size-3.5" /> Optimizer + exact payoff engine</span>
-        <h1 className="text-[26px] font-medium leading-tight tracking-tight">Plan your trade</h1>
-        <p className="max-w-4xl text-sm leading-relaxed text-[var(--ink-2)]">Tell us where the index is going. We search every strike, side and lot size within your limits, price each leg at the executable side of the book after all charges, and show 5 strategies that hold across your whole range.</p>
-      </section>
+    <div className={`${wide} flex min-w-0 flex-col gap-6`}>
+      <header className="flex flex-col gap-1">
+        <h1 className="text-xl font-semibold tracking-tight">Plan a trade</h1>
+        <p className="max-w-3xl text-[13px] text-[var(--ink-2)]">Tell us where the index is going. We search every strike, side and lot size within your limits and show 5 strategies that hold across your range.</p>
+      </header>
       {err && <ErrorNote>{err}</ErrorNote>}
-      <section>
-        <h2 className={h2}>Market</h2>
-        <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
-          <KpiTile label={`${planIndex} now`} value={spot ? lvl(spot) : "—"} />
-          <KpiTile label="Data feed" value={<DataBadge status={status?.status} className="border-0 bg-transparent p-0 text-base" />} />
-          <KpiTile label="Nearest expiry" value={expiries[0] ? fmtDate(expiries[0]) : "—"} />
-          <KpiTile label="Expiries found" value={expiries.length ? String(expiries.length) : "—"} />
-        </div>
-      </section>
-      <section>
-        <h2 className={h2}>Start from an example view</h2>
-        <div className="grid gap-3 md:grid-cols-3">
-          {examples.map((e) => {
-            const on = req.down_pct === e.down && req.up_pct === e.up;
-            return (
-              <button key={e.name} onClick={() => applyExample(e)} aria-pressed={on}
-                className={`card p-4 text-left transition-colors hover:bg-[var(--surface-2)] ${on ? "ring-2 ring-[var(--accent)]" : ""}`}>
-                <div className="font-medium">{e.name}</div>
-                <div className="text-sm text-[var(--ink-2)]">{e.blurb}</div>
-                <div className="num mt-2 text-xs text-[var(--ink-2)]">{pct(e.down)} … {pct(e.up)} · sets the range; then press search</div>
-              </button>
-            );
-          })}
-        </div>
-      </section>
-      <section>
-        <h2 className={h2}>How it works</h2>
-        <div className="grid gap-3 md:grid-cols-3">
-          {[["1", "Set your view", "Range, target profit, capital and lot limits on the left."],
-            ["2", "Five ranked ideas", "Summary, max loss, margin and orders for each strategy."],
-            ["3", "Explore", "Drag the payoff slider to see P&L at any level, at expiry or today."]].map(([n, t, d]) => (
-            <div key={n} className="card p-4"><div className="num mb-1 text-xs text-[var(--ink-2)]">Step {n}</div><div className="font-medium">{t}</div><div className="text-sm text-[var(--ink-2)]">{d}</div></div>
-          ))}
-        </div>
-      </section>
-      <section>
-        <h2 className={h2}>Tools</h2>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-          {([["build", "Live builder", Activity], ["static", "Static builder", SlidersHorizontal], ["history", "History", HistoryIcon], ["saved", "Saved & compare", Bookmark]] as const).map(([id, label, Icon]) => (
-            <button key={id} onClick={() => go(id)} className="card flex items-center gap-3 px-4 py-3.5 text-left text-sm transition-colors hover:bg-[var(--surface-2)]">
-              <Icon className="size-[18px] text-[var(--ink-2)]" /><span className="flex-1">{label}</span><ChevronRight className="size-4 text-[var(--ink-2)]" />
-            </button>
-          ))}
-        </div>
-      </section>
-      <p className="px-1 text-xs leading-relaxed text-[var(--ink-2)]">{histNote}</p>
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,820px)_360px] lg:justify-center">
+        <section className="card min-w-0 p-6">
+          <h2 className="mb-4 text-base font-semibold">Your view</h2>
+          {form}
+        </section>
+        <PlanSidePanel index={planIndex} spot={spot} feed={status?.status} expiries={expiries} examples={examples}
+          down={req.down_pct} up={req.up_pct} onExample={applyExample} go={go} />
+      </div>
+      <p className="mx-auto max-w-[1204px] px-1 text-xs leading-relaxed text-[var(--ink-2)]">{histNote}</p>
     </div>
   );
 
   const results = (
-    <div className="flex min-w-0 flex-col gap-5">
+    <div className={`${wide} flex min-w-0 flex-col gap-6`}>
+      <ViewBar req={req} index={planIndex} lotSize={res?.lot_size} busy={busy} canRun={!!spot} onEdit={() => setEditing(true)} onRerun={run} />
       {err && <ErrorNote>{err}</ErrorNote>}
       {res && (
         <div className={`flex flex-wrap items-center gap-2 text-sm ${res.found_qualifying ? "text-[var(--ink)]" : "text-[var(--warn-ink)]"}`}>
@@ -223,9 +163,9 @@ export default function Plan() {
         {bestRank !== null && <span className="text-xs text-[var(--ink-2)]"><span className="text-[var(--good-ink)]">★</span> best on risk: #{bestRank}</span>}
       </div>
       {view === "cards" || busy ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5">
-          {busy && Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-72 rounded-2xl" />)}
-          {!busy && res?.slots.map((sl) => {
+        <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))" }}>
+          {busy && Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-[19.5rem] rounded-2xl" />)}
+          {!busy && res?.slots.filter((sl) => sl.strategy).map((sl) => {
             const c = currentOf(sl.rank);
             return <StrategyCard key={sl.rank} rank={sl.rank} a={c ? c.lst[c.idx] : null} title={sl.title} emptyReason={sl.empty_reason}
               best={sl.rank === bestRank} selected={sl.rank === selected} onClick={() => setSelected(sl.rank)} />;
@@ -234,11 +174,9 @@ export default function Plan() {
       ) : (
         <>
           <CompareTable rows={rows} selected={selected} bestRank={bestRank} onSelect={setSelected} />
-          {res?.slots.filter((s) => !s.strategy).map((s) => (
-            <div key={s.rank} className="card border-dashed px-4 py-3 text-sm"><b>#{s.rank} {s.title}</b> <span className="text-[var(--ink-2)]">{s.empty_reason}</span></div>
-          ))}
         </>
       )}
+      {!busy && res && <EmptySlotsNote slots={res.slots.filter((s) => !s.strategy)} />}
       {!busy && sel && (() => {
         const cur = sel.lst[sel.idx];
         const meta = {
@@ -261,10 +199,19 @@ export default function Plan() {
     </div>
   );
 
+  if (!hasRes && !busy) return landing;
   return (
-    <div className="grid items-start gap-5 lg:grid-cols-[minmax(400px,480px)_minmax(0,1fr)]">
-      <aside className="lg:sticky lg:top-[68px] lg:max-h-[calc(100vh-84px)] lg:overflow-y-auto">{rail}</aside>
-      {!res && !busy ? landing : results}
-    </div>
+    <>
+      {results}
+      <Sheet open={editing} onOpenChange={setEditing}>
+        <SheetContent side="right" className="w-full overflow-y-auto bg-[var(--surface)] p-0 text-[var(--ink)] sm:max-w-[440px]">
+          <SheetHeader className="border-b border-[var(--line)] px-5 py-4 pr-12">
+            <SheetTitle className="text-base">Edit view</SheetTitle>
+            <SheetDescription className="text-[13px]">Change the range or limits, then run again.</SheetDescription>
+          </SheetHeader>
+          <div className="px-5 pb-6">{editing && form}</div>
+        </SheetContent>
+      </Sheet>
+    </>
   );
 }

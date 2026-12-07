@@ -1,0 +1,26 @@
+import { Pencil } from "lucide-react";
+import { Button } from "../ui";
+import { inr, pct } from "../../lib/format";
+import type { OptimizeRequest } from "../../api";
+
+/** Slim sticky bar shown after a run: the view as chips, plus Edit / Re-run. */
+export default function ViewBar({ req, index, lotSize, busy, canRun, onEdit, onRerun }: {
+  req: OptimizeRequest; index: string; lotSize?: number | null; busy: boolean; canRun: boolean; onEdit: () => void; onRerun: () => void;
+}) {
+  const chip = "num whitespace-nowrap rounded-full bg-[var(--surface-2)] px-3 py-1 text-[13px]";
+  return (
+    <div className="sticky top-[68px] z-10 flex flex-wrap items-center gap-2 rounded-2xl border border-[var(--line)] bg-[var(--surface)]/95 px-3 py-2 backdrop-blur">
+      <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+        <span className={`${chip} font-semibold`}>{index} {pct(req.down_pct)} … {pct(req.up_pct)}</span>
+        <span className={chip}>min profit {inr(req.target_profit)}</span>
+        <span className={chip}>capital {req.capital ? inr(req.capital) : "no limit"}</span>
+        <span className={chip}>{lotSize ? `lot ${lotSize} · ` : ""}{req.max_lots_per_strike} lots · {req.max_legs} legs</span>
+        {req.defined_risk_only && <span className={chip}>defined risk</span>}
+      </div>
+      <div className="flex shrink-0 gap-2">
+        <Button size="sm" icon={<Pencil className="size-3.5" />} onClick={onEdit}>Edit view</Button>
+        <Button size="sm" kind="primary" loading={busy} onClick={onRerun} disabled={busy || !canRun}>Re-run</Button>
+      </div>
+    </div>
+  );
+}
