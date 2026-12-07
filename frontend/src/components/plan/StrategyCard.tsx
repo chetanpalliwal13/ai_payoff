@@ -1,5 +1,4 @@
 import { useId } from "react";
-import { Check, Star } from "lucide-react";
 import type { Analysis } from "../../api";
 import { fmtDate, inr } from "../../lib/format";
 import { cn } from "@/lib/utils";
@@ -31,11 +30,11 @@ export function PayoffSpark({ a, className = "" }: { a: Analysis; className?: st
         <clipPath id={`${id}u`}><rect x="0" y="0" width={W} height={zero} /></clipPath>
         <clipPath id={`${id}d`}><rect x="0" y={zero} width={W} height={H - zero} /></clipPath>
       </defs>
-      <rect x={rx0} y="0" width={Math.max(rx1 - rx0, 0)} height={H} fill="var(--accent)" opacity="0.08" />
-      <path d={area} fill="var(--good)" opacity="0.28" clipPath={`url(#${id}u)`} />
-      <path d={area} fill="var(--bad)" opacity="0.28" clipPath={`url(#${id}d)`} />
+      <rect x={rx0} y="0" width={Math.max(rx1 - rx0, 0)} height={H} fill="var(--accent)" opacity="0.07" />
+      <path d={area} fill="var(--good)" opacity="0.22" clipPath={`url(#${id}u)`} />
+      <path d={area} fill="var(--bad)" opacity="0.22" clipPath={`url(#${id}d)`} />
       <line x1="0" x2={W} y1={zero} y2={zero} stroke="var(--axis)" strokeDasharray="3 3" />
-      <path d={line} fill="none" stroke="var(--ink)" strokeWidth="1.6" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+      <path d={line} fill="none" stroke="var(--ink)" strokeWidth="1.5" strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
     </svg>
   );
 }
@@ -44,13 +43,12 @@ interface Props {
   rank: number; a: Analysis | null; title: string; emptyReason?: string | null; best?: boolean; selected?: boolean; onClick?: () => void;
 }
 
-/** One ranked strategy as a card: shape, headline number, the two risk numbers. */
+/** One ranked strategy: title and risk pill, payoff shape, one headline number, three-item footer. */
 export default function StrategyCard({ rank, a, title, emptyReason, best, selected, onClick }: Props) {
   if (!a) {
     return (
-      <div className="flex min-h-[19rem] flex-col gap-2 rounded-2xl bg-[var(--surface)] p-4 opacity-70">
-        <span className="flex size-6 items-center justify-center rounded-full bg-[var(--surface-2)] text-xs font-semibold text-[var(--ink-2)]">{rank}</span>
-        <div className="text-sm font-semibold">{title}</div>
+      <div className="flex flex-col gap-1 rounded-2xl border border-dashed border-[var(--line)] p-4">
+        <div className="text-sm font-medium">{title}</div>
         <p className="text-xs leading-relaxed text-[var(--ink-2)]">{emptyReason}</p>
       </div>
     );
@@ -59,31 +57,28 @@ export default function StrategyCard({ rank, a, title, emptyReason, best, select
   const ok = a.min_profit_in_range >= 0;
   return (
     <button onClick={onClick} aria-pressed={selected}
-      className={cn("group relative flex min-h-[19rem] min-w-0 flex-col overflow-hidden rounded-2xl text-left transition-[background-color,box-shadow] duration-150 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]",
-        selected ? "bg-[var(--surface)] shadow-lg ring-2 ring-[var(--ink)]" : "bg-[var(--surface)] ring-1 ring-[var(--line)] hover:bg-[var(--surface-2)]")}>
-      <div className={cn("flex items-center justify-between gap-2 px-4 py-1.5 text-[11px] font-semibold", best ? "bg-[var(--good-fill)] text-[var(--good-ink)]" : "bg-[var(--surface-2)] text-[var(--ink-2)]")}>
-        <span className="flex items-center gap-1">{best ? <><Star className="size-3 fill-current" /> Best on risk</> : `Strategy ${rank}`}</span>
-        {selected && <span className="flex items-center gap-1 text-[var(--ink)]"><Check className="size-3" /> Open below</span>}
-      </div>
-      <div className="flex flex-1 flex-col gap-3 p-4">
-        <div className="flex items-start justify-between gap-2">
-          <div className="min-w-0">
-            <div className="break-words text-base font-semibold leading-snug tracking-tight">{a.name}</div>
-            <div className="num mt-0.5 text-xs text-[var(--ink-2)]">{a.expiries.map(fmtDate).join(" · ")} · {a.legs.length} legs</div>
-          </div>
-          <span className={cn("shrink-0 rounded-full px-2 py-0.5 text-[11px] font-semibold", a.naked ? "bg-[var(--bad-fill)] text-[var(--bad-ink)]" : "bg-[var(--good-fill)] text-[var(--good-ink)]")}>{a.naked ? "High risk" : "Defined risk"}</span>
+      className={cn("flex h-full min-w-0 flex-col gap-4 rounded-2xl bg-[var(--surface)] p-5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]",
+        selected ? "outline outline-2 outline-[var(--ink)]" : "outline outline-1 outline-[var(--line)] hover:bg-[var(--surface-2)]")}>
+      <div className="flex flex-col gap-1.5">
+        <div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-2)]">
+          <span className="num">{rank}{best && <span className="ml-2 font-medium text-[var(--good-ink)]">Best on risk</span>}</span>
+          <span className={cn("font-medium", a.naked ? "text-[var(--bad-ink)]" : "text-[var(--ink-2)]")}>{a.naked ? "High risk" : "Defined risk"}</span>
         </div>
-        <PayoffSpark a={a} className="h-20" />
         <div>
-          <div className="text-[11px] text-[var(--ink-2)]">Min profit in range</div>
-          <div className={cn("num-hero text-2xl font-semibold", ok ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{inr(a.min_profit_in_range)}</div>
+          <div className="break-words text-base font-semibold leading-snug">{a.name}</div>
+          <div className="num mt-0.5 text-xs text-[var(--ink-2)]">{a.expiries.map(fmtDate).join(" · ")} · {a.legs.length} legs</div>
         </div>
-        <dl className="num mt-auto grid grid-cols-3 gap-2 border-t border-[var(--line)] pt-3 text-xs">
-          <div><dt className="text-[var(--ink-2)]">Max loss</dt><dd className="font-medium text-[var(--bad-ink)]">{loss}</dd></div>
-          <div><dt className="text-[var(--ink-2)]">Margin</dt><dd className="font-medium">{inr(a.margin.estimate)}</dd></div>
-          <div><dt className="text-[var(--ink-2)]">Return</dt><dd className="font-medium">{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</dd></div>
-        </dl>
       </div>
+      <PayoffSpark a={a} className="h-16" />
+      <div>
+        <div className="text-xs text-[var(--ink-2)]">Min profit in range</div>
+        <div className={cn("num-hero text-[28px] font-semibold leading-tight", ok ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{inr(a.min_profit_in_range)}</div>
+      </div>
+      <dl className="num mt-auto flex flex-wrap justify-between gap-x-4 gap-y-2 border-t border-[var(--line)] pt-3 text-[13px]">
+        <div><dt className="text-xs text-[var(--ink-2)]">Max loss</dt><dd className="font-medium text-[var(--bad-ink)]">{loss}</dd></div>
+        <div><dt className="text-xs text-[var(--ink-2)]">Margin</dt><dd className="font-medium">{inr(a.margin.estimate)}</dd></div>
+        <div><dt className="text-xs text-[var(--ink-2)]">Return</dt><dd className="font-medium">{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</dd></div>
+      </dl>
     </button>
   );
 }
