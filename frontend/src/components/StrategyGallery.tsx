@@ -38,7 +38,10 @@ export default function StrategyGallery({ onPick, title = "What do you think NIF
   onPick: (name: string) => void; title?: string; compact?: boolean;
 }) {
   const [view, setView] = useState<View | "all">("all");
-  const list = TEMPLATES.filter((t) => view === "all" || t.view === view);
+  const [all, setAll] = useState(false);
+  const filtered = TEMPLATES.filter((t) => view === "all" || t.view === view);
+  const LIMIT = 4;
+  const list = compact && !all ? filtered.slice(0, LIMIT) : filtered;
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -65,6 +68,11 @@ export default function StrategyGallery({ onPick, title = "What do you think NIF
         ))}
         </AnimatePresence>
       </div>
+      {compact && filtered.length > LIMIT && (
+        <button onClick={() => setAll((v) => !v)} className="mt-3 h-9 w-full rounded-[10px] bg-[var(--surface-2)] text-[13px] font-medium transition-colors hover:bg-[var(--line)]">
+          {all ? "Show fewer ideas" : `Show all ${filtered.length} ideas`}
+        </button>
+      )}
       <p className="mt-2 text-xs text-[var(--ink-2)]">Pictures show the shape at expiry (green = profit, red = loss). Real numbers appear once the legs are priced.</p>
     </div>
   );

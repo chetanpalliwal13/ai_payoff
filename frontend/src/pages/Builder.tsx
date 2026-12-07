@@ -53,12 +53,34 @@ function chainStats(chain: OptionChain | null, spot: number | null) {
   };
 }
 
+/** Sticks under the header while you scroll the chain, so the position you are building stays in view. */
+function LiveSummary({ a, legs, busy, index }: { a: Analysis | null; legs: number; busy: boolean; index: string }) {
+  if (!legs) return null;
+  const item = (label: string, v: string, tone?: string) => (
+    <div className="flex min-w-0 flex-col px-3 py-1.5 sm:px-4"><span className="text-xs text-[var(--ink-2)]">{label}</span><span className={cn("num truncate text-[15px] font-semibold", tone)}>{v}</span></div>
+  );
+  return (
+    <div className="sticky top-[calc(var(--header-h,68px)+4px)] z-20 order-first">
+      <div className="card no-scrollbar flex items-center divide-x divide-[var(--line)] overflow-x-auto bg-[color-mix(in_srgb,var(--surface)_92%,transparent)] backdrop-blur">
+        <div className="flex shrink-0 flex-col px-3 py-1.5 sm:px-4"><span className="text-xs text-[var(--ink-2)]">{index}</span><span className="text-[15px] font-semibold">{legs} leg{legs > 1 ? "s" : ""}</span></div>
+        {a ? <>
+          {item(a.net_premium >= 0 ? "Net credit" : "Net debit", inr(Math.abs(a.net_premium)), a.net_premium >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
+          {item("Min profit in range", inr(a.min_profit_in_range, { sign: true }), a.min_profit_in_range >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
+          {item("Max loss", a.max_loss_unlimited || a.max_loss === null ? "Unlimited" : inr(-Math.abs(a.max_loss)), "text-[var(--bad-ink)]")}
+          {a.target !== null && item("Target", a.meets_target ? "✓ Met" : "✕ Not met", a.meets_target ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
+        </> : <div className="px-4 py-2 text-[13px] text-[var(--ink-2)]">Pricing…</div>}
+        {busy && <div className="ml-auto shrink-0 px-3"><Spinner /></div>}
+      </div>
+    </div>
+  );
+}
+
 function IndexBar({ infos, quotes, value, onChange, chain, spot, info }: {
   infos: IndexInfo[]; quotes: IndexQuote[]; value: string; onChange: (c: string) => void; chain: OptionChain | null; spot: number | null; info?: IndexInfo;
 }) {
   const st = chainStats(chain, spot);
   const cell = (label: string, v: string, sub?: string) => (
-    <div className="px-4 py-3 sm:px-5"><div className="t-caption">{label}</div><div className="num t-title">{v}</div>{sub && <div className="t-caption">{sub}</div>}</div>
+    <div className="px-4 py-3.5 sm:px-5"><div className="text-[13px] text-[var(--ink-2)]">{label}</div><div className="num t-title">{v}</div>{sub && <div className="text-[13px] leading-4 text-[var(--ink-2)]">{sub}</div>}</div>
   );
   return (
     <div className="card overflow-hidden">
@@ -87,7 +109,7 @@ function IndexBar({ infos, quotes, value, onChange, chain, spot, info }: {
           );
         })}
       </div>
-      <div className="grid grid-cols-2 divide-x divide-y divide-[var(--line)] border-t border-[var(--line)] sm:grid-cols-3 sm:divide-y-0 lg:grid-cols-6">
+      <div className="grid grid-cols-2 divide-x divide-y divide-[var(--line)] border-t border-[var(--line)] sm:grid-cols-3 sm:divide-y xl:grid-cols-6 xl:divide-y-0">
         {cell("Lot size", String(chain?.lot_size ?? info?.lot_size ?? "—"), info ? `strike step ${info.strike_step}` : undefined)}
         {cell("ATM implied vol", st?.iv ? `${st.iv.toFixed(1)}%` : "—", st ? `strike ${st.atm}` : undefined)}
         {cell("Implied move", st?.movePct ? `±${st.movePct.toFixed(2)}%` : "—", st?.straddle ? `ATM straddle ₹${st.straddle.toFixed(0)}` : undefined)}
@@ -233,11 +255,11 @@ export default function Builder() {
     const sold = !!pos && pos.lots < 0, bought = !!pos && pos.lots > 0;
     const bidBtn = (
       <button disabled={!quote?.bid && !quote?.ltp} onClick={() => add(k, r, -1)} title="Sell at bid" aria-label={`Sell 1 lot ${k} ${r === "C" ? "call" : "put"} at bid ${quote?.bid ?? "n/a"}${sold ? ", currently sold" : ""}`}
-        className={cn("num w-full rounded-md px-2 py-1.5 text-right transition-colors hover:bg-[var(--bad-fill)] disabled:opacity-40", sold && `${SELL_CLS} font-semibold`)}><Px value={quote?.bid} /></button>
+        className={cn("num w-full rounded-md px-2 py-1.5 text-right transition-colors max-sm:py-3 hover:bg-[var(--bad-fill)] disabled:opacity-40", sold && `${SELL_CLS} font-semibold`)}><Px value={quote?.bid} /></button>
     );
     const askBtn = (
       <button disabled={!quote?.ask && !quote?.ltp} onClick={() => add(k, r, 1)} title="Buy at ask" aria-label={`Buy 1 lot ${k} ${r === "C" ? "call" : "put"} at ask ${quote?.ask ?? "n/a"}${bought ? ", currently bought" : ""}`}
-        className={cn("num w-full rounded-md px-2 py-1.5 text-right transition-colors hover:bg-[var(--accent-soft)] disabled:opacity-40", bought && `${BUY_CLS} font-semibold`)}><Px value={quote?.ask} /></button>
+        className={cn("num w-full rounded-md px-2 py-1.5 text-right transition-colors max-sm:py-3 hover:bg-[var(--accent-soft)] disabled:opacity-40", bought && `${BUY_CLS} font-semibold`)}><Px value={quote?.ask} /></button>
     );
     const bg = itm ? "bg-[var(--surface-2)]/60" : "";
     const cols = [
@@ -265,6 +287,7 @@ export default function Builder() {
         <span className="text-sm text-[var(--ink-2)]">All legs of the chosen suggestion are loaded below. Adjust them freely, or go back to your 5 strategies.</span>
       </div>
     )}
+    <LiveSummary a={analysis} legs={legs.length} busy={busy} index={index} />
     <IndexBar infos={infos} quotes={quotes} value={index} onChange={switchIndex} chain={chain} spot={spot} info={info} />
     <div className="grid gap-5 xl:grid-cols-2">
       <div className="flex min-w-0 flex-col gap-4">
