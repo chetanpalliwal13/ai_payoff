@@ -125,6 +125,7 @@
 .t-body    { font-size: 14px; line-height: 20px; }
 .t-label   { font-size: 13px; line-height: 16px; font-weight: 500; color: var(--ink-2); }
 .t-title   { font-size: 16px; line-height: 22px; font-weight: 600; letter-spacing: -0.01em; }
+.font-display, .t-hero, .t-heading { font-family: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif; }
 .t-heading { font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.02em; }
 .t-display { font-size: 28px; line-height: 32px; font-weight: 600; letter-spacing: -0.03em; font-variant-numeric: tabular-nums; }
 .t-hero    { font-size: 36px; line-height: 40px; font-weight: 600; letter-spacing: -0.035em; font-variant-numeric: tabular-nums; }
@@ -144,9 +145,7 @@
 .brand-gradient { background: var(--accent); color: var(--accent-ink); }
 .text-gradient { color: var(--ink-2); }
 .text-gradient-ink { background: linear-gradient(180deg, var(--ink) 30%, color-mix(in srgb, var(--ink) 55%, var(--accent)) 130%); -webkit-background-clip: text; background-clip: text; color: transparent; }
-/* Premium depth: soft ambient brand glow behind the page, and cards that light their edge on hover. */
-body::before { content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  background: radial-gradient(900px 420px at 50% -120px, color-mix(in srgb, var(--accent) 16%, transparent), transparent 70%); }
+/* Cards light their edge on hover. */
 .card-lift { transition: box-shadow .25s, background .2s; }
 .card-lift:hover { box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent) 55%, var(--line)), 0 12px 32px -12px color-mix(in srgb, var(--accent) 45%, transparent); }
 .hero-bg { background: var(--surface); }

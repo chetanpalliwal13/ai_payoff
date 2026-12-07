@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { ChevronDown, Info } from "lucide-react";
 import type { IndexInfo, IndexQuote, OptimizeRequest } from "../../api";
 import IndexPicker from "./IndexPicker";
@@ -68,22 +68,32 @@ const LOT_PRESETS = [1, 2, 3, 5, 10];
 const lakh = (v: number) => (v >= 10000000 ? `₹${v / 10000000}Cr` : `₹${v / 100000}L`);
 const FIELDS = "grid grid-cols-1 items-start gap-x-4 gap-y-5 @xl:grid-cols-2";
 
-/** Range as one picture: shaded band on a ±8% track, level labels under each end. */
-function RangeTrack({ spot, down, up, code }: { spot: number | null; down: number; up: number; code: string }) {
+/** The range as one tactile picture: drag either edge on a ±8% ruler. Levels are set large underneath; the typed fields stay the accessible path. */
+function RangeTrack({ spot, down, up, code, onChange }: { spot: number | null; down: number; up: number; code: string; onChange: (down: number, up: number) => void }) {
   const span = 8;
-  const pos = (p: number) => ((Math.max(-span, Math.min(span, p)) + span) / (2 * span)) * 100;
+  const ref = useRef<HTMLDivElement>(null);
+  const drag = useRef<"d" | "u" | null>(null);
+  const clamp = (p: number) => Math.max(-span, Math.min(span, p));
+  const pos = (p: number) => ((clamp(p) + span) / (2 * span)) * 100;
+  const at = (x: number) => { const r = ref.current!.getBoundingClientRect(); return Math.round((((x - r.left) / r.width) * 2 * span - span) * 4) / 4; };
+  const apply = (p: number) => { if (drag.current === "d") onChange(Math.min(0, clamp(p)), up); else if (drag.current === "u") onChange(down, Math.max(0, clamp(p))); };
+  const lo = spot ? spot * (1 + down / 100) : null, hi = spot ? spot * (1 + up / 100) : null;
   return (
-    <div aria-hidden>
-      <div className="relative h-8 rounded-[10px] bg-[var(--surface-2)]">
-        {[-6, -4, -2, 2, 4, 6].map((t) => <span key={t} className="absolute inset-y-2.5 w-px bg-[var(--axis)]/50" style={{ left: `${pos(t)}%` }} />)}
-        <div className="absolute inset-y-1 rounded-lg bg-[var(--accent)]/15 ring-1 ring-[var(--ink)]/40" style={{ left: `${pos(down)}%`, width: `${pos(up) - pos(down)}%` }} />
-        <div className="absolute inset-y-0 w-0.5 bg-[var(--ink)]" style={{ left: `${pos(0)}%` }} />
+    <div className="flex flex-col gap-3">
+      <div ref={ref} aria-hidden className="relative h-16 cursor-ew-resize touch-none select-none rounded-2xl bg-[var(--surface-2)]"
+        onPointerDown={(e) => { const p = at(e.clientX); drag.current = Math.abs(p - down) <= Math.abs(p - up) ? "d" : "u"; e.currentTarget.setPointerCapture(e.pointerId); apply(p); }}
+        onPointerMove={(e) => { if (drag.current) apply(at(e.clientX)); }}
+        onPointerUp={() => { drag.current = null; }}>
+        {[-6, -4, -2, 2, 4, 6].map((t) => <span key={t} className="absolute bottom-0 h-2.5 w-px bg-[var(--axis)]" style={{ left: `${pos(t)}%` }} />)}
+        <div className="absolute inset-y-2 rounded-xl bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]" style={{ left: `${pos(down)}%`, width: `${Math.max(pos(up) - pos(down), 0)}%` }} />
+        {[down, up].map((v, k) => <span key={k} className="absolute inset-y-3.5 w-1.5 -translate-x-1/2 rounded-full bg-[var(--accent)] shadow-[0_0_0_4px_var(--surface-2)]" style={{ left: `${pos(v)}%` }} />)}
+        <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-[var(--ink)]" style={{ left: `${pos(0)}%` }} />
       </div>
-      {spot ? (
-        <div className="num t-caption mt-1.5 flex justify-between">
-          <span>{lvl(spot * (1 + down / 100))}</span><span className="text-[var(--ink)]">{code} {lvl(spot)}</span><span>{lvl(spot * (1 + up / 100))}</span>
-        </div>
-      ) : null}
+      <div className="num grid grid-cols-3 items-end">
+        <div><div className="t-caption">Low</div><div className="font-display text-[22px] font-semibold leading-7 tracking-tight">{lo ? lvl(lo) : "—"}</div><div className="t-caption">{pct(down)}</div></div>
+        <div className="text-center"><div className="t-caption">{code} now</div><div className="font-display text-[22px] font-semibold leading-7 tracking-tight">{spot ? lvl(spot) : "—"}</div></div>
+        <div className="text-right"><div className="t-caption">High</div><div className="font-display text-[22px] font-semibold leading-7 tracking-tight">{hi ? lvl(hi) : "—"}</div><div className="t-caption">{pct(up)}</div></div>
+      </div>
     </div>
   );
 }
@@ -121,7 +131,8 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
         </div>
         <RangeInput downPct={req.down_pct} upPct={req.up_pct} spot={spot} step={step}
           onChange={(d, u) => { set("down_pct", d); set("up_pct", u); setProfile("custom"); }}>
-          <RangeTrack spot={spot} down={req.down_pct} up={req.up_pct} code={underlying} />
+          <RangeTrack spot={spot} down={req.down_pct} up={req.up_pct} code={underlying}
+            onChange={(d, u) => { set("down_pct", d); set("up_pct", u); setProfile("custom"); }} />
         </RangeInput>
         <p className="t-caption">{histNote}</p>
       </Section>

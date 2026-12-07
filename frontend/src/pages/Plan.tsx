@@ -131,13 +131,13 @@ export default function Plan() {
   const wide = "mx-auto w-full max-w-[1920px]";
 
   const landing = (
-    <div className="mx-auto flex w-full min-w-0 max-w-[1204px] flex-col gap-6">
+    <div className="mx-auto flex w-full min-w-0 max-w-[1320px] flex-col gap-6">
       <Reveal><header className="flex flex-col gap-2 pt-2">
-        <h1 className="t-hero text-gradient-ink">Plan a trade</h1>
+        <h1 className="t-hero">Plan a trade</h1>
         <p className="t-body muted max-w-3xl">Tell us where the index is going. We search every strike, side and lot size within your limits and show 5 strategies that hold across your range.</p>
       </header></Reveal>
       {err && <ErrorNote>{err}</ErrorNote>}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
+      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
         <Reveal i={1}><section className="card min-w-0 p-6 sm:p-8">
           <h2 className="t-title mb-5">Your view</h2>
           {form}
@@ -164,11 +164,11 @@ export default function Plan() {
         {bestRank !== null && <span className="t-caption"><span className="text-[var(--good-ink)]">★</span> best on risk: #{bestRank}</span>}
       </div>
       {view === "cards" || busy ? (
-        <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(290px, 1fr))" }}>
+        <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))" }}>
           {busy && Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-[19.5rem] rounded-[14px]" />)}
           {!busy && res?.slots.filter((sl) => sl.strategy).map((sl) => {
             const c = currentOf(sl.rank);
-            return <Reveal key={sl.rank} i={sl.rank - 1} className="h-full"><StrategyCard rank={sl.rank} a={c ? c.lst[c.idx] : null} title={sl.title} emptyReason={sl.empty_reason}
+            return <Reveal key={sl.rank} i={sl.rank - 1} className={`h-full ${sl.rank === bestRank ? "order-first col-span-full" : ""}`}><StrategyCard featured={sl.rank === bestRank} rank={sl.rank} a={c ? c.lst[c.idx] : null} title={sl.title} emptyReason={sl.empty_reason}
               best={sl.rank === bestRank} selected={sl.rank === selected} onClick={() => setSelected(sl.rank)} /></Reveal>;
           })}
         </div>
@@ -205,12 +205,12 @@ export default function Plan() {
     <>
       {results}
       <Sheet open={editing} onOpenChange={setEditing}>
-        <SheetContent side="right" className="w-full overflow-y-auto bg-[var(--surface)] p-0 text-[var(--ink)] sm:max-w-[440px]">
-          <SheetHeader className="border-b border-[var(--line)] px-5 py-4 pr-12">
+        <SheetContent side="right" className="w-full overflow-y-auto bg-[var(--surface)] p-0 text-[var(--ink)] sm:max-w-[760px]">
+          <SheetHeader className="border-b border-[var(--line)] px-8 py-6 pr-14">
             <SheetTitle className="t-title">Edit view</SheetTitle>
             <SheetDescription className="t-small muted">Change the range or limits, then run again.</SheetDescription>
           </SheetHeader>
-          <div className="px-5 pb-6">{editing && form}</div>
+          <div className="px-8 pb-8">{editing && form}</div>
         </SheetContent>
       </Sheet>
     </>

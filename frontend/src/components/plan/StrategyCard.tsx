@@ -43,13 +43,13 @@ export function PayoffSpark({ a, className = "" }: { a: Analysis; className?: st
 }
 
 interface Props {
-  rank: number; a: Analysis | null; title: string; emptyReason?: string | null; best?: boolean; selected?: boolean; onClick?: () => void;
+  rank: number; featured?: boolean; a: Analysis | null; title: string; emptyReason?: string | null; best?: boolean; selected?: boolean; onClick?: () => void;
 }
 
 const signed = (n: number) => (n > 0 ? "+" : "") + inr(n);
 
 /** One ranked strategy: rank/risk line, title, payoff shape, one hero number, three-figure footer. */
-export default function StrategyCard({ rank, a, title, emptyReason, best, selected, onClick }: Props) {
+export default function StrategyCard({ rank, featured, a, title, emptyReason, best, selected, onClick }: Props) {
   if (!a) {
     return (
       <div className="flex h-full flex-col gap-1 rounded-[14px] border border-dashed border-[var(--line)] p-5">
@@ -63,8 +63,9 @@ export default function StrategyCard({ rank, a, title, emptyReason, best, select
   const ok = a.min_profit_in_range >= 0;
   return (
     <motion.button onClick={onClick} aria-pressed={selected} whileHover={{ y: -4 }} whileTap={{ scale: 0.985 }} transition={spring}
-      className={cn("card card-lift flex h-full min-w-0 flex-col gap-4 p-5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]",
-        selected && "outline outline-2 outline-[var(--accent)]")}>
+      className={cn("card card-lift flex h-full w-full min-w-0 flex-col gap-4 p-5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]",
+        selected && "outline outline-2 outline-[var(--accent)]",
+        featured && "lg:grid lg:grid-cols-[minmax(260px,340px)_minmax(0,1fr)] lg:grid-rows-[auto_auto_1fr] lg:gap-x-10 lg:p-7")}>
       <div className="flex flex-col gap-1">
         <div className="t-caption flex items-center justify-between gap-2">
           <span className="num min-w-0">#{rank}{best && <span className="ml-2 font-medium text-[var(--good-ink)]">Best on risk</span>}</span>
@@ -73,10 +74,10 @@ export default function StrategyCard({ rank, a, title, emptyReason, best, select
         <div className="t-title break-words">{a.name}</div>
         <div className="t-caption num">{a.expiries.map(fmtDate).join(" · ")} · {a.legs.length} legs</div>
       </div>
-      <PayoffSpark a={a} className="h-16" />
+      <div className={cn(featured && "lg:col-start-2 lg:row-span-3 lg:row-start-1 lg:flex lg:items-center")}><PayoffSpark a={a} className={featured ? "h-24 lg:h-44" : "h-16"} /></div>
       <div className="flex flex-col gap-0.5">
         <div className="t-caption">Min profit in range</div>
-        <div className={cn("t-display num", ok ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}><CountUp value={a.min_profit_in_range} format={signed} /></div>
+        <div className={cn(featured ? "t-hero" : "t-display", "num", ok ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}><CountUp value={a.min_profit_in_range} format={signed} /></div>
       </div>
       <dl className="num mt-auto grid grid-cols-3 gap-x-4 border-t border-[var(--line)] pt-3">
         <div title={lossFull}><dt className="t-caption">Max loss</dt><dd className="t-body whitespace-nowrap font-medium">{loss}</dd></div>
