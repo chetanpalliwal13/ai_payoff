@@ -19,9 +19,9 @@
   --line: #e2e7f0;
   --axis: #c2c8d4;
   --grid: #eceff5;
-  --accent: #111111;
+  --accent: #3454e0;   /* brand: selected states, primary buttons, focus, "you are here" */
   --accent-ink: #ffffff;
-  --accent-soft: rgba(0, 0, 0, 0.07);
+  --accent-soft: rgba(52, 84, 224, 0.10);
   --glow-1: transparent;
   --glow-2: transparent;
   --series-1: #257de0;
@@ -49,9 +49,9 @@
   --line: #252a33;
   --axis: #424856;
   --grid: #20242c;
-  --accent: #ffffff;
-  --accent-ink: #000000;
-  --accent-soft: rgba(255, 255, 255, 0.1);
+  --accent: #4d65f5;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(77, 101, 245, 0.16);
   --glow-1: transparent;
   --glow-2: transparent;
   --series-1: #4b97f5;
