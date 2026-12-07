@@ -48,8 +48,8 @@ interface Props {
 export default function StrategyCard({ rank, a, title, emptyReason, best, selected, onClick }: Props) {
   if (!a) {
     return (
-      <div className="flex min-h-[15rem] flex-col gap-2 rounded-2xl border border-dashed border-[var(--line)] p-4">
-        <span className="flex size-6 items-center justify-center rounded-full bg-[var(--surface-2)] text-xs font-bold text-[var(--ink-2)]">{rank}</span>
+      <div className="flex min-h-[15rem] flex-col gap-2 rounded-2xl bg-[var(--surface)] p-4 opacity-70">
+        <span className="flex size-6 items-center justify-center rounded-full bg-[var(--surface-2)] text-xs font-semibold text-[var(--ink-2)]">{rank}</span>
         <div className="text-sm font-semibold">{title}</div>
         <p className="text-xs leading-relaxed text-[var(--ink-2)]">{emptyReason}</p>
       </div>
@@ -58,10 +58,10 @@ export default function StrategyCard({ rank, a, title, emptyReason, best, select
   const loss = a.max_loss_unlimited ? "Unlimited" : a.max_loss === null ? "—" : inr(a.max_loss);
   return (
     <button onClick={onClick} aria-pressed={selected}
-      className={cn("group relative flex min-w-0 flex-col gap-3 rounded-2xl border p-4 text-left transition-all duration-200 hover:-translate-y-0.5",
-        selected ? "border-[var(--accent)] bg-[var(--accent-soft)] shadow-[0_0_0_1px_var(--accent),0_18px_40px_-22px_var(--accent)]" : "border-[var(--line)] bg-[var(--surface)] hover:border-[var(--axis)]")}>
+      className={cn("group relative flex min-w-0 flex-col gap-3 rounded-2xl p-4 text-left transition-colors duration-150",
+        selected ? "bg-[var(--surface-2)] ring-2 ring-[var(--ink)]" : "bg-[var(--surface)] hover:bg-[var(--surface-2)]")}>
       <div className="flex items-center justify-between gap-2">
-        <span className={cn("flex size-6 items-center justify-center rounded-full text-xs font-bold", a.naked ? "bg-[var(--bad)] text-white" : "bg-[var(--surface-2)] text-[var(--ink)]")}>{rank}</span>
+        <span className={cn("flex size-6 items-center justify-center rounded-full text-xs font-bold", a.naked ? "bg-[var(--bad)] text-white" : "bg-[var(--ink)] text-[var(--page)]")}>{rank}</span>
         {best && <span className="flex items-center gap-1 rounded-full bg-[var(--good-fill)] px-2 py-0.5 text-[11px] font-semibold text-[var(--good-ink)]"><Star className="size-3 fill-current" /> Best on risk</span>}
         {a.naked && <span className="rounded-full bg-[var(--bad-fill)] px-2 py-0.5 text-[11px] font-semibold text-[var(--bad-ink)]">High risk</span>}
         {!best && !a.naked && <span className="text-[11px] text-[var(--ink-2)]">Defined risk</span>}
@@ -75,7 +75,7 @@ export default function StrategyCard({ rank, a, title, emptyReason, best, select
         <div className="text-[11px] text-[var(--ink-2)]">Min profit in range</div>
         <div className={cn("num-hero text-2xl font-semibold", a.min_profit_in_range >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{inr(a.min_profit_in_range)}</div>
       </div>
-      <div className="num grid grid-cols-2 gap-2 border-t border-[var(--line)] pt-2 text-xs">
+      <div className="num grid grid-cols-2 gap-2 pt-1 text-xs">
         <div><div className="text-[var(--ink-2)]">Max loss</div><div className="font-medium text-[var(--bad-ink)]">{loss}</div></div>
         <div><div className="text-[var(--ink-2)]">Margin</div><div className="font-medium">{inr(a.margin.estimate)}</div></div>
       </div>

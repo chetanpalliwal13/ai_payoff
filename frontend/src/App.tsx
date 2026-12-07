@@ -16,13 +16,13 @@ import Saved from "./pages/Saved";
 import StaticBuilder from "./pages/StaticBuilder";
 
 type Page = "plan" | "build" | "static" | "history" | "saved" | "connect";
-const PAGES: { id: Page; label: string; hint: string; icon: LucideIcon }[] = [
-  { id: "plan", label: "Plan", hint: "Tell us your view; get 5 validated strategies", icon: Sparkles },
-  { id: "build", label: "Live builder", hint: "Option chain + strategy builder with live prices", icon: Activity },
-  { id: "static", label: "Static builder", hint: "Type strikes and premiums yourself; no live data needed", icon: SlidersHorizontal },
-  { id: "history", label: "History", hint: "How far NIFTY really moves in a week", icon: HistoryIcon },
-  { id: "saved", label: "Saved & compare", hint: "Saved strategies, compare payoffs", icon: Bookmark },
-  { id: "connect", label: "Connect", hint: "IBKR TWS connection, costs, audit", icon: Plug },
+const PAGES: { id: Page; label: string; short: string; hint: string; icon: LucideIcon }[] = [
+  { id: "plan", short: "Plan", label: "Plan", hint: "Tell us your view; get 5 validated strategies", icon: Sparkles },
+  { id: "build", short: "Live", label: "Live builder", hint: "Option chain + strategy builder with live prices", icon: Activity },
+  { id: "static", short: "Static", label: "Static builder", hint: "Type strikes and premiums yourself; no live data needed", icon: SlidersHorizontal },
+  { id: "history", short: "History", label: "History", hint: "How far NIFTY really moves in a week", icon: HistoryIcon },
+  { id: "saved", short: "Saved", label: "Saved & compare", hint: "Saved strategies, compare payoffs", icon: Bookmark },
+  { id: "connect", short: "Connect", label: "Connect", hint: "IBKR TWS connection, costs, audit", icon: Plug },
 ];
 
 /** What the builder should record as its Original (before any hedge/suggestion) and how to name the applied step. */
@@ -93,38 +93,41 @@ export default function App() {
 
   return (
     <Ctx.Provider value={{ status, go, planRange, setPlanRange, builderLegs, setBuilderLegs, backTo, mapToBuilder, builderMeta, goBack, capital, setCapital }}>
-      <div className="flex min-h-full flex-col">
-        <header className="sticky top-0 z-20 border-b border-[var(--line)] bg-[color-mix(in_srgb,var(--page)_72%,transparent)] backdrop-blur-xl">
-          <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-6 gap-y-2 px-4 py-2">
-            <a href="#plan" className="flex items-center gap-2 font-semibold tracking-tight" onClick={() => go("plan")}>
-              <img src="/favicon.svg" alt="" className="h-7 w-7 rounded-lg shadow-sm" /> <span className="text-lg"><span className="text-gradient">Quant</span>Drift</span>
-            </a>
-            <nav className="no-scrollbar order-last -mx-4 flex w-[calc(100%+2rem)] flex-nowrap gap-1 overflow-x-auto px-4 md:order-none md:mx-0 md:w-auto md:px-0" aria-label="Main">
-              {PAGES.map((p) => (
-                <button key={p.id} title={p.hint} onClick={() => go(p.id)} aria-current={page === p.id ? "page" : undefined}
-                  className={`relative shrink-0 whitespace-nowrap rounded-full px-3.5 py-1.5 text-sm font-medium transition-colors ${page === p.id ? "text-[var(--accent)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
-                  {page === p.id && <motion.span layoutId="nav-pill" transition={{ type: "spring", stiffness: 480, damping: 36 }} className="absolute inset-0 rounded-full bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]/25" />}
-                  <span className="relative flex items-center gap-1.5"><p.icon className="size-4" aria-hidden />{p.label}</span>
-                </button>
-              ))}
-            </nav>
+      <div className="flex min-h-full">
+        {/* left rail: icon over label, active item = soft pill (Sahi) */}
+        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[var(--line)] bg-[var(--page)] px-1 py-1 md:inset-y-0 md:right-auto md:w-[76px] md:flex-col md:items-center md:justify-start md:gap-2 md:border-r-0 md:px-0 md:py-4">
+          <a href="#plan" onClick={() => go("plan")} className="hidden md:mb-3 md:block" aria-label="QuantDrift home"><img src="/favicon.svg" alt="" className="size-9 rounded-xl" /></a>
+          {PAGES.map((p) => {
+            const on = page === p.id;
+            return (
+              <button key={p.id} title={p.hint} onClick={() => go(p.id)} aria-current={on ? "page" : undefined}
+                className={`flex w-16 flex-col items-center gap-1 rounded-2xl py-2 text-[10.5px] font-medium leading-none transition-colors ${on ? "bg-[var(--surface-2)] text-[var(--ink)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
+                <p.icon className="size-[18px]" aria-hidden />
+                <span className="max-w-full truncate">{p.short}</span>
+              </button>
+            );
+          })}
+          <button aria-label="Toggle dark mode" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="hidden size-10 items-center justify-center rounded-full text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)] md:mt-auto md:flex">
+            {theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
+          </button>
+        </nav>
+        <div className="flex min-h-full min-w-0 flex-1 flex-col pb-16 md:pb-0 md:pl-[76px]">
+        <header className="sticky top-0 z-20 bg-[var(--page)]/90 backdrop-blur-xl">
+          <div className="mx-auto flex max-w-[1500px] items-center gap-3 px-5 py-3">
+            <span className="text-[15px] font-medium">{PAGES.find((x) => x.id === page)?.label}</span>
             <div className="ml-auto flex items-center gap-3 text-sm">
-              <button onClick={openPalette} aria-label="Jump to page or action" className="hidden items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/50 py-1 pl-2.5 pr-1.5 text-[var(--ink-2)] transition hover:border-[var(--axis)] hover:text-[var(--ink)] lg:flex">
-                <Search className="size-4" /> <span className="text-xs">Jump to…</span> <Kbd>⌘K</Kbd>
+              <button onClick={openPalette} aria-label="Jump to page or action" className="hidden w-64 items-center gap-2 rounded-full bg-[var(--surface)] py-2 pl-3.5 pr-2 text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] lg:flex">
+                <Search className="size-4" /> <span className="flex-1 text-left text-[13px]">Search or jump to…</span> <Kbd>⌘K</Kbd>
               </button>
-              <button onClick={() => go("connect")} className="flex items-center gap-2 rounded-lg border border-[var(--line)] px-2.5 py-1 hover:bg-[var(--surface-2)]" title={status?.message}>
-                {status && status.adapter.toUpperCase() !== status.status && <span className="text-xs text-[var(--ink-2)]">{status.adapter === "ibkr" ? "IBKR" : status.adapter.toUpperCase()}</span>}
-                <DataBadge status={socketUp ? status?.status : "UNAVAILABLE"} />
+              <button onClick={() => go("connect")} className="flex items-center gap-2.5 rounded-full bg-[var(--surface)] py-1.5 pl-3 pr-3.5 hover:bg-[var(--surface-2)]" title={status?.message}>
+                <DataBadge status={socketUp ? status?.status : "UNAVAILABLE"} className="border-0 bg-transparent p-0" />
                 <span className="num font-semibold">NIFTY {lvl(status?.spot)}</span>
-                <span className="num text-xs text-[var(--ink-2)]">{ago(status?.spot_updated_at)}</span>
-              </button>
-              <button aria-label="Toggle dark mode" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="rounded-lg px-2 py-1.5 transition hover:bg-[var(--surface-2)]">
-                {theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />}
+                <span className="num hidden text-xs text-[var(--ink-2)] sm:inline">{ago(status?.spot_updated_at)}</span>
               </button>
             </div>
           </div>
           {status && status.status !== "LIVE" && (
-            <div className="border-t border-[var(--line)] bg-[var(--surface-2)] px-4 py-1 text-center text-xs">
+            <div className="bg-[var(--surface)] px-4 py-1.5 text-center text-xs text-[var(--ink-2)]">
               {status.status === "MOCK" && "MOCK mode: synthetic prices for testing. Connect IBKR TWS for real data."}
               {status.status === "DELAYED" && "Delayed market data: results are indicative, not executable. Check your IBKR NSE market-data subscription."}
               {status.status === "FROZEN" && "Market closed or frozen data: last available prices shown. Results are indicative."}
@@ -159,6 +162,7 @@ export default function App() {
         <footer className="shrink-0 border-t border-[var(--line)] px-4 py-1.5 text-center text-[11px] leading-tight text-[var(--ink-2)]">
           Decision support only. QuantDrift never places orders. Options can lose more than the premium; payoffs, costs and margins are estimates; verify with your broker. Historical coverage is not a probability of profit.
         </footer>
+        </div>
       </div>
     </Ctx.Provider>
   );

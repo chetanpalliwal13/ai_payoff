@@ -1,4 +1,4 @@
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { animate, motion, useMotionValue, useReducedMotion } from "framer-motion";
 import type { DataStatus } from "../api";
 import { Badge } from "@/components/shadcn/badge";
@@ -15,7 +15,7 @@ export function Card({ children, className = "", bodyClassName = "", title, righ
       className={cn("card", className)}>
       {(title || right) && (
         <header className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2">
-          <h3 className="text-sm font-semibold tracking-tight">{title}</h3>
+          <h3 className="text-[15px] font-medium tracking-tight">{title}</h3>
           {right}
         </header>
       )}
@@ -31,16 +31,16 @@ export function Button({ children, onClick, kind = "default", size = "md", disab
   icon?: ReactNode; title?: string; className?: string; type?: "button" | "submit";
 }) {
   const variant = kind === "default" ? "outline" : kind === "ghost" ? "ghost" : "default";
-  const sizes = { sm: "h-8 rounded-lg px-3 text-xs", md: "h-9 rounded-xl px-3.5 text-sm", lg: "h-11 rounded-xl px-5 text-base" };
+  const sizes = { sm: "h-8 rounded-full px-3.5 text-xs", md: "h-10 rounded-full px-5 text-sm", lg: "h-12 rounded-full px-6 text-[15px]" };
   const looks: Record<BtnKind, string> = {
     primary: "btn-primary hover:bg-transparent",
-    default: "bg-[var(--surface-2)]/60 shadow-sm hover:bg-[var(--surface-2)] hover:border-[var(--axis)]",
-    ghost: "text-[var(--ink-2)] hover:text-[var(--ink)]",
+    default: "border-0 bg-[var(--surface-2)] text-[var(--ink)] hover:bg-[var(--line)]",
+    ghost: "text-[var(--ink-2)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]",
     danger: "border-[var(--bad)] text-[var(--bad-ink)] bg-transparent hover:bg-[var(--bad-fill)]",
   };
   return (
     <ShButton type={type} title={title} disabled={disabled || loading} onClick={onClick} variant={variant}
-      className={cn("gap-2 font-medium active:scale-[0.97]", sizes[size], looks[kind], className)}>
+      className={cn("gap-2 font-medium active:scale-[0.98]", sizes[size], looks[kind], className)}>
       {loading ? <Spinner /> : icon}
       {children}
     </ShButton>
@@ -73,13 +73,13 @@ export function DataBadge({ status, className = "" }: { status: DataStatus | str
 
 export function Pill({ children, tone = "neutral", title }: { children: ReactNode; tone?: "neutral" | "good" | "bad" | "warn" | "accent"; title?: string }) {
   const tones: Record<string, string> = {
-    neutral: "border-[var(--line)] text-[var(--ink-2)]",
+    neutral: "border-transparent bg-[var(--surface-2)] text-[var(--ink-2)]",
     good: "border-[var(--good)] text-[var(--good-ink)]",
     bad: "border-[var(--bad)] text-[var(--bad-ink)] bg-[var(--bad-fill)]",
     warn: "border-[var(--warn)] text-[var(--warn-ink)]",
-    accent: "border-[var(--accent)] text-[var(--accent)] bg-[var(--accent-soft)]",
+    accent: "border-transparent text-[var(--ink)] bg-[var(--accent-soft)]",
   };
-  return <Badge variant="outline" title={title} className={cn("gap-1 rounded-md px-1.5 py-0.5 text-xs font-semibold", tones[tone])}>{children}</Badge>;
+  return <Badge variant="outline" title={title} className={cn("gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium", tones[tone])}>{children}</Badge>;
 }
 
 export function Field({ label, hint, children, className = "" }: { label: string; hint?: string; children: ReactNode; className?: string }) {
@@ -97,7 +97,7 @@ export function NumberInput({ value, onChange, step = 1, min, max, prefix, suffi
   prefix?: string; suffix?: string; className?: string; allowEmpty?: boolean; placeholder?: string;
 }) {
   return (
-    <div className={cn("flex h-9 items-center rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/50 shadow-sm transition focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent)]/25", className)}>
+    <div className={cn("flex h-11 items-center rounded-xl border border-[var(--line)] transition focus-within:border-[var(--ink)]", className)}>
       {prefix && <span className="pl-2 text-sm text-[var(--ink-2)]">{prefix}</span>}
       <input
         type="number" inputMode="decimal" step={step} min={min} max={max}
@@ -120,20 +120,16 @@ export function Segmented<T extends string | number>({ options, value, onChange,
   /** equal-width grid with this many columns (fills the container); omit for an inline group */
   cols?: number;
 }) {
-  const id = useId();
   return (
     <div role="radiogroup" style={cols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } : undefined}
-      className={cn("rounded-xl border border-[var(--line)] bg-[var(--surface-2)] p-0.5", cols ? "grid w-full gap-0.5" : "inline-flex flex-wrap")}>
+      className={cn("gap-1.5", cols ? "grid w-full" : "flex flex-wrap")}>
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <button
-            key={String(o.value)} role="radio" aria-checked={on} title={o.title}
-            onClick={() => onChange(o.value)}
-            className={`relative whitespace-nowrap rounded-[10px] ${size === "sm" ? "px-2 py-1 text-xs" : "px-3 py-1 text-sm"} font-medium transition-colors ${on ? "text-[var(--ink)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}
-          >
-            {on && <motion.span layoutId={id} transition={{ type: "spring", stiffness: 500, damping: 38 }} className="absolute inset-0 rounded-[10px] bg-[var(--surface)] shadow-sm ring-1 ring-[var(--line)]" />}
-            <span className="relative">{o.label}</span>
+          <button key={String(o.value)} role="radio" aria-checked={on} title={o.title} onClick={() => onChange(o.value)}
+            className={cn("whitespace-nowrap rounded-full font-medium transition-colors active:scale-[0.98]", size === "sm" ? "h-8 px-3.5 text-xs" : "h-9 px-4 text-sm",
+              on ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface-2)] text-[var(--ink)] hover:bg-[var(--line)]")}>
+            {o.label}
           </button>
         );
       })}
@@ -145,8 +141,8 @@ export function Segmented<T extends string | number>({ options, value, onChange,
 export function Chip({ on, onClick, title, children, className = "" }: { on?: boolean; onClick?: () => void; title?: string; children: ReactNode; className?: string }) {
   return (
     <button type="button" aria-pressed={on} title={title} onClick={onClick}
-      className={cn("inline-flex h-7 items-center gap-1 whitespace-nowrap rounded-full border px-3 text-xs font-medium transition-colors active:scale-[0.97]",
-        on ? "border-[var(--accent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border-[var(--line)] text-[var(--ink-2)] hover:border-[var(--ink-2)] hover:text-[var(--ink)]", className)}>
+      className={cn("inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-full border px-3.5 text-xs font-semibold transition-colors active:scale-[0.98]",
+        on ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]" : "border-[var(--line)] text-[var(--ink)] hover:bg-[var(--surface-2)]", className)}>
       {children}
     </button>
   );
@@ -245,10 +241,10 @@ export function Kbd({ children }: { children: ReactNode }) {
 export function KpiTile({ label, value, sub, tone, className = "" }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "good" | "bad"; className?: string }) {
   const color = tone === "good" ? "text-[var(--good-ink)]" : tone === "bad" ? "text-[var(--bad-ink)]" : "";
   return (
-    <div className={cn("rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/50 px-3.5 py-2.5", className)}>
-      <div className="text-[11px] font-medium uppercase tracking-wider text-[var(--ink-2)]">{label}</div>
-      <div className={cn("num mt-0.5 text-lg font-semibold tracking-tight", color)}>{value}</div>
-      {sub && <div className="text-xs text-[var(--ink-2)]">{sub}</div>}
+    <div className={cn("rounded-2xl bg-[var(--surface-2)] px-4 py-3.5", className)}>
+      <div className="text-[13px] text-[var(--ink-2)]">{label}</div>
+      <div className={cn("num mt-1 text-xl font-semibold tracking-tight", color)}>{value}</div>
+      {sub && <div className="mt-0.5 text-xs text-[var(--ink-2)]">{sub}</div>}
     </div>
   );
 }

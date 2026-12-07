@@ -11,18 +11,19 @@
  */
 :root {
   color-scheme: light;
-  --page: #f4f6fb;
+  --page: #f5f5f5;
   --surface: #ffffff;
-  --surface-2: #eef1f7;
+  --surface-2: #efefef;
   --ink: #0f172a;
   --ink-2: #5b6578;
   --line: #e2e7f0;
   --axis: #c2c8d4;
   --grid: #eceff5;
-  --accent: #2f6bff;
-  --accent-soft: #e6eeff;
-  --glow-1: rgba(47, 107, 255, 0.16);
-  --glow-2: rgba(0, 200, 160, 0.12);
+  --accent: #111111;
+  --accent-ink: #ffffff;
+  --accent-soft: rgba(0, 0, 0, 0.07);
+  --glow-1: transparent;
+  --glow-2: transparent;
   --series-1: #257de0;
   --series-2: #f47230;
   --series-3: #00b894;
@@ -41,28 +42,29 @@
 [data-theme="dark"] {
   color-scheme: dark;
   --page: #000000;
-  --surface: #101012;
-  --surface-2: #19191c;
-  --ink: #f4f4f5;
-  --ink-2: #9b9ba6;
-  --line: #232326;
-  --axis: #43434b;
-  --grid: #1a1a1d;
-  --accent: #6b9bff;
-  --accent-soft: rgba(107, 155, 255, 0.14);
-  --glow-1: rgba(255, 255, 255, 0.05);
-  --glow-2: rgba(0, 214, 170, 0.04);
+  --surface: #1c1c1c;
+  --surface-2: #272727;
+  --ink: #ffffff;
+  --ink-2: #9a9a9a;
+  --line: #2f2f2f;
+  --axis: #4a4a4a;
+  --grid: #262626;
+  --accent: #ffffff;
+  --accent-ink: #000000;
+  --accent-soft: rgba(255, 255, 255, 0.1);
+  --glow-1: transparent;
+  --glow-2: transparent;
   --series-1: #4b97f5;
   --series-2: #f08a4b;
   --series-3: #19d3a7;
   --series-4: #9f8cff;
   --series-5: #f06fa6;
-  --good: #22c55e;
-  --good-ink: #4ade80;
-  --good-fill: rgba(34, 197, 94, 0.13);
-  --bad: #f43f5e;
-  --bad-ink: #fb7185;
-  --bad-fill: rgba(244, 63, 94, 0.14);
+  --good: #2ecc71;
+  --good-ink: #3ddc84;
+  --good-fill: rgba(46, 204, 113, 0.14);
+  --bad: #ff5a5f;
+  --bad-ink: #ff7a7f;
+  --bad-fill: rgba(255, 90, 95, 0.14);
   --warn: #fbbf24;
   --warn-ink: #fbbf24;
 }
@@ -75,7 +77,7 @@
   --color-popover: var(--surface);
   --color-popover-foreground: var(--ink);
   --color-primary: var(--accent);
-  --color-primary-foreground: #ffffff;
+  --color-primary-foreground: var(--accent-ink);
   --color-secondary: var(--surface-2);
   --color-secondary-foreground: var(--ink);
   --color-muted: var(--surface-2);
@@ -98,10 +100,6 @@
   body {
     margin: 0;
     background: var(--page);
-    background-image:
-      radial-gradient(60rem 40rem at 8% -10%, var(--glow-1), transparent 60%),
-      radial-gradient(50rem 36rem at 100% 0%, var(--glow-2), transparent 55%);
-    background-attachment: fixed;
     color: var(--ink);
     font-family: "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
     font-feature-settings: "cv11", "ss01";
@@ -109,7 +107,7 @@
   }
   * { border-color: var(--line); }
   input, select, textarea {
-    background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 10px;
+    background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 12px;
   }
   input:focus-visible, select:focus-visible, button:focus-visible, textarea:focus-visible {
     outline: 2px solid var(--accent); outline-offset: 1px;
@@ -121,40 +119,19 @@
 .muted { color: var(--ink-2); }
 .hairline { border-color: var(--line); }
 
-/* Flat surface on true black (Sahi-style): solid fill, hairline border, big radius, no glow. */
-.card {
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 20px;
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.03) inset;
-}
-[data-theme="light"] .card, :root:not([data-theme="dark"]) .card {
-  background: var(--surface);
-  box-shadow: 0 1px 0 #fff inset, 0 1px 2px rgba(15, 23, 42, 0.06), 0 14px 32px -22px rgba(15, 23, 42, 0.25);
-}
-.card-hover { transition: transform .2s cubic-bezier(.22,1,.36,1), border-color .2s, box-shadow .2s; }
-.card-hover:hover { transform: translateY(-2px); border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
-/* Primary action: lit gradient, inner top highlight, coloured glow. */
-.btn-primary {
-  background: linear-gradient(180deg, #6293ff 0%, #2f6bff 100%);
-  color: #fff; border: 0;
-  box-shadow: 0 1px 0 rgba(255,255,255,.3) inset, 0 0 0 1px rgba(47,107,255,.55), 0 10px 24px -10px rgba(47,107,255,.75);
-  transition: filter .15s, transform .15s, box-shadow .15s;
-}
-.btn-primary:hover:not(:disabled) { filter: brightness(1.08); box-shadow: 0 1px 0 rgba(255,255,255,.3) inset, 0 0 0 1px rgba(47,107,255,.7), 0 14px 28px -10px rgba(47,107,255,.85); }
-.btn-primary:disabled { filter: grayscale(.6) opacity(.55); }
-.kbd { font: 600 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 5px; border-radius: 6px; border: 1px solid var(--line); background: var(--surface-2); color: var(--ink-2); box-shadow: 0 1px 0 var(--line); }
-.brand-gradient { background: linear-gradient(135deg, #3b6bff 0%, #4f8bff 45%, #19c9a3 100%); }
-.text-gradient {
-  background: linear-gradient(120deg, var(--accent) 0%, var(--series-3) 100%);
-  -webkit-background-clip: text; background-clip: text; color: transparent;
-}
-.hero-bg {
-  background:
-    radial-gradient(60% 80% at 10% 0%, var(--glow-1), transparent 60%),
-    radial-gradient(50% 70% at 100% 100%, var(--glow-2), transparent 60%),
-    color-mix(in srgb, var(--surface) 82%, transparent);
-}
+/* Flat card: lighter than the black page, no border, no shadow, big radius (Sahi). */
+.card { background: var(--surface); border-radius: 16px; }
+[data-theme="light"] .card, :root:not([data-theme="dark"]) .card { box-shadow: 0 1px 2px rgba(0,0,0,.05); }
+.card-hover { transition: background .15s; }
+.card-hover:hover { background: var(--surface-2); }
+/* Primary action: solid white pill, black text. */
+.btn-primary { background: var(--accent); color: var(--accent-ink); border: 0; transition: background .15s, transform .15s; }
+.btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 86%, var(--page)); }
+.btn-primary:disabled { opacity: .4; }
+.kbd { font: 600 10px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 5px; border-radius: 6px; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
+.brand-gradient { background: var(--accent); color: var(--accent-ink); }
+.text-gradient { color: var(--ink-2); }
+.hero-bg { background: var(--surface); }
 /* Big P&L numerals: muted decimals, like the best fintech dashboards. */
 .num-hero { font-variant-numeric: tabular-nums; letter-spacing: -0.03em; }
 .num-hero small { opacity: 0.45; font-size: 0.6em; letter-spacing: 0; }

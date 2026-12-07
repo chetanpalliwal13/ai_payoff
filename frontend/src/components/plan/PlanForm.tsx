@@ -27,7 +27,7 @@ function Block({ title, aside, children }: { title: string; aside?: ReactNode; c
   return (
     <section className="flex flex-col gap-2.5">
       <div className="flex items-center justify-between">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-2)]">{title}</h3>
+        <h3 className="text-[15px] font-medium text-[var(--ink)]">{title}</h3>
         {aside && <span className="text-xs text-[var(--ink-2)]">{aside}</span>}
       </div>
       {children}
@@ -38,13 +38,13 @@ function Block({ title, aside, children }: { title: string; aside?: ReactNode; c
 /** Labelled input tile: small caption on top, big number below. */
 function Tile({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
   return (
-    <label className="flex flex-col gap-1.5 rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/40 p-3" title={hint}>
-      <span className="text-xs text-[var(--ink-2)]">{label}</span>
+    <label className="flex flex-col gap-0.5 rounded-2xl bg-[var(--surface-2)] px-4 py-3" title={hint}>
+      <span className="text-[13px] text-[var(--ink-2)]">{label}</span>
       {children}
     </label>
   );
 }
-const BIG = "!h-10 !rounded-lg !bg-transparent !border-0 !shadow-none !px-0 text-lg font-semibold focus-within:!ring-0";
+const BIG = "!h-9 !rounded-none !bg-transparent !border-0 !shadow-none !px-0 text-xl font-semibold focus-within:!ring-0";
 
 /** Range as one picture: shaded band on a ±8% track, level labels under each end. */
 function RangeTrack({ spot, down, up }: { spot: number | null; down: number; up: number }) {
@@ -52,9 +52,9 @@ function RangeTrack({ spot, down, up }: { spot: number | null; down: number; up:
   const pos = (p: number) => ((Math.max(-span, Math.min(span, p)) + span) / (2 * span)) * 100;
   return (
     <div>
-      <div className="relative h-9 rounded-xl bg-[var(--surface-2)]">
-        {[-6, -4, -2, 2, 4, 6].map((t) => <span key={t} className="absolute inset-y-2 w-px bg-[var(--line)]" style={{ left: `${pos(t)}%` }} />)}
-        <div className="absolute inset-y-1 rounded-lg bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]" style={{ left: `${pos(down)}%`, width: `${pos(up) - pos(down)}%` }} />
+      <div className="relative h-10 rounded-2xl bg-[var(--surface-2)]">
+        {[-6, -4, -2, 2, 4, 6].map((t) => <span key={t} className="absolute inset-y-3 w-px bg-[var(--axis)]/50" style={{ left: `${pos(t)}%` }} />)}
+        <div className="absolute inset-y-1.5 rounded-xl bg-[var(--accent)]/20 ring-1 ring-[var(--ink)]/50" style={{ left: `${pos(down)}%`, width: `${pos(up) - pos(down)}%` }} />
         <div className="absolute inset-y-0 w-0.5 bg-[var(--ink)]" style={{ left: `${pos(0)}%` }} />
       </div>
       {spot ? (
@@ -128,7 +128,7 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
                 <Tile label="Max total lots"><NumberInput className={BIG} value={req.max_total_lots} allowEmpty onChange={(v) => set("max_total_lots", v)} /></Tile>
                 <Tile label="Max loss"><NumberInput className={BIG} value={req.max_loss} prefix="₹" allowEmpty step={5000} onChange={(v) => set("max_loss", v)} /></Tile>
                 <Tile label="Skip spread above"><NumberInput className={BIG} value={Math.round(req.max_spread_pct * 100)} suffix="%" onChange={(v) => set("max_spread_pct", (v ?? 35) / 100)} /></Tile>
-                <Tile label="Stress points %"><input className="num h-10 border-0 bg-transparent px-0 text-lg font-semibold outline-none" placeholder="-6, 8" onChange={(e) => set("stress_points", e.target.value.split(",").map(Number).filter((x) => !Number.isNaN(x) && x !== 0))} /></Tile>
+                <Tile label="Stress points %"><input className="num h-9 border-0 bg-transparent px-0 text-xl font-semibold outline-none" placeholder="-6, 8" onChange={(e) => set("stress_points", e.target.value.split(",").map(Number).filter((x) => !Number.isNaN(x) && x !== 0))} /></Tile>
                 <div className="col-span-2"><Segmented size="sm" cols={2} value={req.limit_scope} onChange={(v) => set("limit_scope", v)} options={[
                   { value: "instrument", label: "Each CE / PE", title: "3 lots on 26000 CE and 3 lots on 26000 PE allowed" },
                   { value: "strike", label: "CE + PE per strike", title: "CE and PE lots at the same strike share the limit" },

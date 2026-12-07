@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Pencil, Sparkles } from "lucide-react";
+import { Activity, Bookmark, ChevronRight, History as HistoryIcon, Pencil, SlidersHorizontal, Sparkles } from "lucide-react";
 import { api, riskOf, type HistoryReport, type OptimizeRequest, type OptimizeResult } from "../api";
 import { useApp } from "../App";
 import { pickBest } from "../lib/best";
@@ -101,24 +101,34 @@ export default function Plan() {
   if (!res && !busy) {
     return (
       <div className="mx-auto flex max-w-[1240px] flex-col gap-5">
-        <section className="card hero-bg flex flex-col gap-2 px-7 py-8">
-          <span className="flex w-fit items-center gap-1.5 rounded-full border border-[var(--line)] px-3 py-1 text-xs text-[var(--ink-2)]"><Sparkles className="size-3.5" /> Optimizer + exact payoff engine</span>
-          <h1 className="max-w-3xl text-4xl font-semibold leading-tight tracking-tight">Say where NIFTY is going. <span className="text-gradient">Get 5 strategies that hold across the whole range.</span></h1>
-          <p className="max-w-2xl text-sm leading-relaxed text-[var(--ink-2)]">Every strike, CE/PE, side and lot size within your limits, priced at the executable side of the book, after all charges, checked at both ends of your range and every strike between.</p>
+        <section className="card flex flex-col gap-1.5 px-7 py-6">
+          <span className="flex items-center gap-1.5 text-[13px] text-[var(--ink-2)]"><Sparkles className="size-3.5" /> Optimizer + exact payoff engine</span>
+          <h1 className="text-[26px] font-medium leading-tight tracking-tight">Plan your trade</h1>
+          <p className="max-w-2xl text-sm leading-relaxed text-[var(--ink-2)]">Tell us where NIFTY is going. We search every strike, side and lot size within your limits, price each leg at the executable side of the book after all charges, and show 5 strategies that hold across your whole range.</p>
         </section>
         {err && <ErrorNote>{err}</ErrorNote>}
         <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
-          <section className="card p-6">{form}</section>
-          <aside className="flex flex-col gap-3">
-            <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
-              <KpiTile label="NIFTY now" value={status?.spot ? lvl(status.spot) : "—"} />
-              <KpiTile label="Data feed" value={<DataBadge status={status?.status} />} />
-              <KpiTile label="Nearest expiry" value={expiries[0] ? fmtDate(expiries[0]) : "—"} sub={`${expiries.length} expiries found`} />
-            </div>
-            <div className="card p-4 text-xs leading-relaxed text-[var(--ink-2)]">
-              <div className="mb-1 text-[11px] font-semibold uppercase tracking-[0.12em]">How history is used</div>
-              {histNote}
-            </div>
+          <section className="card p-6"><h2 className="mb-5 text-lg font-medium">Your view</h2>{form}</section>
+          <aside className="flex flex-col gap-5">
+            <section>
+              <h2 className="mb-2 text-[15px] font-medium">Market</h2>
+              <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
+                <KpiTile label="NIFTY now" value={status?.spot ? lvl(status.spot) : "—"} />
+                <KpiTile label="Data feed" value={<DataBadge status={status?.status} className="border-0 bg-transparent p-0 text-base" />} />
+                <KpiTile label="Nearest expiry" value={expiries[0] ? fmtDate(expiries[0]) : "—"} sub={`${expiries.length} expiries found`} />
+              </div>
+            </section>
+            <section>
+              <h2 className="mb-2 text-[15px] font-medium">Tools</h2>
+              <div className="card divide-y divide-[var(--line)] overflow-hidden">
+                {([["build", "Live builder", Activity], ["static", "Static builder", SlidersHorizontal], ["history", "History", HistoryIcon], ["saved", "Saved & compare", Bookmark]] as const).map(([id, label, Icon]) => (
+                  <button key={id} onClick={() => go(id)} className="flex w-full items-center gap-3 px-4 py-3.5 text-left text-sm transition-colors hover:bg-[var(--surface-2)]">
+                    <Icon className="size-[18px] text-[var(--ink-2)]" /><span className="flex-1">{label}</span><ChevronRight className="size-4 text-[var(--ink-2)]" />
+                  </button>
+                ))}
+              </div>
+            </section>
+            <p className="px-1 text-xs leading-relaxed text-[var(--ink-2)]">{histNote}</p>
           </aside>
         </div>
       </div>
@@ -126,7 +136,7 @@ export default function Plan() {
   }
 
   /* ---------- results ---------- */
-  const chip = "rounded-full border border-[var(--line)] bg-[var(--surface)] px-3 py-1 text-xs";
+  const chip = "rounded-full bg-[var(--surface)] px-3.5 py-1.5 text-[13px]";
   return (
     <div className="mx-auto flex max-w-[1500px] flex-col gap-5">
       <div className="flex flex-wrap items-center gap-2">

@@ -13,11 +13,11 @@ import { cn } from "@/lib/utils";
 function Panel({ title, right, children, className = "" }: { title: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
   return (
     <section className={cn("card overflow-hidden", className)}>
-      <header className="flex items-center justify-between gap-3 px-4 pb-1 pt-3.5">
-        <h3 className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[var(--ink-2)]">{title}</h3>
+      <header className="flex items-center justify-between gap-3 px-5 pb-1 pt-4">
+        <h3 className="text-[15px] font-medium">{title}</h3>
         {right}
       </header>
-      <div className="px-4 pb-4 pt-2">{children}</div>
+      <div className="px-5 pb-5 pt-2">{children}</div>
     </section>
   );
 }
@@ -29,8 +29,8 @@ function LegList({ a }: { a: Analysis }) {
   return (
     <div className="flex flex-col gap-2">
       {a.legs.map((l, i) => (
-        <div key={i} className="flex items-center gap-3 rounded-xl border border-[var(--line)] bg-[var(--surface-2)]/40 px-3 py-2.5">
-          <span className={cn("w-11 rounded-md py-1 text-center text-[11px] font-bold", l.side === "BUY" ? "bg-[var(--accent)] text-white" : "bg-[var(--bad)] text-white")}>{l.side}</span>
+        <div key={i} className="flex items-center gap-3 rounded-2xl bg-[var(--surface-2)] px-3.5 py-3">
+          <span className={cn("w-12 rounded-full py-1 text-center text-[11px] font-bold", l.side === "BUY" ? "bg-[var(--good)] text-black" : "bg-[var(--bad)] text-white")}>{l.side}</span>
           <div className="min-w-0 flex-1">
             <div className="num truncate text-sm font-semibold">{l.strike} {l.right}E <span className="text-xs font-normal text-[var(--ink-2)]">{l.expiry}</span></div>
             <div className="num text-xs text-[var(--ink-2)]">{l.lots} lot · {l.quantity} qty · {l.bid?.toFixed(2) ?? "—"} / {l.ask?.toFixed(2) ?? "—"}</div>
@@ -83,10 +83,10 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
       <div className="card flex flex-wrap items-start justify-between gap-4 p-5">
         <div className="min-w-0">
           <div className="mb-1 flex flex-wrap items-center gap-2">
-            <span className="text-xs font-semibold uppercase tracking-[0.12em] text-[var(--ink-2)]">#{rank} {title}</span>
+            <span className="text-[13px] text-[var(--ink-2)]">#{rank} · {title}</span>
             {best && <span title={best} className="rounded-full bg-[var(--good-fill)] px-2 py-0.5 text-[11px] font-semibold text-[var(--good-ink)]">★ Best on risk</span>}
           </div>
-          <h2 className="text-3xl font-semibold tracking-tight">{a.name}</h2>
+          <h2 className="text-3xl font-medium tracking-tight">{a.name}</h2>
           <p className="mt-2 max-w-3xl text-sm leading-relaxed text-[var(--ink-2)]">{a.summary}</p>
           <div className="mt-3 flex flex-wrap items-center gap-2">
             {a.naked ? <Pill tone="bad">⚠ High risk · uncovered</Pill> : <Pill>Defined risk</Pill>}
@@ -127,7 +127,7 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
           </div>
           <div className="num flex flex-wrap items-center gap-2 text-xs text-[var(--ink-2)]">
             Breakevens
-            {a.breakevens.length ? a.breakevens.map((b) => <span key={b.level} className="rounded-full border border-[var(--line)] px-2.5 py-0.5 text-[var(--ink)]">{lvl(b.level)} <span className="text-[var(--ink-2)]">{pct(b.pct)}</span></span>) : "none"}
+            {a.breakevens.length ? a.breakevens.map((b) => <span key={b.level} className="rounded-full bg-[var(--surface)] px-3 py-1 text-[var(--ink)]">{lvl(b.level)} <span className="text-[var(--ink-2)]">{pct(b.pct)}</span></span>) : "none"}
           </div>
           <MaxLossSugs a={a} onMap={onMap} />
           <Panel title="Payoff explorer"><Explorer legs={legs} reference={a.reference_spot} range={[a.range.low, a.range.high]} lotSize={a.lot_size} /></Panel>
@@ -140,7 +140,7 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
       </div>
 
       <Tabs defaultValue="stress" className="card gap-0 p-0">
-        <div className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-4 py-2.5">
+        <div className="flex items-center justify-between gap-3 px-4 py-3">
           <TabsList className="bg-transparent">
             <TabsTrigger value="stress">Stress test</TabsTrigger>
             {a.hedges && <TabsTrigger value="hedges">Hedges</TabsTrigger>}
