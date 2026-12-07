@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Info } from "lucide-react";
 import type { IndexInfo, IndexQuote, OptimizeRequest } from "../../api";
 import IndexPicker from "./IndexPicker";
 import RangeInput from "./RangeInput";
@@ -40,14 +40,28 @@ function Block({ title, aside, children }: { title: string; aside?: ReactNode; c
 }
 
 /** Labelled input tile: small caption on top, big number below. */
-function Tile({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+function Tile({ label, hint, tip, presets, children }: { label: string; hint?: string; tip?: string; presets?: ReactNode; children: ReactNode }) {
   return (
-    <label className="flex flex-col gap-0.5 rounded-2xl bg-[var(--surface-2)] px-4 py-3" title={hint}>
-      <span className="text-[13px] text-[var(--ink-2)]">{label}</span>
-      {children}
-    </label>
+    <div className="flex flex-col gap-1 rounded-2xl bg-[var(--surface-2)] px-4 py-3" title={hint}>
+      <label className="flex flex-col gap-0.5">
+        <span className="flex items-center gap-1 text-[13px] text-[var(--ink-2)]">
+          {label}
+          {tip && <span title={tip} aria-label={tip} tabIndex={0} className="inline-flex cursor-help text-[var(--ink-2)] hover:text-[var(--ink)]"><Info className="size-3.5" /></span>}
+        </span>
+        {children}
+      </label>
+      {presets && <div className="flex flex-wrap gap-1.5 pt-1" role="group" aria-label={`${label} presets`}>{presets}</div>}
+    </div>
   );
 }
+
+/** Quick preset chips under a numeric tile; the one matching the current value is highlighted. */
+function Presets({ values, current, onPick, fmt }: { values: number[]; current: number | null; onPick: (v: number) => void; fmt: (v: number) => string }) {
+  return <>{values.map((v) => <Chip key={v} on={current === v} onClick={() => onPick(v)} className="!h-7 !px-3">{fmt(v)}</Chip>)}</>;
+}
+const CAPITAL_PRESETS = [100000, 200000, 500000, 1000000, 2500000];
+const LOT_PRESETS = [1, 2, 3, 5, 10];
+const lakh = (v: number) => (v >= 10000000 ? `₹${v / 10000000}Cr` : `₹${v / 100000}L`);
 const BIG = "!h-9 !rounded-none !bg-transparent !border-0 !shadow-none !px-0 text-xl font-semibold focus-within:!ring-0";
 
 /** Range as one picture: shaded band on a ±8% track, level labels under each end. */
@@ -70,7 +84,7 @@ function RangeTrack({ spot, down, up, code }: { spot: number | null; down: numbe
   );
 }
 
-/** The whole "your view" form. Same component in the hero card and in the edit drawer; lays out in 1 or 2 columns by container width. */
+/** The whole "your view" form. Same component in the hero card and in the edit drawer; stacks in one column in narrow rails (~420px) and goes 2 columns once the container is >= 42rem. */
 export default function PlanForm({ req, set, profile, applyProfile, setProfile, spot, expiries, chosen, setChosen, histNote, busy, onRun, indices, quotes, underlying, setUnderlying }: PlanFormProps) {
   const [advanced, setAdvanced] = useState(false);
   const info = indices.find((i) => i.code === underlying);
@@ -105,11 +119,11 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
         </div>
         <div className="flex flex-col gap-6">
           <Block title="Target & limits">
-            <div className="grid grid-cols-2 gap-2">
-              <Tile label="Min profit in range" hint="Least you make at any NIFTY level in your range, after all costs."><NumberInput className={BIG} value={req.target_profit} step={1000} prefix="₹" onChange={(v) => set("target_profit", v ?? 0)} /></Tile>
-              <Tile label="Capital" hint="Strategies needing more margin are skipped."><NumberInput className={BIG} value={req.capital} step={50000} prefix="₹" allowEmpty onChange={(v) => set("capital", v)} /></Tile>
-              <Tile label="Max lots / strike"><NumberInput className={BIG} value={req.max_lots_per_strike} min={1} onChange={(v) => set("max_lots_per_strike", Math.max(1, v ?? 1))} /></Tile>
-              <Tile label="Max legs"><NumberInput className={BIG} value={req.max_legs} min={1} max={8} onChange={(v) => set("max_legs", Math.min(8, Math.max(1, v ?? 1)))} /></Tile>
+            <div className="grid grid-cols-1 gap-2 @xl:grid-cols-2">
+              <Tile label="Min profit in range" hint="Least you make at any index level in your range, after all costs."><NumberInput className={BIG} value={req.target_profit} step={1000} prefix="₹" onChange={(v) => set("target_profit", v ?? 0)} /></Tile>
+              <Tile label="Capital" hint="Strategies needing more margin are skipped." presets={<Presets values={CAPITAL_PRESETS} current={req.capital} fmt={lakh} onPick={(v) => set("capital", v)} />}><NumberInput className={BIG} value={req.capital} step={50000} prefix="₹" allowEmpty onChange={(v) => set("capital", v)} /></Tile>
+              <Tile label="Max lots per strike" tip="Most lots you will hold on any single strike (per CE or PE, depending on the limit scope in Advanced)." presets={<Presets values={LOT_PRESETS} current={req.max_lots_per_strike} fmt={String} onPick={(v) => set("max_lots_per_strike", v)} />}><NumberInput className={BIG} value={req.max_lots_per_strike} min={1} onChange={(v) => set("max_lots_per_strike", Math.max(1, v ?? 1))} /></Tile>
+              <Tile label="Max legs (orders)" tip="Most option orders (legs) in one strategy. More legs can shape the payoff better but cost more in fees and slippage."><NumberInput className={BIG} value={req.max_legs} min={1} max={8} onChange={(v) => set("max_legs", Math.min(8, Math.max(1, v ?? 1)))} /></Tile>
             </div>
             <Toggle checked={req.defined_risk_only} onChange={(v) => set("defined_risk_only", v)} label="Defined-risk only (no naked)" />
           </Block>
@@ -121,17 +135,17 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
               Advanced limits <ChevronDown className={cn("size-4 transition-transform", advanced && "rotate-180")} />
             </button>
             {advanced && (
-              <div className="mt-2.5 grid grid-cols-2 gap-2">
+              <div className="mt-2.5 grid grid-cols-1 gap-2 @xl:grid-cols-2">
                 <Tile label={`Lot size (default ${info?.lot_size ?? "?"})`} hint="Lot sizes change. Verify with your broker and override here if different."><NumberInput className={BIG} value={req.lot_size} min={1} allowEmpty onChange={(v) => set("lot_size", v)} /></Tile>
                 <Tile label="Max total lots"><NumberInput className={BIG} value={req.max_total_lots} allowEmpty onChange={(v) => set("max_total_lots", v)} /></Tile>
                 <Tile label="Max loss"><NumberInput className={BIG} value={req.max_loss} prefix="₹" allowEmpty step={5000} onChange={(v) => set("max_loss", v)} /></Tile>
                 <Tile label="Skip spread above"><NumberInput className={BIG} value={Math.round(req.max_spread_pct * 100)} suffix="%" onChange={(v) => set("max_spread_pct", (v ?? 35) / 100)} /></Tile>
                 <Tile label="Stress points %"><input className="num h-9 border-0 bg-transparent px-0 text-xl font-semibold outline-none" placeholder="-6, 8" onChange={(e) => set("stress_points", e.target.value.split(",").map(Number).filter((x) => !Number.isNaN(x) && x !== 0))} /></Tile>
-                <div className="col-span-2"><Segmented size="sm" cols={2} value={req.limit_scope} onChange={(v) => set("limit_scope", v)} options={[
+                <div className="@xl:col-span-2"><Segmented size="sm" cols={2} value={req.limit_scope} onChange={(v) => set("limit_scope", v)} options={[
                   { value: "instrument", label: "Each CE / PE", title: "3 lots on 26000 CE and 3 lots on 26000 PE allowed" },
                   { value: "strike", label: "CE + PE per strike", title: "CE and PE lots at the same strike share the limit" },
                 ]} /></div>
-                <div className="col-span-2"><Toggle checked={!req.require_bid_ask} onChange={(v) => set("require_bid_ask", !v)} label="Allow LTP-priced (indicative) legs" /></div>
+                <div className="@xl:col-span-2"><Toggle checked={!req.require_bid_ask} onChange={(v) => set("require_bid_ask", !v)} label="Allow LTP-priced (indicative) legs" /></div>
               </div>
             )}
           </div>
