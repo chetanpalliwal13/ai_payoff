@@ -43,13 +43,15 @@ interface Props {
   rank: number; a: Analysis | null; title: string; emptyReason?: string | null; best?: boolean; selected?: boolean; onClick?: () => void;
 }
 
-/** One ranked strategy: title and risk pill, payoff shape, one headline number, three-item footer. */
+const signed = (n: number) => (n > 0 ? "+" : "") + inr(n);
+
+/** One ranked strategy: rank/risk line, title, payoff shape, one hero number, three-figure footer. */
 export default function StrategyCard({ rank, a, title, emptyReason, best, selected, onClick }: Props) {
   if (!a) {
     return (
-      <div className="flex flex-col gap-1 rounded-2xl border border-dashed border-[var(--line)] p-4">
-        <div className="text-sm font-medium">{title}</div>
-        <p className="text-xs leading-relaxed text-[var(--ink-2)]">{emptyReason}</p>
+      <div className="flex h-full flex-col gap-1 rounded-[14px] border border-dashed border-[var(--line)] p-5">
+        <div className="t-body font-medium">{title}</div>
+        <p className="t-caption leading-relaxed">{emptyReason}</p>
       </div>
     );
   }
@@ -57,27 +59,25 @@ export default function StrategyCard({ rank, a, title, emptyReason, best, select
   const ok = a.min_profit_in_range >= 0;
   return (
     <button onClick={onClick} aria-pressed={selected}
-      className={cn("flex h-full min-w-0 flex-col gap-4 rounded-2xl bg-[var(--surface)] p-5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]",
-        selected ? "outline outline-2 outline-[var(--ink)]" : "outline outline-1 outline-[var(--line)] hover:bg-[var(--surface-2)]")}>
-      <div className="flex flex-col gap-1.5">
-        <div className="flex items-center justify-between gap-2 text-xs text-[var(--ink-2)]">
-          <span className="num">{rank}{best && <span className="ml-2 font-medium text-[var(--good-ink)]">Best on risk</span>}</span>
-          <span className={cn("font-medium", a.naked ? "text-[var(--bad-ink)]" : "text-[var(--ink-2)]")}>{a.naked ? "High risk" : "Defined risk"}</span>
+      className={cn("card flex h-full min-w-0 flex-col gap-4 p-5 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--ink)]",
+        selected ? "outline outline-2 outline-[var(--ink)]" : "hover:bg-[var(--surface-2)]")}>
+      <div className="flex flex-col gap-1">
+        <div className="t-caption flex items-center justify-between gap-2">
+          <span className="num min-w-0 truncate">#{rank}{best && <span className="ml-2 font-medium text-[var(--good-ink)]">Best on risk</span>}</span>
+          <span className={cn("shrink-0 font-medium", a.naked && "text-[var(--bad-ink)]")}>{a.naked ? "High risk" : "Defined risk"}</span>
         </div>
-        <div>
-          <div className="break-words text-base font-semibold leading-snug">{a.name}</div>
-          <div className="num mt-0.5 text-xs text-[var(--ink-2)]">{a.expiries.map(fmtDate).join(" · ")} · {a.legs.length} legs</div>
-        </div>
+        <div className="t-title break-words">{a.name}</div>
+        <div className="t-caption num">{a.expiries.map(fmtDate).join(" · ")} · {a.legs.length} legs</div>
       </div>
       <PayoffSpark a={a} className="h-16" />
-      <div>
-        <div className="text-xs text-[var(--ink-2)]">Min profit in range</div>
-        <div className={cn("num-hero text-[28px] font-semibold leading-tight", ok ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{inr(a.min_profit_in_range)}</div>
+      <div className="flex flex-col gap-0.5">
+        <div className="t-caption">Min profit in range</div>
+        <div className={cn("t-display num", ok ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{signed(a.min_profit_in_range)}</div>
       </div>
-      <dl className="num mt-auto flex flex-wrap justify-between gap-x-4 gap-y-2 border-t border-[var(--line)] pt-3 text-[13px]">
-        <div><dt className="text-xs text-[var(--ink-2)]">Max loss</dt><dd className="font-medium text-[var(--bad-ink)]">{loss}</dd></div>
-        <div><dt className="text-xs text-[var(--ink-2)]">Margin</dt><dd className="font-medium">{inr(a.margin.estimate)}</dd></div>
-        <div><dt className="text-xs text-[var(--ink-2)]">Return</dt><dd className="font-medium">{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</dd></div>
+      <dl className="num mt-auto grid grid-cols-3 gap-x-3 border-t border-[var(--line)] pt-3">
+        <div className="min-w-0"><dt className="t-caption">Max loss</dt><dd className="t-small truncate">{loss}</dd></div>
+        <div className="min-w-0"><dt className="t-caption">Margin</dt><dd className="t-small truncate">{inr(a.margin.estimate)}</dd></div>
+        <div className="min-w-0"><dt className="t-caption">Return</dt><dd className="t-small truncate">{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</dd></div>
       </dl>
     </button>
   );

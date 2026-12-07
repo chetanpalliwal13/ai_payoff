@@ -21,10 +21,10 @@ const val = (r: CompareRow, k: SortKey): number => {
 function Th({ k, children, right, cur, dir, onSort }: { k?: SortKey; children: string; right?: boolean; cur: SortKey; dir: 1 | -1; onSort: (k: SortKey) => void }) {
   return (
     <th scope="col" aria-sort={k && k === cur ? (dir === 1 ? "ascending" : "descending") : undefined}
-      className={`sticky top-0 z-10 whitespace-nowrap border-b border-[var(--line)] bg-[var(--surface)] px-3 py-2.5 text-xs font-normal text-[var(--ink-2)] ${right ? "text-right" : "text-left"}`}>
+      className={`sticky top-0 z-10 whitespace-nowrap border-b border-[var(--line)] bg-[var(--surface)] px-3 h-11 t-label ${right ? "text-right" : "text-left"}`}>
       {k ? (
         <button onClick={() => onSort(k)} className={`inline-flex items-center gap-1 hover:text-[var(--ink)] ${k === cur ? "font-medium text-[var(--ink)]" : ""}`}>
-          {children}<span aria-hidden className="w-2 text-[9px]">{k === cur ? (dir === 1 ? "▲" : "▼") : ""}</span>
+          {children}<span aria-hidden className="w-2 text-xs">{k === cur ? (dir === 1 ? "▲" : "▼") : ""}</span>
         </button>
       ) : children}
     </th>
@@ -50,7 +50,7 @@ export default function CompareTable({ rows, selected, bestRank, onSelect, flat 
   const th = { cur: key, dir, onSort: sortBy };
   return (
     <div className={flat ? "max-h-[32rem] overflow-auto" : "card max-h-[32rem] overflow-auto px-3 py-1"}>
-      <table className="w-full min-w-[960px] border-collapse text-sm">
+      <table className="w-full min-w-[960px] border-collapse t-small">
         <thead>
           <tr>
             <Th k="rank" {...th}>Strategy</Th>
@@ -70,23 +70,23 @@ export default function CompareTable({ rows, selected, bestRank, onSelect, flat 
               <tr key={r.rank} tabIndex={0} onClick={() => onSelect(r.rank)}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(r.rank); } }}
                 aria-selected={on}
-                className={`cursor-pointer border-b border-[var(--line)] last:border-0 hover:bg-[var(--surface-2)] ${on ? "bg-[var(--surface-2)]" : ""}`}>
-                <td className={`px-3 py-3 ${on ? "shadow-[inset_2px_0_0_var(--ink)]" : ""}`}>
+                className={`h-11 cursor-pointer border-b border-[var(--line)] last:border-0 hover:bg-[var(--surface-2)] ${on ? "bg-[var(--surface-2)]" : ""}`}>
+                <td className={`px-3 py-2 ${on ? "shadow-[inset_2px_0_0_var(--ink)]" : ""}`}>
                   <div className="flex items-baseline gap-2">
-                    <span className="num w-4 shrink-0 text-[13px] text-[var(--ink-2)]">{r.rank}</span>
+                    <span className="num t-small w-4 shrink-0 text-[var(--ink-2)]">{r.rank}</span>
                     <div className="min-w-0">
-                      <div className="font-medium">{a.name}{r.rank === bestRank && <span className="ml-2 text-xs font-medium text-[var(--good-ink)]">Best on risk</span>}</div>
-                      <div className="text-xs text-[var(--ink-2)]">{r.title}</div>
+                      <div className="t-body font-medium">{a.name}{r.rank === bestRank && <span className="t-caption ml-2 font-medium !text-[var(--good-ink)]">Best on risk</span>}</div>
+                      <div className="t-caption">{r.title}</div>
                     </div>
                   </div>
                 </td>
-                <td className="num px-3 py-3 text-right text-[var(--good-ink)]">{a.max_profit_unlimited ? "Unlimited" : inr(a.max_profit)}</td>
-                <td className="num px-3 py-3 text-right text-[var(--bad-ink)]">{a.max_loss_unlimited ? "Unlimited" : inr(a.max_loss)}</td>
-                <td className="num px-3 py-3 text-[13px] text-[var(--ink-2)]">{a.breakevens.length ? a.breakevens.map((b) => `${lvl(b.level)} (${pct(b.pct)})`).join(" · ") : "none"}</td>
-                <td className="num px-3 py-3 text-right">{inr(Math.abs(a.net_premium))} <span className="text-xs text-[var(--ink-2)]">{a.net_premium >= 0 ? "cr" : "dr"}</span></td>
-                <td className="num px-3 py-3 text-right">{inr(a.margin.estimate)}</td>
-                <td className="num px-3 py-3 text-right">{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</td>
-                <td className={`px-3 py-3 text-[13px] ${a.naked ? "font-medium text-[var(--bad-ink)]" : "text-[var(--ink-2)]"}`}>{a.naked ? "High risk" : "Defined"}</td>
+                <td className="num px-3 py-2 text-right text-[var(--good-ink)]">{a.max_profit_unlimited ? "Unlimited" : inr(a.max_profit)}</td>
+                <td className="num px-3 py-2 text-right text-[var(--bad-ink)]">{a.max_loss_unlimited ? "Unlimited" : inr(a.max_loss)}</td>
+                <td className="num px-3 py-2 text-[var(--ink-2)]">{a.breakevens.length ? a.breakevens.map((b) => `${lvl(b.level)} (${pct(b.pct)})`).join(" · ") : "none"}</td>
+                <td className="num px-3 py-2 text-right">{inr(Math.abs(a.net_premium))} <span className="t-caption">{a.net_premium >= 0 ? "cr" : "dr"}</span></td>
+                <td className="num px-3 py-2 text-right">{inr(a.margin.estimate)}</td>
+                <td className="num px-3 py-2 text-right">{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</td>
+                <td className={`px-3 py-2 ${a.naked ? "font-medium text-[var(--bad-ink)]" : "text-[var(--ink-2)]"}`}>{a.naked ? "High risk" : "Defined"}</td>
               </tr>
             );
           })}
