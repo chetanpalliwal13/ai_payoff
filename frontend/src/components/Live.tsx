@@ -51,16 +51,16 @@ export function Px({ value, d = 2, className }: { value: number | null | undefin
 /** Greek tiles (delta, theta/day, vega/1% IV, gamma); shared by the payoff Greeks tab and the position panel. Model values. */
 export function GreekTiles({ g, className }: { g: Analysis["greeks"]; className?: string }) {
   const tile = (name: string, v: string, sub: string, tone?: string) => (
-    <div className="rounded-[12px] border border-[var(--line)] p-3">
-      <div className="text-[12.5px] text-[var(--ink-3)]">{name}</div>
-      <div className={cn("num text-[17px] font-semibold leading-6", tone)}>{v}</div>
-      <div className="text-[12px] leading-4 text-[var(--ink-3)]">{sub}</div>
+    <div className="rounded-[6px] bg-[var(--surface-2)] px-3 py-2.5">
+      <div className="text-[12px] text-[var(--ink-3)]">{name}</div>
+      <div className={cn("num text-[15px] font-semibold leading-6", tone)}>{v}</div>
+      <div className="text-[11.5px] leading-4 text-[var(--ink-3)]">{sub}</div>
     </div>
   );
   const sg = (n: number, d = 2) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(d)}`;
   const delta = g.delta_units;
   return (
-    <div className={cn("grid grid-cols-2 gap-3", className)}>
+    <div className={cn("grid grid-cols-2 gap-2 sm:grid-cols-4", className)}>
       {tile("Delta", sg(delta, 1), delta > 0 ? "gains if market rises" : delta < 0 ? "gains if market falls" : "direction neutral", delta === 0 ? "" : delta > 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
       {tile("Theta", `${g.theta_per_day >= 0 ? "+" : "−"}${inr(Math.abs(g.theta_per_day))}`, "per day", g.theta_per_day >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
       {g.vega_per_pct !== undefined && tile("Vega", `${g.vega_per_pct >= 0 ? "+" : "−"}${inr(Math.abs(g.vega_per_pct))}`, "per 1% IV", g.vega_per_pct >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}

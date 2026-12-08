@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 function Change({ q }: { q?: IndexQuote }) {
   if (q?.change_pct == null) return null;
   const up = (q.change ?? q.change_pct) >= 0;
-  return <span className={cn("num text-[11px] font-medium", up ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{up ? "+" : "−"}{Math.abs(q.change_pct).toFixed(2)}%</span>;
+  return <span className={cn("num text-[12.5px] font-medium", up ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{up ? "+" : "−"}{Math.abs(q.change_pct).toFixed(2)}%</span>;
 }
 
 function unavailableWhy(i: IndexInfo) {
@@ -24,7 +24,7 @@ export default function IndexPicker({ indices, quotes, value, onChange }: { indi
     if (next) onChange(next.code);
   };
   return (
-    <div role="radiogroup" aria-label="Index" className="no-scrollbar -mx-1 flex gap-2 overflow-x-auto px-1 py-1"
+    <div role="radiogroup" aria-label="Index" className="no-scrollbar -mx-1 flex gap-5 overflow-x-auto border-b border-[var(--line)] px-1"
       onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); move(1); } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); move(-1); } }}>
       {list.map((i) => {
         const on = i.code === value, qq = q(i.code);
@@ -32,11 +32,15 @@ export default function IndexPicker({ indices, quotes, value, onChange }: { indi
           <button key={i.code} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} disabled={!i.available}
             title={i.available ? `${i.name} · lot ${i.lot_size ?? "?"} · ${i.weekly ? "weekly" : "monthly"} expiry` : unavailableWhy(i)}
             onClick={() => onChange(i.code)}
-            className={cn("flex min-w-[6.5rem] shrink-0 flex-col items-start gap-0.5 rounded-xl px-3 py-2 text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)] active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45",
-              on ? "bg-[var(--accent-soft)] shadow-[0_0_0_1.5px_var(--accent)]" : "bg-[var(--surface-2)] hover:bg-[color-mix(in_srgb,var(--surface-2)_70%,var(--line))]")}>
-            <span className="text-[13px] font-semibold">{i.code}</span>
-            <span className="num text-xs text-[var(--ink-2)]">{qq?.spot ? lvl(qq.spot) : "—"}</span>
-            <Change q={qq} />
+            className={cn("relative -mb-px flex shrink-0 flex-col items-start gap-0.5 border-b-2 px-0 pb-2 pt-1 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45",
+              on ? "border-[var(--accent)]" : "border-transparent hover:text-[var(--ink)]")}>
+            <span className={cn("text-[13.5px]", on ? "font-semibold text-[var(--accent)]" : "font-medium text-[var(--ink-2)]")}>{i.code}</span>
+            {on && (
+              <span className="flex items-baseline gap-1.5">
+                <span className="num text-[12.5px] font-medium">{qq?.spot ? lvl(qq.spot) : "—"}</span>
+                <Change q={qq} />
+              </span>
+            )}
           </button>
         );
       })}

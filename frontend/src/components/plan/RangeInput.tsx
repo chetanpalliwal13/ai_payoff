@@ -8,12 +8,12 @@ type Mode = "pct" | "pts" | "level";
 const MODE_KEY = "qd_range_mode";
 const r3 = (n: number) => Math.round(n * 1000) / 1000;
 
-/** Form-wide control look: 40px high, 10px radius, 15px values. */
-export const CONTROL = "!h-10 !rounded-lg [&_input]:text-[15px] [&_input]:font-medium";
+/** Form-wide control look: 36px high, 6px radius, 14px values. */
+export const CONTROL = "!h-9 !rounded-[6px] [&_input]:text-[14px] [&_input]:font-medium";
 
 /** ONE place for the selected look of every pill / chip / segment (retarget to --brand later). Unselected = borderless, ink text, hover tint. */
 export const selectedCls = "bg-[var(--accent)] text-[var(--accent-ink)]";
-export const idleCls = "text-[var(--ink)] hover:bg-[var(--surface-2)]";
+export const idleCls = "border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--hover)]";
 
 /** Joined segmented control: one recessed track, the selected option is a raised segment. */
 export function Seg<T extends string | number>({ options, value, onChange, cols, label, stackOnMobile }: {
@@ -22,14 +22,14 @@ export function Seg<T extends string | number>({ options, value, onChange, cols,
   const id = useId();
   return (
     <div role="radiogroup" aria-label={label} style={{ ["--cols" as string]: cols ?? options.length }}
-      className={cn("grid min-h-8 grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-1 rounded-md bg-[var(--surface-2)] p-0.5", stackOnMobile && "max-sm:grid-cols-2", !cols && "w-fit")}>
+      className={cn("grid min-h-8 grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-1", stackOnMobile && "max-sm:grid-cols-2", !cols && "w-fit")}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <button key={String(o.value)} type="button" role="radio" aria-checked={on} title={o.title} onClick={() => onChange(o.value)}
-            className={cn("relative min-h-7 whitespace-nowrap rounded px-3 py-0.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
-              on ? "text-[var(--accent-ink)]" : "text-[var(--ink)] hover:bg-[var(--line)]")}>
-            {on && <motion.span layoutId={id} transition={spring} className="absolute inset-0 rounded bg-[var(--accent)]" />}
+            className={cn("relative h-8 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
+              on ? "text-[var(--accent-ink)]" : "text-[var(--ink-2)] hover:bg-[var(--hover)]")}>
+            {on && <motion.span layoutId={id} transition={spring} className="absolute inset-0 rounded-full bg-[var(--accent)]" />}
             <span className="relative">{o.label}</span>
           </button>
         );
@@ -38,26 +38,22 @@ export function Seg<T extends string | number>({ options, value, onChange, cols,
   );
 }
 
-/** Choice cards: icon tile, label and a one-line hint on a light tinted card; the selected card gets an accent tint and ring. Arrow keys move between them. */
-export function CardSeg<T extends string | number>({ options, value, onChange, label, cols = 4, flat }: {
+/** Choice chips with an inline icon: rounded-full, solid accent when selected. Arrow keys move between them. */
+export function CardSeg<T extends string | number>({ options, value, onChange, label }: {
   flat?: boolean; options: { value: T; label: string; hint?: string; title?: string; icon: ReactNode }[]; value: T | null; onChange: (v: T) => void; label: string; cols?: 2 | 3 | 4;
 }) {
   const move = (dir: number) => { const i = options.findIndex((o) => o.value === value); onChange(options[(i + dir + options.length) % options.length].value); };
   return (
-    <div role="radiogroup" aria-label={label}
-      className={cn("grid grid-cols-2", flat ? "gap-1" : "gap-2", cols === 4 && "sm:grid-cols-4", cols === 3 && "sm:grid-cols-3")}
+    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2"
       onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); move(1); } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); move(-1); } }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
-          <button key={String(o.value)} type="button" role="radio" aria-checked={on} tabIndex={on || (value === null && o === options[0]) ? 0 : -1} title={o.title} onClick={() => onChange(o.value)}
-            className={cn("flex min-w-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)] active:scale-[0.98]",
-              on ? (flat ? "bg-[var(--surface)] shadow-[0_0_0_1.5px_var(--accent),0_2px_8px_-3px_rgba(16,24,40,.18)]" : "bg-[var(--accent-soft)] shadow-[0_0_0_1.5px_var(--accent)]") : (flat ? "hover:bg-[var(--line)]" : "bg-[var(--surface-2)] hover:bg-[color-mix(in_srgb,var(--surface-2)_70%,var(--line))]"))}>
-            <span aria-hidden className={cn("grid size-8 shrink-0 place-items-center rounded-lg [&_svg]:size-4", on ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface)] text-[var(--ink-2)] shadow-[0_0_0_1px_var(--line)]")}>{o.icon}</span>
-            <span className="min-w-0">
-              <span className="block truncate text-[13px] font-semibold">{o.label}</span>
-              {o.hint && <span className="block truncate text-[11px] text-[var(--ink-2)]">{o.hint}</span>}
-            </span>
+          <button key={String(o.value)} type="button" role="radio" aria-checked={on} tabIndex={on || (value === null && o === options[0]) ? 0 : -1} title={o.title ?? o.hint} onClick={() => onChange(o.value)}
+            className={cn("inline-flex h-8 min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)] [&_svg]:size-4",
+              on ? selectedCls : idleCls)}>
+            <span aria-hidden className="inline-flex shrink-0">{o.icon}</span>
+            <span className="truncate">{o.label}</span>
           </button>
         );
       })}
@@ -68,7 +64,7 @@ export function CardSeg<T extends string | number>({ options, value, onChange, l
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="flex min-w-0 flex-col gap-1.5">
-      <span className="t-label">{label}</span>
+      <span className="text-[12px] font-medium text-[var(--ink-2)]">{label}</span>
       {children}
     </label>
   );
@@ -90,7 +86,7 @@ export default function RangeInput({ downPct, upPct, spot, step, onChange, child
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="t-label">Range at expiry</span>
+        <span className="text-[13px] font-medium">Range at expiry</span>
         <div className="flex items-center gap-2">
           {!usable && <span className="t-caption">Points and levels need a live price</span>}
           <Seg label="Range unit" value={m} onChange={setMode} options={[

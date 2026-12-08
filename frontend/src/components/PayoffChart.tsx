@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { DrawPath } from "../lib/motion";
 import { inr, inrShort, lvl, pct } from "../lib/format";
 import { interp } from "../lib/interp";
@@ -13,6 +13,7 @@ export interface Series {
   width?: number;
   primary?: boolean;      // gets profit / loss zone fill
   faint?: boolean;
+  split?: boolean;        // primary line: --good above zero, --bad below
 }
 
 interface Props {
@@ -59,6 +60,7 @@ function withCrossings(x: number[], y: number[]) {
 
 export default function PayoffChart({ series, reference, range, sigma, breakevens = [], marker, domain, onPick, height = 340, label = "Payoff chart" }: Props) {
   const u = useUnderlying();
+  const cid = useId().replace(/:/g, "");
   const wrap = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(800);
   const [hover, setHover] = useState<number | null>(null);
@@ -139,14 +141,14 @@ export default function PayoffChart({ series, reference, range, sigma, breakeven
         {/* grid */}
         {yt.map((v) => (
           <g key={`y${v}`}>
-            <line x1={M.l} x2={w - M.r} y1={sy(v)} y2={sy(v)} stroke="var(--grid)" opacity={0.6} />
-            <text x={M.l - 10} y={sy(v)} dy="0.32em" textAnchor="end" fontSize="13" fill="var(--ink-2)" className="num">{inrShort(v)}</text>
+            <line x1={M.l} x2={w - M.r} y1={sy(v)} y2={sy(v)} stroke="var(--line-soft)" strokeDasharray="3 4" />
+            <text x={M.l - 10} y={sy(v)} dy="0.32em" textAnchor="end" fontSize="11.5" fill="var(--ink-3)" className="num">{inrShort(v)}</text>
           </g>
         ))}
         {xt.map((v) => (
           <g key={`x${v}`}>
-            <text x={sx(v)} y={M.t + ih + 22} textAnchor="middle" fontSize="13" fill="var(--ink-2)" className="num">{lvl(v)}</text>
-            <text x={sx(v)} y={M.t + ih + 40} textAnchor="middle" fontSize="12" fill="var(--ink-2)" opacity={0.75} className="num">{pct((v / reference - 1) * 100, 1)}</text>
+            <text x={sx(v)} y={M.t + ih + 22} textAnchor="middle" fontSize="11.5" fill="var(--ink-3)" className="num">{lvl(v)}</text>
+            <text x={sx(v)} y={M.t + ih + 40} textAnchor="middle" fontSize="11.5" fill="var(--ink-3)" opacity={0.8} className="num">{pct((v / reference - 1) * 100, 1)}</text>
           </g>
         ))}
 
@@ -172,7 +174,7 @@ export default function PayoffChart({ series, reference, range, sigma, breakeven
 
         {/* profit & loss zones: low-opacity fills, labelled (never colour alone) */}
         <path d={zones.pos} fill="var(--good)" opacity={0.12} />
-        <path d={zones.neg} fill="var(--bad)" opacity={0.1} />
+        <path d={zones.neg} fill="var(--bad)" opacity={0.12} />
         <text x={w - M.r - 6} y={M.t + 15} textAnchor="end" fontSize="12" fill="var(--good-ink)">▲ Profit</text>
         <text x={w - M.r - 6} y={M.t + ih - 6} textAnchor="end" fontSize="12" fill="var(--bad-ink)">▼ Loss</text>
 
@@ -182,17 +184,27 @@ export default function PayoffChart({ series, reference, range, sigma, breakeven
         {/* reference spot (original) */}
         {inView(reference) && (
           <g>
-            <line x1={sx(reference)} x2={sx(reference)} y1={M.t} y2={M.t + ih} stroke="var(--ink-2)" strokeDasharray="3 4" opacity={0.7} />
-            <text x={sx(reference) + 5} y={M.t + ih - 8} fontSize="12" fill="var(--ink-2)">Spot {lvl(reference)}</text>
+            <line x1={sx(reference)} x2={sx(reference)} y1={M.t} y2={M.t + ih} stroke="var(--ink-3)" strokeDasharray="4 4" />
+            <rect x={sx(reference) - 40} y={M.t - 18} width={80} height={16} rx={4} fill="var(--surface-2)" stroke="var(--line)" />
+            <text x={sx(reference)} y={M.t - 6} textAnchor="middle" fontSize="11" fill="var(--ink-2)" className="num">Spot {lvl(reference)}</text>
           </g>
         )}
 
         {/* series */}
-        {series.map((s) => s.primary ? (
+        {series.map((s) => s.primary && s.split ? (
+          <g key={s.name}>
+            <defs>
+              <clipPath id={`${cid}-up`}><rect x={M.l} y={0} width={iw} height={Math.max(0, Math.min(sy(0), height))} /></clipPath>
+              <clipPath id={`${cid}-dn`}><rect x={M.l} y={Math.max(0, sy(0))} width={iw} height={height} /></clipPath>
+            </defs>
+            <g clipPath={`url(#${cid}-up)`}><DrawPath d={path(clip(s))} fill="none" stroke="var(--good)" strokeWidth={s.width ?? 2} strokeLinejoin="round" /></g>
+            <g clipPath={`url(#${cid}-dn)`}><DrawPath d={path(clip(s))} fill="none" stroke="var(--bad)" strokeWidth={s.width ?? 2} strokeLinejoin="round" /></g>
+          </g>
+        ) : s.primary ? (
           <DrawPath key={s.name} d={path(clip(s))} fill="none" stroke={s.color} strokeWidth={s.width ?? 2}
             strokeDasharray={s.dashed ? "6 4" : undefined} opacity={s.faint ? 0.7 : 1} strokeLinejoin="round" />
         ) : (
-          <path key={s.name} d={path(clip(s))} fill="none" stroke={s.color} strokeWidth={s.width ?? 1.25}
+          <path key={s.name} d={path(clip(s))} fill="none" stroke={s.color} strokeWidth={s.width ?? 1.5}
             strokeDasharray={s.dashed ? "6 4" : undefined} opacity={s.faint ? 0.7 : 1} strokeLinejoin="round" />
         ))}
 
@@ -215,25 +227,25 @@ export default function PayoffChart({ series, reference, range, sigma, breakeven
         {/* hover crosshair */}
         {hover !== null && hoverY !== null && (
           <g pointerEvents="none">
-            <line x1={sx(hover)} x2={sx(hover)} y1={M.t} y2={M.t + ih} stroke="var(--ink-2)" strokeWidth={0.75} />
+            <line x1={sx(hover)} x2={sx(hover)} y1={M.t} y2={M.t + ih} stroke="var(--ink-3)" strokeWidth={0.75} strokeDasharray="3 3" />
             <circle cx={sx(hover)} cy={sy(hoverY)} r={4} fill={primary.color} stroke="var(--surface)" strokeWidth={2} />
           </g>
         )}
       </svg>
       {hover !== null && (
         <div
-          className="pointer-events-none absolute z-10 t-small rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-2 shadow-lg"
-          style={{ left: Math.min(sx(hover) + 12, w - 200), top: M.t + 4 }}
+          className="pointer-events-none absolute z-10 rounded-[6px] border border-[var(--line)] bg-[var(--surface)] px-3 py-2 text-[12.5px]"
+          style={{ left: Math.min(sx(hover) + 12, w - 220), top: M.t + 4 }}
         >
-          <div className="num font-semibold">{u} {lvl(hover)} <span className="muted">({pct((hover / reference - 1) * 100)})</span></div>
+          <div className="num font-semibold">When {u} is at {lvl(hover)} <span className="font-normal text-[var(--ink-3)]">({pct((hover / reference - 1) * 100)})</span></div>
           {series.filter((s) => !s.faint).map((s) => (
             <div key={s.name} className="num flex items-center gap-2">
               <span className="inline-block h-0.5 w-3" style={{ background: s.color }} />
-              <span className="muted">{s.name}</span>
+              <span className="text-[var(--ink-3)]">{s.split ? "P&L on expiry" : s.name.replace(/^Est\. MTM( today)?/, "P&L on target date")}</span>
               <span className="ml-auto font-medium">{inr(interp(s.x, s.y, hover), { sign: true })}</span>
             </div>
           ))}
-          {onPick && <div className="muted mt-1">Click to move the slider here</div>}
+          {onPick && <div className="mt-1 text-[var(--ink-3)]">Click to move the slider here</div>}
         </div>
       )}
     </div>

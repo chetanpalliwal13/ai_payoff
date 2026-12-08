@@ -5,7 +5,7 @@ import type { Version } from "../hooks/useVersions";
 import { pickBest } from "../lib/best";
 import { inr } from "../lib/format";
 import { cn } from "@/lib/utils";
-import { Button, Pill, Segmented } from "./ui";
+import { Button, Chip, Pill, Segmented } from "./ui";
 
 export interface VersionDetail {
   /** plain-English changes against the previous step */
@@ -16,8 +16,8 @@ export interface VersionDetail {
   params: string;
 }
 
-const badge = "inline-flex h-5 min-w-[40px] items-center justify-center rounded-[6px] px-1.5 text-[11px] font-bold";
-const chipCls = "inline-flex items-center gap-1 rounded-[8px] border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[13px] font-medium";
+const badge = "inline-flex h-5 min-w-[40px] items-center justify-center rounded-[4px] px-1.5 text-[11px] font-bold";
+const chipCls = "inline-flex items-center gap-1 rounded-[6px] border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[12.5px] font-medium";
 const SHOW_FIRST = 6;
 
 type Filter = "all" | "hit" | "missed";
@@ -50,12 +50,16 @@ function dayLabel(at: number) {
 }
 
 /** Timeline of saved states as expandable cards. Open one to see what changed and the full position; Restore returns the builder to it. */
-export default function VersionHistory<S>({ items, currentId, onRestore, onClear, describe, detail }: {
+export default function VersionHistory<S>({ items, currentId, onRestore, onClear, describe, detail, embedded = false }: {
+  /** inside a tab of another panel: no card, always open, one-line header */
+  embedded?: boolean;
   items: Version<S>[]; currentId: number | null; onRestore: (id: number) => void; onClear: () => void;
   describe: (s: S) => ReactNode;
   detail?: (s: S, prev: S | null) => VersionDetail;
 }) {
-  const [open, setOpen] = useState(false);
+  const [openState, setOpen] = useState(false);
+  const open = embedded || openState;
+  const px = embedded ? "px-4" : "px-5", mx = embedded ? "mx-4" : "mx-5";
   const [exp, setExp] = useState<number | null>(null);
   const [filter, setFilter] = useState<Filter>("all");
   const [all, setAll] = useState(false);
@@ -82,7 +86,16 @@ export default function VersionHistory<S>({ items, currentId, onRestore, onClear
 
   let lastDay = "";
   return (
-    <section className="card overflow-hidden">
+    <section className={embedded ? "" : "card overflow-hidden"}>
+      {embedded ? (
+        <header className="flex flex-wrap items-center gap-2 px-4 py-3">
+          {([["all", "All"], ["hit", "Hit target"], ["missed", "Missed"]] as const).map(([f, label]) => (
+            <Chip key={f} on={filter === f} onClick={() => { setFilter(f); setAll(false); }}>{label}</Chip>
+          ))}
+          <span className="text-[12.5px] text-[var(--ink-3)]">{items.length} step{items.length > 1 ? "s" : ""} · newest first</span>
+          {items.length > 1 && <button type="button" onClick={onClear} title="Remove all steps except the Original" className="ml-auto text-[12.5px] text-[var(--accent)] hover:underline">Clear</button>}
+        </header>
+      ) : (
       <header className={cn("flex flex-wrap items-center gap-3 px-5 py-4", open && "border-b border-[var(--line-soft)]")}>
         <div className="min-w-0">
           <h2 className="text-[16px] font-semibold tracking-tight">Version history</h2>
@@ -97,19 +110,20 @@ export default function VersionHistory<S>({ items, currentId, onRestore, onClear
           </> : <Button size="sm" onClick={() => setOpen(true)}>Show and restore</Button>}
         </div>
       </header>
+      )}
       {open && <>
         {bestId !== null && pick && bestItem && (
-          <div className="mx-5 mt-4 flex flex-wrap items-center gap-3 rounded-[12px] border border-[color-mix(in_srgb,var(--good)_30%,var(--line))] bg-[linear-gradient(90deg,var(--good-soft),var(--surface))] px-4 py-3">
-            <span className="grid size-[34px] shrink-0 place-items-center rounded-[10px] bg-[var(--good-soft)] text-[var(--good-ink)]"><Star className="size-[18px] fill-current" aria-hidden /></span>
+          <div className={`${mx} mt-2 flex flex-wrap items-center gap-3 rounded-[6px] border border-[color-mix(in_srgb,var(--good)_30%,var(--line))] bg-[var(--good-soft)] ${embedded ? "px-3 py-2" : "px-4 py-3"}`}>
+            <span className="grid size-[30px] shrink-0 place-items-center rounded-[6px] bg-[var(--good-soft)] text-[var(--good-ink)]"><Star className="size-[18px] fill-current" aria-hidden /></span>
             <div className="min-w-0 flex-1">
-              <div className="text-[14px] font-bold">Best step so far: <span className="num">{new Date(bestItem.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span></div>
-              <div className="text-[13px] text-[var(--ink-2)]">{bestItem.label} — {pick.reason}.</div>
+              <div className="text-[13px] font-bold">Best step so far: <span className="num">{new Date(bestItem.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}</span></div>
+              <div className="text-[12.5px] text-[var(--ink-2)]">{bestItem.label} — {pick.reason}.</div>
             </div>
             {bestId !== currentId && <Button size="sm" kind="primary" className="ml-auto" onClick={() => onRestore(bestId)}>Restore best</Button>}
           </div>
         )}
-        {pending > 0 && <p className="mx-5 mt-2 text-[12.5px] text-[var(--ink-3)]">Scoring {pending} step{pending > 1 ? "s" : ""} you haven't viewed yet, so they can be compared…</p>}
-        <ol className="px-5 pb-5">
+        {pending > 0 && <p className={`${mx} mt-2 text-[12.5px] text-[var(--ink-3)]`}>Scoring {pending} step{pending > 1 ? "s" : ""} you haven't viewed yet, so they can be compared…</p>}
+        <ol className={`${px} ${embedded ? "pb-3" : "pb-5"}`}>
           {shown.length === 0 && <li className="py-6 text-center text-[13px] text-[var(--ink-3)]">No steps match this filter.</li>}
           {shown.map(({ v, prev }) => {
             const active = v.id === currentId;
@@ -127,10 +141,10 @@ export default function VersionHistory<S>({ items, currentId, onRestore, onClear
                 <div className="relative grid grid-cols-[36px_1fr] gap-x-3 pb-2.5">
                   <span aria-hidden className="absolute bottom-0 left-[11px] top-0 w-0.5 bg-[var(--line-soft)]" />
                   {pin(v, active)}
-                  <div className={cn("min-w-0 rounded-[12px] border bg-[var(--surface)] px-4 py-3 transition-[border-color,box-shadow]",
-                    active ? "border-[var(--accent)] ring-[3px] ring-[var(--accent-soft)]" : "border-[var(--line)] hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--line))] hover:shadow-[0_8px_24px_-12px_rgba(16,24,40,.18)]")}>
+                  <div className={cn("min-w-0 rounded-[6px] border bg-[var(--surface)] transition-[border-color,box-shadow]",
+                    embedded ? "px-3 py-2" : "px-4 py-3", active ? "border-[var(--accent)] ring-[3px] ring-[var(--accent-soft)]" : "border-[var(--line)] hover:border-[color-mix(in_srgb,var(--accent)_35%,var(--line))]")}>
                     <div className="flex items-start gap-3">
-                      <button onClick={() => setExp(isOpen ? null : v.id)} aria-expanded={isOpen} className="flex min-w-0 flex-1 flex-col gap-2.5 text-left">
+                      <button onClick={() => setExp(isOpen ? null : v.id)} aria-expanded={isOpen} className="flex min-w-0 flex-1 flex-col gap-2 text-left">
                         <span className="flex flex-wrap items-center gap-1.5">
                           {pieces.map((p, i) => <Change key={i} text={p} />)}
                           <span className="num ml-1 text-[12.5px] text-[var(--ink-3)]">{t}</span>
@@ -152,7 +166,9 @@ export default function VersionHistory<S>({ items, currentId, onRestore, onClear
                         )}
                       </button>
                       <div className="shrink-0 self-center">
-                        {active ? <Pill tone="accent">You are here</Pill> : <Button size="sm" onClick={() => onRestore(v.id)}>Restore</Button>}
+                        {active ? <Pill tone="accent">You are here</Pill> : embedded
+                          ? <button type="button" onClick={() => onRestore(v.id)} className="h-7 rounded-[4px] border border-[var(--accent)] bg-[var(--surface)] px-2.5 text-[12.5px] font-medium text-[var(--accent)] transition-colors hover:bg-[var(--accent-soft)]">Restore</button>
+                          : <Button size="sm" onClick={() => onRestore(v.id)}>Restore</Button>}
                       </div>
                     </div>
                     <AnimatePresence initial={false}>

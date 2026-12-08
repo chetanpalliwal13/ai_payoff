@@ -30,14 +30,13 @@ export interface PlanFormProps {
   indices: IndexInfo[]; quotes: IndexQuote[]; underlying: string; setUnderlying: (c: string) => void;
 }
 
-/** Numbered form section: hairline above, small heading (marker + title) on the left at wide widths, on top when narrow. */
-function Section({ n, title, aside, done, last, children }: { n: number; title: string; aside?: ReactNode; done?: boolean; last?: boolean; children: ReactNode }) {
+/** Form section: a flat white panel with a 14px title (small step marker on the left) and an optional one-line aside. */
+function Section({ n, title, aside, done, children }: { n: number; title: string; aside?: ReactNode; done?: boolean; last?: boolean; children: ReactNode }) {
   return (
-    <section className="relative grid gap-4 border-t border-[var(--line)] py-6 first:border-t-0 first:pt-0 @2xl:grid-cols-[9.5rem_minmax(0,1fr)] @2xl:gap-8">
-      {!last && <span aria-hidden className={cn("absolute left-[9.5px] hidden w-px bg-[var(--line)] @2xl:block -bottom-[25px]", n === 1 ? "top-5" : "top-[44px]")} />}
-      <header className="flex flex-col gap-1">
-        <h3 className="flex items-center gap-2 t-label !text-[var(--ink)] !font-semibold">
-          <span aria-hidden className={cn("num relative z-10 inline-flex size-5 items-center justify-center rounded-full border text-xs font-medium transition-colors",
+    <section className="card mb-4 flex flex-col gap-4 p-4">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+        <h3 className="flex items-center gap-2 text-[14px] font-semibold">
+          <span aria-hidden className={cn("num inline-flex size-5 items-center justify-center rounded-full border text-xs font-medium transition-colors",
             done ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]" : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)]")}>
             {done
               ? <motion.span key="done" initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={spring} className="inline-flex"><Check size={12} strokeWidth={3} /></motion.span>
@@ -46,7 +45,7 @@ function Section({ n, title, aside, done, last, children }: { n: number; title: 
           {title}
           {done && <span className="sr-only"> (complete)</span>}
         </h3>
-        {aside && <p className="t-caption @2xl:pl-7">{aside}</p>}
+        {aside && <p className="text-[12.5px] text-[var(--ink-3)]">{aside}</p>}
       </header>
       <div className="flex min-w-0 flex-col gap-5">{children}</div>
     </section>
@@ -58,7 +57,7 @@ function Field({ label, hint, tip, presets, children }: { label: string; hint?: 
   return (
     <div className="flex min-w-0 flex-col gap-1.5" title={hint}>
       <label className="flex flex-col gap-1.5">
-        <span className="t-label flex items-center gap-1">
+        <span className="flex items-center gap-1 text-[12px] font-medium text-[var(--ink-2)]">
           {label}
           {tip && <span title={tip} aria-label={tip} tabIndex={0} className="inline-flex cursor-help text-[var(--ink-2)] hover:text-[var(--ink)]"><Info className="size-3.5" /></span>}
         </span>
@@ -91,12 +90,12 @@ function RangeTrack({ spot, down, up, code, onChange }: { spot: number | null; d
   const lo = spot ? spot * (1 + down / 100) : null, hi = spot ? spot * (1 + up / 100) : null;
   return (
     <div className="flex flex-col gap-3">
-      <div ref={ref} role="group" aria-label="Price range ruler" className="relative h-16 cursor-ew-resize touch-none select-none rounded-md bg-[var(--surface-2)]"
+      <div ref={ref} role="group" aria-label="Price range ruler" className="relative h-16 cursor-ew-resize touch-none select-none rounded-[6px] bg-[var(--surface-2)]"
         onPointerDown={(e) => { const p = at(e.clientX); drag.current = Math.abs(p - down) <= Math.abs(p - up) ? "d" : "u"; e.currentTarget.setPointerCapture(e.pointerId); apply(p); }}
         onPointerMove={(e) => { if (drag.current) apply(at(e.clientX)); }}
         onPointerUp={() => { drag.current = null; }}>
         {[-6, -4, -2, 2, 4, 6].map((t) => <span key={t} className="absolute bottom-0 flex flex-col items-center" style={{ left: `${pos(t)}%`, transform: "translateX(-50%)" }}><span className="num mb-0.5 text-[11px] text-[var(--ink-2)]">{t > 0 ? "+" : "−"}{Math.abs(t)}%</span><span className="h-2 w-px bg-[var(--axis)]" /></span>)}
-        <div className="absolute inset-y-2 rounded-md bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]" style={{ left: `${pos(down)}%`, width: `${Math.max(pos(up) - pos(down), 0)}%` }} />
+        <div className="absolute inset-y-2 rounded-[6px] bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]" style={{ left: `${pos(down)}%`, width: `${Math.max(pos(up) - pos(down), 0)}%` }} />
         {[down, up].map((v, k) => (
           <span key={k} role="slider" tabIndex={0} aria-label={k === 0 ? "Range down, percent" : "Range up, percent"} aria-valuemin={k === 0 ? -span : 0} aria-valuemax={k === 0 ? 0 : span} aria-valuenow={v} aria-valuetext={pct(v)}
             onPointerDown={(e) => e.stopPropagation()}
@@ -110,7 +109,7 @@ function RangeTrack({ spot, down, up, code, onChange }: { spot: number | null; d
         ))}
         <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-[var(--ink)]" style={{ left: `${pos(0)}%` }} />
       </div>
-      <div className="num grid grid-cols-3 items-start gap-2 rounded-md bg-[var(--surface-2)] px-4 py-3">
+      <div className="num grid grid-cols-3 items-start gap-2 rounded-[6px] bg-[var(--surface-2)] px-4 py-3">
         {([
           ["Low", lo, down, "text-left"],
           [`${code} now`, spot, null, "text-center"],
@@ -118,7 +117,7 @@ function RangeTrack({ spot, down, up, code, onChange }: { spot: number | null; d
         ] as const).map(([label, v, move, al]) => (
           <div key={label} className={al}>
             <div className="t-caption">{label}</div>
-            <div className="font-display text-[22px] font-semibold leading-7 tracking-tight">{v ? lvl(v) : "—"}</div>
+            <div className="text-[18px] font-semibold leading-7">{v ? lvl(v) : "—"}</div>
             {move === null ? <div className="t-caption">today</div> : (
               <>
                 <div className="t-caption whitespace-nowrap">{pct(move)}</div>
@@ -142,15 +141,15 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
       <Section n={1} done={!!underlying && (chosen ? chosen.length > 0 : expiries.length > 0)} title="Market" aside={info?.lot_size ? `Lot size ${req.lot_size ?? info.lot_size}` : undefined}>
         <IndexPicker indices={indices} quotes={quotes} value={underlying} onChange={setUnderlying} />
         <div className="flex flex-col gap-2">
-          <span className="t-label">Expiries to search</span>
+          <span className="text-[12px] font-medium text-[var(--ink-2)]">Expiries to search</span>
           <ExpiryPicker expiries={expiries} chosen={chosen} setChosen={setChosen} auto={req.auto_expiries} setAuto={(n) => set("auto_expiries", n)} />
         </div>
       </Section>
 
       <Section n={2} done={req.down_pct < 0 && req.up_pct > 0} title="Your view" aside={`Where will ${underlying} be at expiry?`}>
         <div className="flex flex-col gap-2">
-        <span className="t-label">Risk profile</span>
-        <div className="rounded-2xl bg-[var(--surface-2)] p-1.5">
+        <span className="text-[12px] font-medium text-[var(--ink-2)]">Risk profile</span>
+        <div>
         <CardSeg flat label="Risk profile" value={profile} onChange={applyProfile} options={[
           { value: "conservative", label: "Conservative", hint: "Defined risk", title: "Wider range, defined risk only", icon: <ShieldCheck weight="duotone" /> },
           { value: "balanced", label: "Balanced", hint: "Middle ground", icon: <Scales weight="duotone" /> },
@@ -160,8 +159,8 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
         </div>
         </div>
         <div className="flex flex-col gap-2">
-        <span className="t-label">Where do you expect the index to go?</span>
-        <div className="rounded-2xl bg-[var(--surface-2)] p-1.5">
+        <span className="text-[12px] font-medium text-[var(--ink-2)]">Where do you expect the index to go?</span>
+        <div>
         <CardSeg flat label="Quick views" value={QUICK_VIEWS.find((v) => req.down_pct === v.down && req.up_pct === v.up)?.label ?? null}
           onChange={(l) => { const v = QUICK_VIEWS.find((x) => x.label === l)!; set("down_pct", v.down); set("up_pct", v.up); setProfile("custom"); }}
           options={QUICK_VIEWS.map((v) => ({ value: v.label, label: v.label, hint: `${v.down}% … +${v.up}%`, title: v.title, icon: v.icon }))} />
@@ -184,7 +183,7 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
         </div>
         <Toggle checked={req.defined_risk_only} onChange={(v) => set("defined_risk_only", v)} label="Defined-risk only (no naked)" />
         <div>
-          <button type="button" className="flex items-center gap-1 t-label hover:text-[var(--ink)]" aria-expanded={advanced} onClick={() => setAdvanced((a) => !a)}>
+          <button type="button" className="flex items-center gap-1 text-[12.5px] font-medium text-[var(--accent)] hover:underline" aria-expanded={advanced} onClick={() => setAdvanced((a) => !a)}>
             Advanced limits <ChevronDown className={cn("size-4 transition-transform", advanced && "rotate-180")} />
           </button>
           {advanced && (
@@ -193,9 +192,9 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
               <Field label="Max total lots"><NumberInput className={CONTROL} value={req.max_total_lots} allowEmpty onChange={(v) => set("max_total_lots", v)} /></Field>
               <Field label="Max loss"><NumberInput className={CONTROL} value={req.max_loss} prefix="₹" allowEmpty step={5000} onChange={(v) => set("max_loss", v)} /></Field>
               <Field label="Skip spread above"><NumberInput className={CONTROL} value={Math.round(req.max_spread_pct * 100)} suffix="%" onChange={(v) => set("max_spread_pct", (v ?? 35) / 100)} /></Field>
-              <Field label="Stress points %"><input className="num h-10 w-full rounded-lg border border-[var(--line)] bg-transparent px-2.5 text-[15px] font-medium outline-none transition focus:border-[var(--ink)]" placeholder="-6, 8" onChange={(e) => set("stress_points", e.target.value.split(",").map(Number).filter((x) => !Number.isNaN(x) && x !== 0))} /></Field>
+              <Field label="Stress points %"><input className="num h-9 w-full rounded-[6px] border border-[var(--line)] bg-[var(--surface)] px-2.5 text-[14px] font-medium outline-none transition focus:border-[var(--ink)]" placeholder="-6, 8" onChange={(e) => set("stress_points", e.target.value.split(",").map(Number).filter((x) => !Number.isNaN(x) && x !== 0))} /></Field>
               <div className="flex flex-col gap-1.5 @xl:col-span-2">
-                <span className="t-label">Limit scope</span>
+                <span className="text-[12px] font-medium text-[var(--ink-2)]">Limit scope</span>
                 <Seg label="Limit scope" cols={2} value={req.limit_scope} onChange={(v) => set("limit_scope", v)} options={[
                   { value: "instrument", label: "Each CE / PE", title: "3 lots on 26000 CE and 3 lots on 26000 PE allowed" },
                   { value: "strike", label: "CE + PE per strike", title: "CE and PE lots at the same strike share the limit" },
@@ -207,8 +206,8 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
         </div>
       </Section>
 
-      <div className="border-t border-[var(--line)] pt-5">
-        <Button kind="primary" size="lg" loading={busy} onClick={onRun} disabled={!spot} className="!h-11 w-full !rounded-lg">
+      <div>
+        <Button kind="primary" size="lg" loading={busy} onClick={onRun} disabled={!spot} className="!h-10 w-full !rounded-[6px]">
           {busy ? "Searching…" : <>Find my 5 best strategies <Kbd>↵</Kbd></>}
         </Button>
         {!spot && <p className="t-caption mt-2 !text-[var(--bad-ink)]">No {underlying} price yet. Check the connection.</p>}

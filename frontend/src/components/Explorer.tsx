@@ -6,17 +6,30 @@ import { useUnderlying } from "../lib/underlying";
 import { daysTo, inr, lvl, pct } from "../lib/format";
 import { interp, snapPct } from "../lib/interp";
 import PayoffChart, { type Series } from "./PayoffChart";
-import { Button, ErrorNote, Spinner } from "./ui";
-import { chipCls } from "./plan/ExpiryPicker";
+import { Chip, ErrorNote, Spinner } from "./ui";
 
 /** Toggle chip; shares its look with every other selected-state chip in the app. */
 function QChip({ on, onClick, title, children }: { on?: boolean; onClick?: () => void; title?: string; children: React.ReactNode }) {
+  return <Chip on={on} onClick={onClick} title={title} className="!h-7 !rounded-full !px-3 !text-[12.5px]">{children}</Chip>;
+}
+
+/** Text link used for Reset / More controls. */
+const linkBtn = "text-[12px] font-medium text-[var(--accent)] hover:underline disabled:cursor-default disabled:text-[var(--ink-3)] disabled:no-underline";
+/** Slider: 4px --line track, --accent fill, 14px white thumb with accent border. The fill is a sibling span sized by `fill`%. */
+const sliderCls = "relative z-10 block h-5 w-full cursor-pointer appearance-none bg-transparent focus-visible:outline-none "
+  + "[&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:bg-transparent "
+  + "[&::-moz-range-track]:h-1 [&::-moz-range-track]:bg-transparent "
+  + "[&::-webkit-slider-thumb]:-mt-[5px] [&::-webkit-slider-thumb]:size-[14px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[var(--accent)] [&::-webkit-slider-thumb]:bg-white "
+  + "[&::-moz-range-thumb]:size-[10px] [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-[var(--accent)] [&::-moz-range-thumb]:bg-white";
+function Track({ fill }: { fill: number }) {
   return (
-    <button type="button" aria-pressed={on} title={title} onClick={onClick} className={`${chipCls(!!on)} gap-1 border border-[var(--line)] ${on ? "!border-transparent" : ""}`}>
-      {children}
-    </button>
+    <>
+      <span aria-hidden className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-[var(--line)]" />
+      <span aria-hidden className="absolute left-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-[var(--accent)]" style={{ width: `${Math.max(0, Math.min(100, fill))}%` }} />
+    </>
   );
 }
+const stepBtn = "grid size-7 place-items-center rounded-[4px] border border-[var(--line)] bg-[var(--surface)] text-[15px] leading-none text-[var(--ink-2)] hover:bg-[var(--hover)] disabled:opacity-40";
 
 const ZOOMS = [15, 10, 7, 5, 3, 2, 1];   // visible half-width in % (smaller = zoomed in)
 const QUICK = [-10, -5, -3, -2, 0, 2, 3, 5, 10];
@@ -114,8 +127,8 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
 
   const series: Series[] = useMemo(() => {
     if (!curve) return [];
-    const s: Series[] = [{ name: "At expiry", x: curve.x, y: curve.expiry, color: "var(--series-1)", primary: true, width: 2.25 }];
-    if (showMtm && curve.mtm) s.push({ name: mtmDays ? `Est. MTM in ${mtmDays}d` : "Est. MTM today", x: curve.x, y: curve.mtm, color: "var(--series-2)", dashed: true });
+    const s: Series[] = [{ name: "At expiry", x: curve.x, y: curve.expiry, color: "var(--good)", primary: true, split: true, width: 2 }];
+    if (showMtm && curve.mtm) s.push({ name: mtmDays ? `Est. MTM in ${mtmDays}d` : "Est. MTM today", x: curve.x, y: curve.mtm, color: "var(--accent)", width: 2 });
     if (showLegs && curve.legs.length === legs.length) curve.legs.forEach((ys, i) => {
       const l = legs[i];
       s.push({ name: `${l.lots > 0 ? "Buy" : "Sell"} ${Math.abs(l.lots)}× ${l.strike} ${l.right}E`, x: curve.x, y: ys, color: LEG_COLORS[i % LEG_COLORS.length], width: 1, faint: true });
@@ -138,8 +151,8 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
   const expAt = curve ? interp(curve.x, curve.expiry, level) : null;
   const mtmAt = curve?.mtm ? interp(curve.x, curve.mtm, level) : null;
 
-  const tile = "flex flex-col gap-0.5 rounded-md border border-[var(--line)] px-3 py-2";
-  const pnlTile = `flex flex-col gap-0.5 rounded-md border px-3 py-2 ${expAt === null ? "border-[var(--line)]" : expAt < 0 ? "border-[var(--bad)]/30 bg-[var(--bad-fill)]" : "border-[var(--good)]/30 bg-[var(--good-fill)]"}`;
+  const tile = "flex flex-col gap-0.5 rounded-[6px] border border-[var(--line)] px-3 py-2";
+  const pnlTile = `flex flex-col gap-0.5 rounded-[6px] border px-3 py-2 ${expAt === null ? "border-[var(--line)]" : expAt < 0 ? "border-[var(--bad)]/30 bg-[var(--bad-fill)]" : "border-[var(--good)]/30 bg-[var(--good-fill)]"}`;
   const cap = "t-label";
   const tone = (v: number | null) => (v !== null && v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]");
   const [more, setMore] = useState(false);
@@ -192,15 +205,15 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
 
       {/* chart views, like a trading terminal: Payoff chart or the same numbers as a P&L table */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="tablist" aria-label="Chart view" className="flex gap-1 rounded-xl bg-[var(--surface-2)] p-1">
-          {([["payoff", "Payoff"], ["table", "P&L table"], ...(greeks ? [["greeks", "Greeks"]] : [])] as ["payoff" | "table" | "greeks", string][]).map(([v, l]) => (
+        <div role="tablist" aria-label="Chart view" className="flex gap-1">
+          {([["payoff", "Payoff graph"], ["table", "P&L table"], ...(greeks ? [["greeks", "Greeks"]] : [])] as ["payoff" | "table" | "greeks", string][]).map(([v, l]) => (
             <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
-              className={`h-8 rounded-lg px-3.5 text-[13px] font-medium transition-all ${view === v ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_0_0_1px_var(--line),0_1px_3px_rgba(16,24,40,.12)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>{l}</button>
+              className={`h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors ${view === v ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "text-[var(--ink-2)] hover:bg-[var(--hover)]"}`}>{l}</button>
           ))}
         </div>
-        <span className="num inline-flex h-8 items-center gap-2 rounded-full bg-[var(--surface-2)] px-3.5 text-[13px] shadow-[0_0_0_1px_var(--line)]">
-          <span className="text-[var(--ink-2)]">Spot</span><b>{lvl(reference)}</b>
-          {Math.abs(fromRef) > 0.004 && <><span className="text-[var(--ink-2)]">→ target</span><b className="text-[var(--warn-ink)]">{lvl(level)}</b><span className="text-[var(--ink-2)]">({pct(fromRef)})</span></>}
+        <span className="num text-[12.5px] text-[var(--ink-2)]">
+          Spot <b className="font-semibold text-[var(--ink)]">{lvl(reference)}</b>
+          {Math.abs(fromRef) > 0.004 && <> → Target <b className="font-semibold text-[var(--ink)]">{lvl(level)}</b> ({pct(fromRef)})</>}
         </span>
       </div>
 
@@ -213,7 +226,7 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
         <div role="radiogroup" className="flex flex-wrap gap-1.5">
           {[15, 10, 5, 3, 1].map((z) => (
             <button key={z} role="radio" aria-checked={zoom === z} title={`Show ±${z}% around the level`} onClick={() => setZoom(z)}
-              className={`num ${chipCls(zoom === z)}`}>±{z}%</button>
+              className={`num inline-flex h-7 items-center rounded-full px-3 text-[12.5px] font-medium transition-colors ${zoom === z ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--hover)]"}`}>±{z}%</button>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -260,43 +273,59 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
       </div>
 
       {/* move the marker: slider, one-tap levels, exact entry */}
-      <div className={hero ? "flex flex-col gap-3 border-t border-[var(--line)] pt-4" : "flex flex-col gap-3 rounded-md bg-[var(--surface-2)] p-4"}>
-        <div className="flex items-center gap-3 pt-6">
-          <span className="num t-caption w-16 text-right">{lvl(center * 0.85)}</span>
-          <div className="relative flex-1">
-            <span aria-hidden className="num pointer-events-none absolute -top-7 -translate-x-1/2 rounded-md bg-[var(--warn)] px-1.5 py-0.5 text-[11px] font-bold text-[#3a2600] shadow-sm after:absolute after:left-1/2 after:top-full after:-ml-1 after:border-4 after:border-transparent after:border-t-[var(--warn)]" style={{ left: `calc(${((movePct + 15) / 30) * 100}% + ${(0.5 - (movePct + 15) / 30) * 16}px)` }}>{lvl(level)}</span>
-            <input aria-label={`${u} target level`} type="range" min={-15} max={15} step={0.25} value={movePct}
-              onChange={(e) => setMovePct(Number(e.target.value))} className="block h-2 w-full accent-[var(--warn)]" />
+      <div className={hero ? "flex flex-col gap-4 border-t border-[var(--line)] pt-4" : "flex flex-col gap-4 rounded-[6px] bg-[var(--surface-2)] p-4"}>
+        <div className="flex flex-col gap-2">
+          <div className="flex items-start justify-between gap-3">
+            <div className="flex flex-col items-start gap-0.5">
+              <span className="text-[13px] font-medium">{u} target</span>
+              <button type="button" className={linkBtn} disabled={center === reference && movePct === 0} onClick={() => { setCenter(reference); setMovePct(0); }} title="Home">Reset</button>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" className={stepBtn} onClick={() => step(-0.25)} aria-label="Lower target by 0.25%" title="−0.25% (←)">−</button>
+              <span className="num min-w-[4.5rem] text-center text-[14px] font-semibold">{lvl(level)}</span>
+              <button type="button" className={stepBtn} onClick={() => step(0.25)} aria-label="Raise target by 0.25%" title="+0.25% (→)">+</button>
+              <span className="num w-16 text-[12.5px] text-[var(--ink-3)]">{pct(fromRef)}</span>
+            </div>
           </div>
-          <span className="num t-caption w-16">{lvl(center * 1.15)}</span>
+          <div className="relative flex items-center">
+            <Track fill={((movePct + 15) / 30) * 100} />
+            <input aria-label={`${u} target level`} type="range" min={-15} max={15} step={0.25} value={movePct}
+              onChange={(e) => setMovePct(Number(e.target.value))} className={sliderCls} />
+          </div>
+          <div className="num flex justify-between text-[11.5px] text-[var(--ink-3)]"><span>{lvl(center * 0.85)}</span><span>{lvl(center * 1.15)}</span></div>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
           {(more ? QUICK : QUICK_MAIN).map((q) => {
             const target = reference * (1 + q / 100);
             return <QChip key={q} on={Math.abs(level - target) < 0.5} onClick={() => goLevel(target)}><span className="num">{q > 0 ? `+${q}` : q}%</span></QChip>;
           })}
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" kind="ghost" onClick={() => setMore((v) => !v)} aria-expanded={more}>{more ? "Fewer controls" : "More controls"}</Button>
-          {(center !== reference || movePct !== 0) && <Button size="sm" onClick={() => { setCenter(reference); setMovePct(0); }} title="Home">Reset</Button>}
-          {atEdge && <Button kind="primary" size="sm" onClick={() => { setCenter(level); setMovePct(0); }} title="Open a new ±15% window around this level; the original spot stays marked">Recentre here</Button>}
+          <button type="button" className={`${linkBtn} ml-1`} onClick={() => setMore((v) => !v)} aria-expanded={more}>{more ? "Fewer controls" : "More controls"}</button>
+          {atEdge && <button type="button" className="h-7 rounded-[6px] bg-[var(--accent)] px-3 text-[12.5px] font-medium text-[var(--accent-ink)] hover:opacity-90" onClick={() => { setCenter(level); setMovePct(0); }} title="Open a new ±15% window around this level; the original spot stays marked">Recentre here</button>}
         </div>
         {more && <div className="flex flex-wrap items-center gap-2">
-          <Button size="sm" onClick={() => step(-0.25)} title="−0.25% (←)">−0.25%</Button>
-          <Button size="sm" onClick={() => step(0.25)} title="+0.25% (→)">+0.25%</Button>
           <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); const v = Number(typed); if (v > 0) goLevel(v); }}>
-            <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={`Go to ${u} level`} inputMode="decimal" className="num t-body h-9 w-40 px-3" />
-            <Button size="sm" type="submit">Go</Button>
+            <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={`Go to ${u} level`} inputMode="decimal" className="num h-8 w-40 rounded-[6px] px-3 text-[13px]" />
+            <button type="submit" className="h-8 rounded-[6px] border border-[var(--accent)] bg-[var(--surface)] px-3 text-[13px] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)]">Go</button>
           </form>
         </div>}
         {showMtm && maxDays > 0 && (
-          <div className="flex items-center gap-3 pt-6">
-            <span className="t-caption w-16 text-right">Today</span>
-            <div className="relative flex-1">
-              <span aria-hidden className="num pointer-events-none absolute -top-7 -translate-x-1/2 whitespace-nowrap rounded-md bg-[var(--warn)] px-1.5 py-0.5 text-[11px] font-bold text-[#3a2600] shadow-sm after:absolute after:left-1/2 after:top-full after:-ml-1 after:border-4 after:border-transparent after:border-t-[var(--warn)]" style={{ left: `calc(${(mtmDays / maxDays) * 100}% + ${(0.5 - mtmDays / maxDays) * 16}px)` }}>{mtmDays === 0 ? "Today" : `+${mtmDays}d`}</span>
-              <input aria-label="Target date, days from today" type="range" min={0} max={maxDays} step={1} value={mtmDays} onChange={(e) => setMtmDays(Number(e.target.value))} className="block h-2 w-full accent-[var(--warn)]" />
+          <div className="flex flex-col gap-2">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex flex-col items-start gap-0.5">
+                <span className="text-[13px] font-medium">Target date</span>
+                <button type="button" className={linkBtn} disabled={mtmDays === 0} onClick={() => setMtmDays(0)}>Reset</button>
+              </div>
+              <div className="flex items-center gap-2">
+                <button type="button" className={stepBtn} onClick={() => setMtmDays((d) => Math.max(0, d - 1))} disabled={mtmDays <= 0} aria-label="Earlier target date">‹</button>
+                <span className="num min-w-[7rem] text-center text-[14px] font-semibold">{mtmDays === 0 ? "Today" : new Date(Date.now() + mtmDays * 864e5).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}<span className="ml-1 text-[12px] font-normal text-[var(--ink-3)]">{mtmDays === 0 ? "" : `+${mtmDays}d`}</span></span>
+                <button type="button" className={stepBtn} onClick={() => setMtmDays((d) => Math.min(maxDays, d + 1))} disabled={mtmDays >= maxDays} aria-label="Later target date">›</button>
+              </div>
             </div>
-            <span className="t-caption w-16">Expiry {maxDays}d</span>
+            <div className="relative flex items-center">
+              <Track fill={(mtmDays / maxDays) * 100} />
+              <input aria-label="Target date, days from today" type="range" min={0} max={maxDays} step={1} value={mtmDays} onChange={(e) => setMtmDays(Number(e.target.value))} className={sliderCls} />
+            </div>
+            <div className="flex justify-between text-[11.5px] text-[var(--ink-3)]"><span>Today</span><span>Expiry {maxDays}d</span></div>
           </div>
         )}
         {center !== reference && (

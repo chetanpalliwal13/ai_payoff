@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Chip } from "./ui";
+import { Chip, Pill } from "./ui";
 import { cn } from "@/lib/utils";
 import { TEMPLATES, VIEWS, thumbSeries, type Template, type View } from "../lib/templates";
 
@@ -46,37 +46,32 @@ export default function StrategyGallery({ onPick, title = "What do you think NIF
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <div className="text-[15px] font-semibold">{title}</div>
+        <div className="text-[14px] font-semibold">{title}</div>
         <div className="flex flex-wrap gap-1.5">
           {VIEWS.map((v) => <Chip key={v.id} on={view === v.id} title={v.title} onClick={() => setView(v.id)}>{v.label}</Chip>)}
         </div>
       </div>
-      <div className={`grid gap-3 ${compact ? "grid-cols-1 sm:grid-cols-2" : "sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"}`}>
+      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
         <AnimatePresence mode="popLayout" initial={false}>
         {list.map((t, i) => (
-          <motion.button key={t.name} layout onClick={() => onPick(t.name)}
+          <motion.button key={t.name} layout onClick={() => onPick(t.name)} title={t.hint}
             initial={{ opacity: 0, scale: 0.96, y: 8 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.96 }}
             transition={{ type: "spring", stiffness: 320, damping: 30, delay: i * 0.025 }}
             whileTap={{ scale: 0.98 }}
-            className={`flex items-center gap-3 rounded-[12px] border bg-[var(--surface)] p-3 text-left transition-colors hover:border-[color-mix(in_srgb,var(--accent)_45%,var(--line))] hover:bg-[var(--hover)] ${t.naked ? "border-[var(--bad)]" : "border-[var(--line)]"}`}>
-            <PayoffThumb legs={t.legs} className="shrink-0 rounded-[8px] bg-[var(--sunken)]" />
-            <span className="min-w-0">
-              <span className="flex flex-wrap items-center gap-1.5 text-[14px] font-semibold">
-                {t.name}
-                {t.naked && <span className="rounded-full bg-[var(--bad-soft)] px-2 py-0.5 text-[12px] font-semibold text-[var(--bad-ink)]">High risk</span>}
-              </span>
-              <span className="mt-0.5 line-clamp-2 block text-[12.5px] leading-snug text-[var(--ink-3)]">{t.hint}</span>
-            </span>
+            className={`flex min-w-0 flex-col items-center gap-1 rounded-[6px] border bg-[var(--surface)] p-2 text-center transition-colors hover:border-[var(--accent)] ${t.naked ? "border-[var(--bad)]" : "border-[var(--line)]"}`}>
+            <PayoffThumb legs={t.legs} className="!h-7 !w-14 shrink-0" />
+            <span className="text-[12px] font-medium leading-tight">{t.name}</span>
+            {t.naked && <Pill tone="bad">High risk</Pill>}
           </motion.button>
         ))}
         </AnimatePresence>
       </div>
       {filtered.length > LIMIT && (
-        <button onClick={() => setAll((v) => !v)} className="mt-3 h-9 w-full rounded-[8px] border border-[var(--line)] bg-[var(--surface)] text-[13.5px] font-medium transition-colors hover:bg-[var(--hover)]">
+        <button onClick={() => setAll((v) => !v)} className="mt-3 h-9 w-full rounded-[6px] border border-[var(--line)] bg-[var(--surface)] text-[13px] font-medium transition-colors hover:bg-[var(--hover)]">
           {all ? "Show fewer ideas" : `Show all ${filtered.length} ideas`}
         </button>
       )}
-      <p className="mt-2 text-[12.5px] text-[var(--ink-3)]">Pictures show the shape at expiry (green = profit, red = loss). Real numbers appear once the legs are priced.</p>
+      <p className="mt-2 text-[12px] text-[var(--ink-3)]">Pictures show the shape at expiry (green = profit, red = loss). Real numbers appear once the legs are priced.</p>
     </div>
   );
 }

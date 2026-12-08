@@ -15,29 +15,30 @@ export function Card({ children, className = "", bodyClassName = "", title, righ
       transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
       className={cn("card", className)}>
       {(title || right) && (
-        <header className="flex items-center gap-3 border-b border-[var(--line-soft)] px-5 py-4">
+        <header className="flex items-center gap-3 px-4 pt-3 pb-2">
           <div className="min-w-0">
-            <h2 className="text-[16px] font-semibold tracking-tight">{title}</h2>
-            {subtitle && <div className="text-[13px] text-[var(--ink-3)]">{subtitle}</div>}
+            <h2 className="text-[14px] font-semibold">{title}</h2>
+            {subtitle && <div className="text-[12.5px] text-[var(--ink-3)]">{subtitle}</div>}
           </div>
           {right && <div className="ml-auto flex shrink-0 items-center gap-2">{right}</div>}
         </header>
       )}
-      <div className={cn(bodyClassName.includes("p-0") ? "" : "p-5", bodyClassName)}>{children}</div>
+      <div className={cn(bodyClassName.includes("p-0") ? "" : (title || right) ? "px-4 pb-4" : "p-4", bodyClassName)}>{children}</div>
     </motion.section>
   );
 }
 
-type BtnKind = "primary" | "default" | "ghost" | "danger";
+type BtnKind = "primary" | "default" | "ghost" | "danger" | "outline";
 /** One button for the whole app: lit primary, quiet default/ghost, outlined danger. Optional icon + loading state. */
 export function Button({ children, onClick, kind = "default", size = "md", disabled, loading, icon, title, className = "", type = "button" }: {
   children?: ReactNode; onClick?: () => void; kind?: BtnKind; size?: "sm" | "md" | "lg"; disabled?: boolean; loading?: boolean;
   icon?: ReactNode; title?: string; className?: string; type?: "button" | "submit";
 }) {
-  const variant = kind === "default" ? "outline" : kind === "ghost" ? "ghost" : "default";
-  const sizes = { sm: "h-8 rounded-[8px] px-3 text-[13px]", md: "h-9 rounded-[8px] px-3.5 text-[13.5px]", lg: "h-11 rounded-[10px] px-5 text-[15px]" };
+  const variant = kind === "default" || kind === "outline" ? "outline" : kind === "ghost" ? "ghost" : "default";
+  const sizes = { sm: "h-8 rounded-[6px] px-3 text-[13px]", md: "h-9 rounded-[6px] px-4 text-[13.5px]", lg: "h-10 rounded-[6px] px-5 text-[14px]" };
   const looks: Record<BtnKind, string> = {
-    primary: "btn-primary hover:bg-transparent",
+    primary: "btn-primary",
+    outline: "border border-[var(--accent)] bg-[var(--surface)] text-[var(--accent)] shadow-none hover:bg-[var(--accent-soft)]",
     default: "border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] shadow-none hover:bg-[var(--hover)]",
     ghost: "text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]",
     danger: "border-[var(--bad)] text-[var(--bad-ink)] bg-transparent hover:bg-[var(--bad-fill)]",
@@ -83,13 +84,13 @@ export function Pill({ children, tone = "neutral", title }: { children: ReactNod
     warn: "bg-[color-mix(in_srgb,var(--warn)_14%,transparent)] text-[var(--warn-ink)]",
     accent: "bg-[var(--accent-soft)] text-[var(--accent)]",
   };
-  return <Badge variant="outline" title={title} className={cn("gap-1 rounded-full border-transparent px-2 py-0.5 text-[12px] font-semibold", tones[tone])}>{children}</Badge>;
+  return <Badge variant="outline" title={title} className={cn("gap-1 rounded-[4px] border-transparent px-1.5 py-0.5 text-[11.5px] font-semibold", tones[tone])}>{children}</Badge>;
 }
 
 export function Field({ label, hint, children, className = "" }: { label: string; hint?: string; children: ReactNode; className?: string }) {
   return (
     <label className={`flex flex-col gap-1 ${className}`}>
-      <span className="text-[13px] font-medium text-[var(--ink)]">{label}</span>
+      <span className="text-[12px] font-medium text-[var(--ink-2)]">{label}</span>
       {children}
       {hint && <span className="text-[12px] text-[var(--ink-3)]">{hint}</span>}
     </label>
@@ -101,11 +102,11 @@ export function NumberInput({ value, onChange, step = 1, min, max, prefix, suffi
   prefix?: string; suffix?: string; className?: string; allowEmpty?: boolean; placeholder?: string;
 }) {
   return (
-    <div className={cn("flex h-9 items-center overflow-hidden rounded-[8px] border border-[var(--line)] transition focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent)]/30", className)}>
-      {prefix && <span className="grid place-items-center self-stretch bg-[var(--sunken)] px-2.5 text-[13px] text-[var(--ink-3)]">{prefix}</span>}
+    <div className={cn("flex h-9 items-center overflow-hidden rounded-[6px] border border-[var(--line)] bg-[var(--surface)] transition focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent)]/30", className)}>
+      {prefix && <span className="pl-2.5 text-[13px] text-[var(--ink-3)]">{prefix}</span>}
       <input
         type="number" inputMode="decimal" step={step} min={min} max={max}
-        className="num h-full w-full border-0 bg-transparent px-2.5 text-sm outline-none focus-visible:outline-none"
+        className="num h-full w-full min-w-0 border-0 bg-transparent px-2.5 text-[13.5px] outline-none focus-visible:outline-none"
         value={value ?? ""}
         placeholder={placeholder ?? (allowEmpty ? "no limit" : undefined)}
         onChange={(e) => {
@@ -114,7 +115,7 @@ export function NumberInput({ value, onChange, step = 1, min, max, prefix, suffi
           else onChange(Number(v));
         }}
       />
-      {suffix && <span className="grid place-items-center self-stretch bg-[var(--sunken)] px-2.5 text-[13px] text-[var(--ink-3)]">{suffix}</span>}
+      {suffix && <span className="pr-2.5 text-[13px] text-[var(--ink-3)]">{suffix}</span>}
     </div>
   );
 }
@@ -127,14 +128,14 @@ export function Segmented<T extends string | number>({ options, value, onChange,
   const id = useId();
   return (
     <div role="radiogroup" style={cols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } : undefined}
-      className={cn("gap-0.5 rounded-[10px] bg-[var(--sunken)] p-[3px]", cols ? "grid w-full" : "inline-flex flex-wrap")}>
+      className={cn("gap-1", cols ? "grid w-full" : "inline-flex flex-wrap")}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <button key={String(o.value)} role="radio" aria-checked={on} title={o.title} onClick={() => onChange(o.value)}
-            className={cn("relative whitespace-nowrap rounded-[8px] font-medium transition-colors", size === "sm" ? "h-7 px-3 text-[12.5px]" : "h-8 px-3.5 text-[13px]",
-              on ? "font-semibold text-[var(--ink)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]")}>
-            {on && <motion.span layoutId={id} transition={spring} className="absolute inset-0 rounded-[8px] bg-[var(--surface)] shadow-[0_1px_2px_rgba(16,24,40,.08),0_0_0_1px_var(--line)]" />}
+            className={cn("relative whitespace-nowrap rounded-full font-medium transition-colors", size === "sm" ? "h-7 px-3 text-[12.5px]" : "h-8 px-3.5 text-[13px]",
+              on ? "text-[var(--accent-ink)]" : "text-[var(--ink-2)] hover:bg-[var(--hover)]")}>
+            {on && <motion.span layoutId={id} transition={spring} className="absolute inset-0 rounded-full bg-[var(--accent)]" />}
             <span className="relative">{o.label}</span>
           </button>
         );
@@ -147,8 +148,8 @@ export function Segmented<T extends string | number>({ options, value, onChange,
 export function Chip({ on, onClick, title, children, className = "", icon }: { on?: boolean; onClick?: () => void; title?: string; children: ReactNode; className?: string; icon?: ReactNode }) {
   return (
     <button type="button" aria-pressed={on} title={title} onClick={onClick}
-      className={cn("inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[8px] px-3 text-[13px] font-medium transition-colors",
-        on ? "border border-[color-mix(in_srgb,var(--accent)_40%,transparent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--hover)]", className)}>
+      className={cn("inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12.5px] font-medium transition-colors",
+        on ? "border border-transparent bg-[var(--accent)] text-[var(--accent-ink)]" : "border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--hover)]", className)}>
       {icon}
       {children}
     </button>
@@ -176,7 +177,7 @@ export function Stat({ label, value, sub, tone }: { label: string; value: ReactN
 }
 
 export function ErrorNote({ children }: { children: ReactNode }) {
-  return <div role="alert" className="rounded-lg border border-[var(--bad)] bg-[var(--bad-fill)] px-3 py-2 text-sm text-[var(--bad-ink)]">{children}</div>;
+  return <div role="alert" className="rounded-[6px] border border-[var(--bad)] bg-[var(--bad-fill)] px-3 py-2 text-sm text-[var(--bad-ink)]">{children}</div>;
 }
 
 export function Spinner() {
@@ -188,7 +189,7 @@ export function EmptyState({ icon, title, children, action, className = "" }: { 
   return (
     <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       className={`card hero-bg flex flex-col items-center justify-center gap-3 px-6 py-14 text-center ${className}`}>
-      <div className="brand-gradient flex h-14 w-14 items-center justify-center rounded-md text-2xl text-white shadow-lg shadow-blue-900/20">{icon}</div>
+      <div className="brand-gradient flex h-14 w-14 items-center justify-center rounded-[6px] text-2xl text-white">{icon}</div>
       <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
       {children && <p className="max-w-xl text-base leading-relaxed text-[var(--ink-2)]">{children}</p>}
       {action && <div className="mt-2 flex flex-wrap justify-center gap-2">{action}</div>}
@@ -226,10 +227,10 @@ export function CountUp({ value, format = (n: number) => Math.round(n).toLocaleS
 /** Consistent page title block: title, one-line purpose, optional right-hand actions. */
 export function PageHeader({ title, hint, actions }: { title: string; hint?: string; icon?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-5 flex flex-wrap items-end gap-3">
+    <div className="mb-4 flex flex-wrap items-end gap-3">
       <div className="min-w-0">
-        <h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>
-        {hint && <p className="text-[14px] text-[var(--ink-3)]">{hint}</p>}
+        <h1 className="text-[18px] font-semibold">{title}</h1>
+        {hint && <p className="text-[13px] text-[var(--ink-3)]">{hint}</p>}
       </div>
       {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
     </div>
@@ -245,9 +246,9 @@ export function Kbd({ children }: { children: ReactNode }) {
 export function KpiTile({ label, value, sub, tone, className = "" }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "good" | "bad"; className?: string }) {
   const color = tone === "good" ? "text-[var(--good-ink)]" : tone === "bad" ? "text-[var(--bad-ink)]" : "";
   return (
-    <div className={cn("px-5 py-4", className)}>
-      <div className="text-[12.5px] text-[var(--ink-3)]">{label}</div>
-      <div className={cn("num mt-1 text-[20px] font-semibold tracking-tight", color)}>{value}</div>
+    <div className={cn("px-4 py-3", className)}>
+      <div className="text-[13px] text-[var(--ink-3)]">{label}</div>
+      <div className={cn("num mt-0.5 text-[13px] font-semibold", color)}>{value}</div>
       {sub && <div className="mt-0.5 text-[12px] text-[var(--ink-3)]">{sub}</div>}
     </div>
   );
@@ -257,10 +258,36 @@ const STRIP_COLS: Record<number, string> = { 1: "md:grid-cols-1", 2: "md:grid-co
 /** One bordered row of KPI cells separated by hairlines. */
 export function KpiStrip({ items }: { items: { label: string; value: ReactNode; sub?: ReactNode; tone?: "good" | "bad" }[] }) {
   return (
-    <div className={cn("grid grid-cols-2 overflow-hidden rounded-[16px] border border-[var(--line)] bg-[var(--surface)]", STRIP_COLS[items.length] ?? "md:grid-cols-4")}>
+    <div className={cn("grid grid-cols-2 overflow-hidden rounded-[6px] border border-[var(--line)] bg-[var(--surface)]", STRIP_COLS[items.length] ?? "md:grid-cols-4")}>
       {items.map((it, i) => (
         <KpiTile key={i} {...it} className="border-r border-[var(--line-soft)] last:border-r-0" />
       ))}
+    </div>
+  );
+}
+
+/** Square buy/sell letter badge for leg rows. */
+export function SideBadge({ buy }: { buy: boolean }) {
+  return (
+    <span title={buy ? "Buy" : "Sell"} className={cn("inline-grid size-5 shrink-0 place-items-center rounded-[4px] text-[11px] font-bold leading-none",
+      buy ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--bad-soft)] text-[var(--bad-ink)]")}>{buy ? "B" : "S"}</span>
+  );
+}
+
+const GRID_COLS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4", 5: "grid-cols-5", 6: "grid-cols-6" };
+/** Label / value rows in a grid (Sensibull-style stats block). */
+export function StatGrid({ items, cols = 3 }: { items: { label: ReactNode; value: ReactNode; tone?: "good" | "bad"; hint?: string }[]; cols?: number }) {
+  return (
+    <div className={cn("grid gap-x-8 gap-y-2.5", GRID_COLS[cols] ?? "grid-cols-3")}>
+      {items.map((it, i) => {
+        const color = it.tone === "good" ? "text-[var(--good-ink)]" : it.tone === "bad" ? "text-[var(--bad-ink)]" : "";
+        return (
+          <div key={i} className="flex items-baseline justify-between gap-3 text-[13px]" title={it.hint}>
+            <span className="text-[var(--ink-2)]">{it.label}{it.hint && <span aria-hidden className="ml-1 text-[11px] text-[var(--ink-3)]">ⓘ</span>}</span>
+            <span className={cn("num font-semibold", color)}>{it.value}</span>
+          </div>
+        );
+      })}
     </div>
   );
 }
