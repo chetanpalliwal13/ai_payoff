@@ -9,7 +9,7 @@ export default function ViewBar({ req, index, lotSize, busy, canRun, onEdit, onR
 }) {
   const chip = "num whitespace-nowrap rounded-lg border border-[var(--line)] px-3 py-1 t-small";
   return (
-    <div className="sticky top-[101px] z-10 flex items-center gap-2 rounded-xl border border-[var(--line)] bg-[var(--surface)]/95 px-3 py-2 backdrop-blur">
+    <div className="sticky top-[calc(var(--header-h,68px)+8px)] z-10 flex items-center gap-2 rounded-md border border-[var(--line)] bg-[var(--surface)]/95 px-3 py-2 backdrop-blur">
       <div className="no-scrollbar flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto sm:flex-wrap sm:overflow-visible">
         <span className={`${chip} !border-[var(--ink)] font-medium`}>{index} {pct(req.down_pct)} … {pct(req.up_pct)}</span>
         <span className={chip}>min profit {inr(req.target_profit)}</span>

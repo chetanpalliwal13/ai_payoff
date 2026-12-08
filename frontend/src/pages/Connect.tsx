@@ -74,7 +74,7 @@ export default function Connect() {
           {msg && <p className="text-sm text-[var(--good-ink)]">{msg}</p>}
           {err && <ErrorNote>{err}</ErrorNote>}
           {status && (
-            <div className="rounded-xl bg-[var(--surface-2)] p-4 text-sm">
+            <div className="rounded-md bg-[var(--surface-2)] p-4 text-sm">
               <div className="flex flex-wrap items-center gap-2"><b>{status.adapter.toUpperCase()}</b><DataBadge status={status.status} />{status.connected ? <Pill tone="good">● Connected</Pill> : <Pill tone="bad">○ Disconnected</Pill>}</div>
               <div className="num mt-1">NIFTY {lvl(status.spot)} · updated {ago(status.spot_updated_at)} · feed: {status.market_data_type ?? "—"}</div>
               <div className="mt-1 text-xs text-[var(--ink-2)]">{status.message}</div>
@@ -88,7 +88,7 @@ export default function Connect() {
           )}
           <div className="mt-auto grid gap-3 pt-2 sm:grid-cols-3">
             {([[<Lock key="l" className="size-4" />, "Read-only", "QuantDrift cannot place, change or cancel orders."], [<Tag key="t" className="size-4" />, "Honest labels", "Every price shows LIVE, DELAYED, MOCK or REPLAY."], [<Laptop key="p" className="size-4" />, "Stays local", "Prices come from your own TWS; nothing leaves your PC."]] as [ReactNode, string, string][]).map(([i, t, d]) => (
-              <div key={t} className="rounded-xl border border-[var(--line)] p-3">
+              <div key={t} className="rounded-md border border-[var(--line)] p-3">
                 <div className="mb-1 text-[var(--ink-2)]">{i}</div><div className="text-sm font-semibold">{t}</div><div className="text-xs text-[var(--ink-2)]">{d}</div>
               </div>
             ))}

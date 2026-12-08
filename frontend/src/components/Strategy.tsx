@@ -19,7 +19,7 @@ export function NakedWarning({ a }: { a: Analysis }) {
   if (!a.naked || !a.naked_safety) return null;
   const ns = a.naked_safety;
   return (
-    <div role="alert" className="rounded-xl border-2 border-[var(--bad)] bg-[var(--bad-fill)] p-4">
+    <div role="alert" className="rounded-md border-2 border-[var(--bad)] bg-[var(--bad-fill)] p-4">
       <div className="t-body mb-1 font-semibold text-[var(--bad-ink)]">⚠ HIGH RISK: uncovered (naked) short options</div>
       <p className="t-body mb-3">{ns.warning}</p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -178,7 +178,7 @@ function HedgeCard({ s, band, underlying, best, defaultOpen, onApply }: { s: Hed
   const scale = Math.max(before, after, 1);
   const buy = s.add_leg.lots > 0;
   const metric = (label: string, b: string, a: string, better: boolean | null) => (
-    <div className="rounded-xl bg-[var(--surface-2)] px-3.5 py-3">
+    <div className="rounded-md bg-[var(--surface-2)] px-3.5 py-3">
       <div className="text-xs text-[var(--ink-2)]">{label}</div>
       <div className="num mt-1 flex items-baseline gap-2">
         {b && <><span className="text-[13px] text-[var(--ink-2)] line-through decoration-[var(--axis)]">{b}</span>
@@ -189,9 +189,9 @@ function HedgeCard({ s, band, underlying, best, defaultOpen, onApply }: { s: Hed
   );
   const ml = (m: HedgeSug["before"]) => (m.max_loss_unlimited ? "Unlimited" : inr(m.max_loss));
   return (
-    <div className={`rounded-2xl border transition-colors ${open ? "border-[var(--accent)] bg-[var(--surface)] shadow-[0_14px_32px_-22px_color-mix(in_srgb,var(--accent)_60%,transparent)]" : "border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-2)]"}`}>
+    <div className={`rounded-md border transition-colors ${open ? "border-[var(--accent)] bg-[var(--surface)] shadow-[0_14px_32px_-22px_color-mix(in_srgb,var(--accent)_60%,transparent)]" : "border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-2)]"}`}>
       <div className="flex flex-col gap-2.5 p-3.5">
-        <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-w-0 items-center gap-3 rounded-xl text-left">
+        <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-w-0 items-center gap-3 rounded-md text-left">
           <span className={`grid size-8 shrink-0 place-items-center rounded-lg text-xs font-semibold ${up ? "bg-[var(--good-fill)] text-[var(--good-ink)]" : "bg-[var(--bad-fill)] text-[var(--bad-ink)]"}`} aria-hidden>{up ? "▲" : "▼"}</span>
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-2">
@@ -232,7 +232,7 @@ function HedgeCard({ s, band, underlying, best, defaultOpen, onApply }: { s: Hed
                 {metric("Max loss at expiry", ml(s.before), ml(s.after), s.after.max_loss_unlimited ? false : s.before.max_loss_unlimited ? true : Math.abs(s.after.max_loss ?? 0) <= Math.abs(s.before.max_loss ?? 0))}
                 {metric("Loss avoided", "", inr(s.stress_loss_reduced_by), true)}
               </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-xl bg-[var(--surface-2)] px-3.5 py-2.5 text-[13px]">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md bg-[var(--surface-2)] px-3.5 py-2.5 text-[13px]">
                 <span className={`inline-flex h-6 items-center rounded-md px-2 text-xs font-semibold ${buy ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--bad-fill)] text-[var(--bad-ink)]"}`}>{buy ? "Buy" : "Sell"} {Math.abs(s.add_leg.lots)} lot{Math.abs(s.add_leg.lots) > 1 ? "s" : ""}</span>
                 <span className="num font-medium">{s.add_leg.strike} {s.add_leg.right}E</span>
                 <span className="num text-[var(--ink-2)]">{s.add_leg.expiry}</span>
@@ -266,14 +266,14 @@ export function HedgePanel({ a, onApply }: { a: Analysis; onApply?: (leg: HedgeL
           return (
             <section key={side} className="flex flex-col gap-2.5" aria-label={label}>
               <h5 className="t-label text-[var(--ink-2)]">{label}</h5>
-              {list.length === 0 && <p className="rounded-2xl border border-dashed border-[var(--line)] p-4 text-[13px] text-[var(--ink-2)]">No {side === "upside" ? "bullish" : "bearish"} hedge needed.</p>}
+              {list.length === 0 && <p className="rounded-md border border-dashed border-[var(--line)] p-4 text-[13px] text-[var(--ink-2)]">No {side === "upside" ? "bullish" : "bearish"} hedge needed.</p>}
               {list.map((s) => <HedgeCard key={s.title} s={s} band={h.band_pct} underlying={u} best={sorted.length > 1 && s === sorted[0]} defaultOpen={s === sorted[0]} onApply={onApply} />)}
             </section>
           );
         })}
       </div>
       {h.rules.length > 0 && (
-        <details className="rounded-xl bg-[var(--surface-2)] px-3.5 py-2.5 text-[13px] text-[var(--ink-2)]">
+        <details className="rounded-md bg-[var(--surface-2)] px-3.5 py-2.5 text-[13px] text-[var(--ink-2)]">
           <summary className="cursor-pointer font-medium text-[var(--ink)]">How these hedges are chosen</summary>
           <ul className="mt-2 list-disc space-y-1 pl-5">{h.rules.map((r, i) => <li key={i}>{r}</li>)}</ul>
         </details>
@@ -335,7 +335,7 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
         onClick={collapsible ? toggle : undefined} role={collapsible ? "button" : undefined} aria-expanded={collapsible ? open : undefined} tabIndex={collapsible ? 0 : undefined}
         onKeyDown={collapsible ? (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); toggle(); } } : undefined}>
         {rank !== undefined && (
-          <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-2xl text-2xl font-bold text-white shadow-md ${naked ? "bg-[var(--bad)]" : "brand-gradient"}`}>#{rank}</div>
+          <div className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-md text-2xl font-bold text-white shadow-md ${naked ? "bg-[var(--bad)]" : "brand-gradient"}`}>#{rank}</div>
         )}
         <div className="min-w-0 flex-1">
           {title && <div className="t-label">{best && <span className="t-caption mr-2 rounded-lg border border-[var(--good)] px-1.5 py-0.5 font-medium normal-case !text-[var(--good-ink)]">Best on risk</span>}{title}</div>}

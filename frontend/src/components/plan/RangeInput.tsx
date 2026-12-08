@@ -12,7 +12,7 @@ const r3 = (n: number) => Math.round(n * 1000) / 1000;
 export const CONTROL = "!h-10 !rounded-lg [&_input]:text-[15px] [&_input]:font-medium";
 
 /** ONE place for the selected look of every pill / chip / segment (retarget to --brand later). Unselected = borderless, ink text, hover tint. */
-export const selectedCls = "bg-[var(--accent)] text-[var(--accent-ink)] shadow-sm";
+export const selectedCls = "bg-[var(--accent)] text-[var(--accent-ink)]";
 export const idleCls = "text-[var(--ink)] hover:bg-[var(--surface-2)]";
 
 /** Joined segmented control: one recessed track, the selected option is a raised segment. */
@@ -22,14 +22,14 @@ export function Seg<T extends string | number>({ options, value, onChange, cols,
   const id = useId();
   return (
     <div role="radiogroup" aria-label={label} style={{ ["--cols" as string]: cols ?? options.length }}
-      className={cn("grid min-h-10 grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-1 rounded-[9px] bg-[var(--surface-2)] p-1", stackOnMobile && "max-sm:grid-cols-2", !cols && "w-fit")}>
+      className={cn("grid min-h-8 grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-1 rounded-md bg-[var(--surface-2)] p-0.5", stackOnMobile && "max-sm:grid-cols-2", !cols && "w-fit")}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <button key={String(o.value)} type="button" role="radio" aria-checked={on} title={o.title} onClick={() => onChange(o.value)}
-            className={cn("relative min-h-8 whitespace-nowrap rounded-lg px-3 py-1 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
+            className={cn("relative min-h-7 whitespace-nowrap rounded px-3 py-0.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
               on ? "text-[var(--accent-ink)]" : "text-[var(--ink)] hover:bg-[var(--line)]")}>
-            {on && <motion.span layoutId={id} transition={spring} className="absolute inset-0 rounded-lg bg-[var(--accent)] shadow-[0_2px_10px_-2px_var(--accent)]" />}
+            {on && <motion.span layoutId={id} transition={spring} className="absolute inset-0 rounded bg-[var(--accent)]" />}
             <span className="relative">{o.label}</span>
           </button>
         );

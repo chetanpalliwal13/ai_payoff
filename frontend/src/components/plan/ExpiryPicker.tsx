@@ -16,9 +16,9 @@ export const isMonthly = (iso: string) => {
 };
 const label = (iso: string) => { const d = new Date(iso + "T00:00:00"); return `${WD[d.getDay()]} ${d.getDate()} ${MON[d.getMonth()]}`; };
 
-/** Toggle chip: borderless, 8px radius, 32px; selected = solid (shared selectedCls). */
+/** Toggle chip: borderless, 4px radius, 28px; selected = solid (shared selectedCls). */
 export const chipCls = (on: boolean) => cn(
-  "inline-flex h-8 items-center whitespace-nowrap rounded-lg px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
+  "inline-flex h-7 items-center whitespace-nowrap rounded px-3 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
   on ? selectedCls : idleCls);
 
 type Preset = number | "all";
@@ -61,7 +61,7 @@ export default function ExpiryPicker({ expiries, chosen, setChosen, auto, setAut
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content align="start" sideOffset={6} collisionPadding={12}
-          className="z-50 w-[min(26rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] shadow-xl">
+          className="z-50 w-[min(26rem,calc(100vw-1.5rem))] overflow-hidden rounded-md border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] shadow-xl">
           <div className="flex items-center gap-2 border-b border-[var(--line)] p-2.5" role="group" aria-label="Quick picks">
             <span className="t-label shrink-0">Nearest</span>
             <div className="flex gap-1">

@@ -143,7 +143,7 @@ export default function StaticBuilder() {
         <div className={`mt-4 flex flex-wrap items-center gap-2 ${rows.length === 0 ? "hidden" : ""}`}>
           <span className="text-sm text-[var(--ink-2)]">Start from:</span>
           {TEMPLATES.map((t) => (
-            <button key={t.name} onClick={() => template(t.name)} title={t.hint} className="rounded-xl border border-[var(--line)] px-3 py-1 text-sm hover:bg-[var(--surface-2)]">{t.name}</button>
+            <button key={t.name} onClick={() => template(t.name)} title={t.hint} className="rounded-md border border-[var(--line)] px-3 py-1 text-sm hover:bg-[var(--surface-2)]">{t.name}</button>
           ))}
         </div>
 

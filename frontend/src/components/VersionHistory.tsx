@@ -42,7 +42,7 @@ export default function VersionHistory<S>({ items, currentId, onRestore, onClear
         </div>
       </div>
       {open && bestId !== null && pick && (
-        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl bg-[var(--good-fill)] px-3.5 py-3">
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-md bg-[var(--good-fill)] px-3.5 py-3">
           <span className="min-w-0 flex-1 text-[13px] leading-5"><b className="text-[var(--good-ink)]">Best step:</b> {items.find((v) => v.id === bestId)?.label} — {pick.reason}.</span>
           {bestId !== currentId && <Button size="sm" kind="primary" onClick={() => onRestore(bestId)}>Restore best</Button>}
         </div>
@@ -56,10 +56,10 @@ export default function VersionHistory<S>({ items, currentId, onRestore, onClear
             const isOpen = exp === v.id;
             const d = detail ? detail(v.state, prev ? prev.state : null) : null;
             return (
-              <li key={v.id} className={cn("rounded-xl border transition-colors", active ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--line)] hover:bg-[var(--surface-2)]")}>
+              <li key={v.id} className={cn("rounded-md border transition-colors", active ? "border-[var(--accent)] bg-[var(--accent-soft)]" : "border-[var(--line)] hover:bg-[var(--surface-2)]")}>
                 <div className="flex items-center gap-2 pr-2">
                   <button onClick={() => setExp(isOpen ? null : v.id)} aria-expanded={isOpen}
-                    className="flex min-w-0 flex-1 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left">
+                    className="flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-3 py-2.5 text-left">
                     <ChevronDown className={cn("size-4 shrink-0 text-[var(--ink-2)] transition-transform", isOpen ? "rotate-180" : "-rotate-90")} aria-hidden />
                     <span className="min-w-0 flex-1">
                       <span className="flex flex-wrap items-center gap-1.5">

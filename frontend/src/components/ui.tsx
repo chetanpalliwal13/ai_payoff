@@ -98,7 +98,7 @@ export function NumberInput({ value, onChange, step = 1, min, max, prefix, suffi
   prefix?: string; suffix?: string; className?: string; allowEmpty?: boolean; placeholder?: string;
 }) {
   return (
-    <div className={cn("flex h-11 items-center rounded-xl border border-[var(--line)] transition focus-within:border-[var(--ink)]", className)}>
+    <div className={cn("flex h-11 items-center rounded-md border border-[var(--line)] transition focus-within:border-[var(--ink)]", className)}>
       {prefix && <span className="pl-2 text-sm text-[var(--ink-2)]">{prefix}</span>}
       <input
         type="number" inputMode="decimal" step={step} min={min} max={max}
@@ -124,7 +124,7 @@ export function Segmented<T extends string | number>({ options, value, onChange,
   const id = useId();
   return (
     <div role="radiogroup" style={cols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } : undefined}
-      className={cn("gap-0.5 rounded-[9px] bg-[var(--surface-2)] p-0.5", cols ? "grid w-full" : "inline-flex flex-wrap")}>
+      className={cn("gap-0.5 rounded-md bg-[var(--surface-2)] p-0.5", cols ? "grid w-full" : "inline-flex flex-wrap")}>
       {options.map((o) => {
         const on = o.value === value;
         return (
@@ -185,7 +185,7 @@ export function EmptyState({ icon, title, children, action, className = "" }: { 
   return (
     <motion.section initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
       className={`card hero-bg flex flex-col items-center justify-center gap-3 px-6 py-14 text-center ${className}`}>
-      <div className="brand-gradient flex h-14 w-14 items-center justify-center rounded-2xl text-2xl text-white shadow-lg shadow-blue-900/20">{icon}</div>
+      <div className="brand-gradient flex h-14 w-14 items-center justify-center rounded-md text-2xl text-white shadow-lg shadow-blue-900/20">{icon}</div>
       <h2 className="text-2xl font-semibold tracking-tight">{title}</h2>
       {children && <p className="max-w-xl text-base leading-relaxed text-[var(--ink-2)]">{children}</p>}
       {action && <div className="mt-2 flex flex-wrap justify-center gap-2">{action}</div>}
@@ -197,7 +197,7 @@ export function EmptyState({ icon, title, children, action, className = "" }: { 
 export function FeatureTile({ icon, title, children }: { icon: ReactNode; title: string; children: ReactNode }) {
   return (
     <div className="card flex flex-col gap-1.5 p-5">
-      <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-xl text-[var(--accent)]">{icon}</div>
+      <div className="mb-1 flex h-10 w-10 items-center justify-center rounded-md bg-[var(--accent-soft)] text-xl text-[var(--accent)]">{icon}</div>
       <div className="text-base font-semibold">{title}</div>
       <div className="text-sm leading-relaxed text-[var(--ink-2)]">{children}</div>
     </div>
@@ -225,7 +225,7 @@ export function PageHeader({ title, hint, icon, actions }: { title: string; hint
   return (
     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
       <div className="flex items-center gap-3">
-        {icon && <span className="flex size-10 items-center justify-center rounded-xl bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[var(--accent)]/20 [&>svg]:size-5">{icon}</span>}
+        {icon && <span className="flex size-10 items-center justify-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[var(--accent)]/20 [&>svg]:size-5">{icon}</span>}
         <div>
           <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
           {hint && <p className="text-sm text-[var(--ink-2)]">{hint}</p>}
@@ -245,7 +245,7 @@ export function Kbd({ children }: { children: ReactNode }) {
 export function KpiTile({ label, value, sub, tone, className = "" }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "good" | "bad"; className?: string }) {
   const color = tone === "good" ? "text-[var(--good-ink)]" : tone === "bad" ? "text-[var(--bad-ink)]" : "";
   return (
-    <div className={cn("rounded-2xl bg-[var(--surface-2)] px-4 py-3.5", className)}>
+    <div className={cn("rounded-md bg-[var(--surface-2)] px-4 py-3.5", className)}>
       <div className="text-[13px] text-[var(--ink-2)]">{label}</div>
       <div className={cn("num mt-1 text-xl font-semibold tracking-tight", color)}>{value}</div>
       {sub && <div className="mt-0.5 text-xs text-[var(--ink-2)]">{sub}</div>}

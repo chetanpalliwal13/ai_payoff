@@ -66,7 +66,7 @@ function LiveSummary({ a, legs, busy, index }: { a: Analysis | null; legs: numbe
   );
   return (
     <div className="mb-3">
-      <div className="no-scrollbar flex items-center divide-x divide-[var(--line)] overflow-x-auto rounded-xl bg-[var(--surface-2)]">
+      <div className="no-scrollbar flex items-center divide-x divide-[var(--line)] overflow-x-auto rounded-md bg-[var(--surface-2)]">
         <div className="flex shrink-0 flex-col px-3 py-1.5 sm:px-4"><span className="text-xs text-[var(--ink-2)]">{index}</span><span className="text-[15px] font-semibold">{legs} leg{legs > 1 ? "s" : ""}</span></div>
         {a ? <>
           {item(a.net_premium >= 0 ? "Net credit" : "Net debit", inr(Math.abs(a.net_premium)), a.net_premium >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
@@ -114,7 +114,7 @@ function TipCard({ tip, a, base }: { tip: { k: number; r: Right; dir: 1 | -1; px
     );
   };
   return (
-    <div style={style} role="tooltip" className="rounded-2xl border border-[var(--line)] bg-[var(--surface)] p-3.5 shadow-[0_18px_48px_-12px_rgba(0,0,0,.35)]">
+    <div style={style} role="tooltip" className="rounded-md border border-[var(--line)] bg-[var(--surface)] p-3.5 shadow-[0_18px_48px_-12px_rgba(0,0,0,.35)]">
       <div className="mb-2 flex items-center justify-between gap-2">
         <span className={cn("inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-md px-2 text-xs font-semibold", tip.dir > 0 ? BUY_CLS : SELL_CLS)}>{act}</span>
         {tip.px !== null && <span className="num whitespace-nowrap text-xs text-[var(--ink-2)]">@ {tip.px.toFixed(2)}</span>}
@@ -405,7 +405,7 @@ export default function Builder() {
           {chain?.notes.map((n, i) => <p key={i} className="t-caption mb-1">{n}</p>)}
           <p className="t-caption mb-3">Click a <b className="text-[var(--bad-ink)]">bid</b> to sell 1 lot or an <b className="text-[var(--accent)]">ask</b> to buy 1 lot. Click again to add lots (max {maxLots} per strike) or the other side to reduce.</p>
           <div className="relative h-[640px] min-h-[420px] xl:h-[calc(100vh-var(--header-h,68px)-330px)] xl:min-h-[460px]">
-          <div ref={chainBox} className="absolute inset-0 overflow-auto rounded-xl border border-[var(--line)]">
+          <div ref={chainBox} className="absolute inset-0 overflow-auto rounded-md border border-[var(--line)]">
             <table className="w-full text-sm" aria-label={`${index} option chain`}>
               <thead className="t-caption sticky top-0 z-10 bg-[var(--surface)] shadow-[0_1px_0_var(--line)]">
                 <tr><th colSpan={5} className="t-label py-2 text-center">Calls</th><th /><th colSpan={5} className="t-label py-2 text-center">Puts</th></tr>
@@ -463,7 +463,7 @@ export default function Builder() {
           <Button size="sm" kind="ghost" onClick={() => setLegs([])} disabled={!legs.length}>Clear</Button>
         </div>}>
           {saveOpen && (
-            <form onSubmit={(e) => { e.preventDefault(); void doSave(); }} className="mb-3 flex flex-wrap items-center gap-2 rounded-xl bg-[var(--accent-soft)] p-2.5">
+            <form onSubmit={(e) => { e.preventDefault(); void doSave(); }} className="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-[var(--accent-soft)] p-2.5">
               <input autoFocus value={saveName} onChange={(e) => setSaveName(e.target.value)} aria-label="Strategy name" placeholder="Name this strategy"
                 onKeyDown={(e) => { if (e.key === "Escape") setSaveOpen(false); }}
                 className="h-9 min-w-[10rem] flex-1 rounded-lg bg-[var(--surface)] px-3 text-sm" />
@@ -520,7 +520,7 @@ export default function Builder() {
             : okAt && analysis ? <div className="t-caption mt-3 !text-[var(--good-ink)]">✓ All sections are up to date for the legs above ({new Date(okAt).toLocaleTimeString("en-IN")}){manual.length ? ` · ${manual.length} manual change${manual.length > 1 ? "s" : ""}` : ""}</div> : null}
           {err && <div className="mt-2"><ErrorNote>{err}</ErrorNote></div>}
           {analysis && (
-            <dl className="num mt-4 grid grid-cols-3 divide-x divide-[var(--line)] rounded-xl bg-[var(--surface-2)]">
+            <dl className="num mt-4 grid grid-cols-3 divide-x divide-[var(--line)] rounded-md bg-[var(--surface-2)]">
               <div className="px-4 py-3"><dt className="t-caption">{analysis.net_premium >= 0 ? "Net credit" : "Net debit"}</dt><dd className={cn("t-title", analysis.net_premium >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{inr(Math.abs(analysis.net_premium))}</dd></div>
               <div className="px-4 py-3"><dt className="t-caption">Min profit in range</dt><dd className={cn("t-title", analysis.min_profit_in_range >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{inr(analysis.min_profit_in_range, { sign: true })}</dd></div>
               <div className="px-4 py-3"><dt className="t-caption">Max loss</dt><dd className="t-title text-[var(--bad-ink)]">{analysis.max_loss_unlimited || analysis.max_loss === null ? "Unlimited" : inr(-Math.abs(analysis.max_loss))}</dd></div>

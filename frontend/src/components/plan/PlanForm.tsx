@@ -81,16 +81,16 @@ function RangeTrack({ spot, down, up, code, onChange }: { spot: number | null; d
   const lo = spot ? spot * (1 + down / 100) : null, hi = spot ? spot * (1 + up / 100) : null;
   return (
     <div className="flex flex-col gap-3">
-      <div ref={ref} aria-hidden className="relative h-16 cursor-ew-resize touch-none select-none rounded-2xl bg-[var(--surface-2)]"
+      <div ref={ref} aria-hidden className="relative h-16 cursor-ew-resize touch-none select-none rounded-md bg-[var(--surface-2)]"
         onPointerDown={(e) => { const p = at(e.clientX); drag.current = Math.abs(p - down) <= Math.abs(p - up) ? "d" : "u"; e.currentTarget.setPointerCapture(e.pointerId); apply(p); }}
         onPointerMove={(e) => { if (drag.current) apply(at(e.clientX)); }}
         onPointerUp={() => { drag.current = null; }}>
         {[-6, -4, -2, 2, 4, 6].map((t) => <span key={t} className="absolute bottom-0 h-2.5 w-px bg-[var(--axis)]" style={{ left: `${pos(t)}%` }} />)}
-        <div className="absolute inset-y-2 rounded-xl bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]" style={{ left: `${pos(down)}%`, width: `${Math.max(pos(up) - pos(down), 0)}%` }} />
+        <div className="absolute inset-y-2 rounded-md bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]" style={{ left: `${pos(down)}%`, width: `${Math.max(pos(up) - pos(down), 0)}%` }} />
         {[down, up].map((v, k) => <span key={k} className="absolute inset-y-3.5 w-1.5 -translate-x-1/2 rounded-full bg-[var(--accent)] shadow-[0_0_0_4px_var(--surface-2)]" style={{ left: `${pos(v)}%` }} />)}
         <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-[var(--ink)]" style={{ left: `${pos(0)}%` }} />
       </div>
-      <div className="num grid grid-cols-3 items-start gap-2 rounded-xl bg-[var(--surface-2)] px-4 py-3">
+      <div className="num grid grid-cols-3 items-start gap-2 rounded-md bg-[var(--surface-2)] px-4 py-3">
         {([
           ["Low", lo, down, "text-left"],
           [`${code} now`, spot, null, "text-center"],

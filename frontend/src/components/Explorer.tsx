@@ -121,8 +121,8 @@ export default function Explorer({ legs, reference, range, compact, lotSize, her
   const expAt = curve ? interp(curve.x, curve.expiry, level) : null;
   const mtmAt = curve?.mtm ? interp(curve.x, curve.mtm, level) : null;
 
-  const tile = "flex flex-col gap-0.5 rounded-xl bg-[var(--surface-2)] px-4 py-3";
-  const pnlTile = `flex flex-col gap-0.5 rounded-xl px-4 py-3 ${expAt === null ? "bg-[var(--surface-2)]" : expAt < 0 ? "bg-[linear-gradient(135deg,var(--bad-fill),transparent_80%)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--bad)_28%,transparent)]" : "bg-[linear-gradient(135deg,var(--good-fill),transparent_80%)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--good)_30%,transparent)]"}`;
+  const tile = "flex flex-col gap-0.5 rounded-md bg-[var(--surface-2)] px-4 py-3";
+  const pnlTile = `flex flex-col gap-0.5 rounded-md px-4 py-3 ${expAt === null ? "bg-[var(--surface-2)]" : expAt < 0 ? "bg-[linear-gradient(135deg,var(--bad-fill),transparent_80%)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--bad)_28%,transparent)]" : "bg-[linear-gradient(135deg,var(--good-fill),transparent_80%)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--good)_30%,transparent)]"}`;
   const cap = "t-label";
   const tone = (v: number | null) => (v !== null && v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]");
   const step = (d: number) => setMovePct((m) => Math.max(-15, Math.min(15, snapPct(m + d))));
@@ -195,7 +195,7 @@ export default function Explorer({ legs, reference, range, compact, lotSize, her
       </div>
 
       {/* move the marker: slider, one-tap levels, exact entry */}
-      <div className={hero ? "flex flex-col gap-3 border-t border-[var(--line)] pt-4" : "flex flex-col gap-3 rounded-xl bg-[var(--surface-2)] p-4"}>
+      <div className={hero ? "flex flex-col gap-3 border-t border-[var(--line)] pt-4" : "flex flex-col gap-3 rounded-md bg-[var(--surface-2)] p-4"}>
         <div className="flex items-center gap-3">
           <span className="num t-caption w-16 text-right">{lvl(center * 0.85)}</span>
           <input aria-label={`${u} move`} type="range" min={-15} max={15} step={0.25} value={movePct}

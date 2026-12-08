@@ -53,7 +53,7 @@ export default function IndexPicker({ indices, quotes, value, onChange }: { indi
       </PopoverPrimitive.Trigger>
       <PopoverPrimitive.Portal>
         <PopoverPrimitive.Content align="start" sideOffset={6} collisionPadding={12}
-          className="z-50 w-[min(26rem,calc(100vw-1.5rem))] overflow-hidden rounded-xl border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] shadow-xl">
+          className="z-50 w-[min(26rem,calc(100vw-1.5rem))] overflow-hidden rounded-md border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] shadow-xl">
           <Command className="!rounded-none !bg-transparent" filter={(v, s) => (v.toLowerCase().includes(s.toLowerCase()) ? 1 : 0)}>
             <CommandInput placeholder="Search indexes…" />
             <CommandList className="max-h-80">

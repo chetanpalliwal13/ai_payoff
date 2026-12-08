@@ -34,7 +34,7 @@ export default function ManualLegForm({ expiries, defaultExpiry, defaultStrike, 
   };
 
   return (
-    <div className="mt-4 rounded-xl bg-[var(--surface-2)] p-4">
+    <div className="mt-4 rounded-md bg-[var(--surface-2)] p-4">
       <div className="t-title mb-3">Add your own leg</div>
       <div className="flex flex-wrap items-end gap-2">
         <button onClick={() => setSide((s) => (s === 1 ? -1 : 1))} title="Flip buy / sell"
