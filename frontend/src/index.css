@@ -54,9 +54,9 @@
   --grid: #262c36;
   --line-soft: #262c36;
   --shadow-pop: 0 8px 24px -8px rgba(0,0,0,.6), 0 0 0 1px var(--line);
-  --accent: #5a73ff;
+  --accent: #6b82ff;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(77, 101, 245, 0.16);
+  --accent-soft: rgba(107, 130, 255, 0.16);
   --glow-1: transparent;
   --glow-2: transparent;
   --series-1: #4b97f5;

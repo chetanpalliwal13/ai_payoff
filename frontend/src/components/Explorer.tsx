@@ -50,6 +50,14 @@ export default function Explorer({ legs, reference, range, compact, lotSize, her
 
   useEffect(() => { setCenter(reference); setMovePct(0); }, [reference, legsKey]);
 
+  // Open zoomed to the breakeven span (about 1.5x the farthest breakeven) instead of the full +/-15% window.
+  const beKey = curve?.breakevens.join(",") ?? "";
+  useEffect(() => {
+    if (!curve?.breakevens.length) { setZoom(15); return; }
+    const far = Math.max(...curve.breakevens.map((b) => Math.abs(b / reference - 1) * 100));
+    setZoom(ZOOMS.slice().reverse().find((z) => z >= far * 1.5) ?? 15);
+  }, [legsKey, beKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
   useEffect(() => {
     if (!legs.length) return;
     let cancel = false;

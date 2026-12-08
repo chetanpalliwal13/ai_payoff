@@ -98,7 +98,7 @@ export function NumberInput({ value, onChange, step = 1, min, max, prefix, suffi
   prefix?: string; suffix?: string; className?: string; allowEmpty?: boolean; placeholder?: string;
 }) {
   return (
-    <div className={cn("flex h-11 items-center rounded-md border border-[var(--line)] transition focus-within:border-[var(--ink)]", className)}>
+    <div className={cn("flex h-9 items-center rounded-md border border-[var(--line)] transition focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent)]/30", className)}>
       {prefix && <span className="pl-2 text-sm text-[var(--ink-2)]">{prefix}</span>}
       <input
         type="number" inputMode="decimal" step={step} min={min} max={max}
@@ -129,9 +129,9 @@ export function Segmented<T extends string | number>({ options, value, onChange,
         const on = o.value === value;
         return (
           <button key={String(o.value)} role="radio" aria-checked={on} title={o.title} onClick={() => onChange(o.value)}
-            className={cn("relative whitespace-nowrap rounded-lg font-medium transition-colors", size === "sm" ? "h-8 px-3 text-[13px]" : "h-9 px-4 text-sm",
+            className={cn("relative whitespace-nowrap rounded font-medium transition-colors", size === "sm" ? "h-7 px-3 text-[12px]" : "h-8 px-4 text-[13px]",
               on ? "text-[var(--accent-ink)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]")}>
-            {on && <motion.span layoutId={id} transition={spring} className="absolute inset-0 rounded-lg bg-[var(--accent)] shadow-[0_2px_10px_-2px_var(--accent)]" />}
+            {on && <motion.span layoutId={id} transition={spring} className="absolute inset-0 rounded bg-[var(--accent)]" />}
             <span className="relative">{o.label}</span>
           </button>
         );
@@ -144,8 +144,8 @@ export function Segmented<T extends string | number>({ options, value, onChange,
 export function Chip({ on, onClick, title, children, className = "", icon }: { on?: boolean; onClick?: () => void; title?: string; children: ReactNode; className?: string; icon?: ReactNode }) {
   return (
     <button type="button" aria-pressed={on} title={title} onClick={onClick}
-      className={cn("inline-flex h-9 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-all active:scale-[0.97]",
-        on ? "bg-[var(--accent-soft)] text-[var(--accent)] shadow-[0_0_0_1.5px_var(--accent)]" : "bg-[var(--surface)] text-[var(--ink)] shadow-[0_0_0_1px_var(--line),0_1px_2px_rgba(16,24,40,.05)] hover:bg-[var(--surface-2)]", className)}>
+      className={cn("inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded px-3 text-[12px] font-medium transition-colors",
+        on ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-2)]", className)}>
       {icon}
       {children}
     </button>

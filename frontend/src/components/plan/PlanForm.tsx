@@ -81,13 +81,23 @@ function RangeTrack({ spot, down, up, code, onChange }: { spot: number | null; d
   const lo = spot ? spot * (1 + down / 100) : null, hi = spot ? spot * (1 + up / 100) : null;
   return (
     <div className="flex flex-col gap-3">
-      <div ref={ref} aria-hidden className="relative h-16 cursor-ew-resize touch-none select-none rounded-md bg-[var(--surface-2)]"
+      <div ref={ref} role="group" aria-label="Price range ruler" className="relative h-16 cursor-ew-resize touch-none select-none rounded-md bg-[var(--surface-2)]"
         onPointerDown={(e) => { const p = at(e.clientX); drag.current = Math.abs(p - down) <= Math.abs(p - up) ? "d" : "u"; e.currentTarget.setPointerCapture(e.pointerId); apply(p); }}
         onPointerMove={(e) => { if (drag.current) apply(at(e.clientX)); }}
         onPointerUp={() => { drag.current = null; }}>
         {[-6, -4, -2, 2, 4, 6].map((t) => <span key={t} className="absolute bottom-0 h-2.5 w-px bg-[var(--axis)]" style={{ left: `${pos(t)}%` }} />)}
         <div className="absolute inset-y-2 rounded-md bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]" style={{ left: `${pos(down)}%`, width: `${Math.max(pos(up) - pos(down), 0)}%` }} />
-        {[down, up].map((v, k) => <span key={k} className="absolute inset-y-3.5 w-1.5 -translate-x-1/2 rounded-full bg-[var(--accent)] shadow-[0_0_0_4px_var(--surface-2)]" style={{ left: `${pos(v)}%` }} />)}
+        {[down, up].map((v, k) => (
+          <span key={k} role="slider" tabIndex={0} aria-label={k === 0 ? "Range down, percent" : "Range up, percent"} aria-valuemin={k === 0 ? -span : 0} aria-valuemax={k === 0 ? 0 : span} aria-valuenow={v} aria-valuetext={pct(v)}
+            onPointerDown={(e) => e.stopPropagation()}
+            onKeyDown={(e) => {
+              const d = e.key === "ArrowRight" || e.key === "ArrowUp" ? 0.25 : e.key === "ArrowLeft" || e.key === "ArrowDown" ? -0.25 : 0;
+              if (!d) return;
+              e.preventDefault(); e.stopPropagation();
+              if (k === 0) onChange(Math.min(0, clamp(down + d)), up); else onChange(down, Math.max(0, clamp(up + d)));
+            }}
+            className="absolute inset-y-3.5 w-1.5 -translate-x-1/2 rounded-full bg-[var(--accent)] shadow-[0_0_0_4px_var(--surface-2)] outline-none focus-visible:ring-2 focus-visible:ring-[var(--ink)]" style={{ left: `${pos(v)}%` }} />
+        ))}
         <div className="absolute inset-y-0 w-0.5 -translate-x-1/2 bg-[var(--ink)]" style={{ left: `${pos(0)}%` }} />
       </div>
       <div className="num grid grid-cols-3 items-start gap-2 rounded-md bg-[var(--surface-2)] px-4 py-3">
