@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { inr, inrShort, lvl, pct } from "../lib/format";
 import { interp } from "../lib/interp";
+import { useUnderlying } from "../lib/underlying";
 
 export interface Series {
   name: string;
@@ -56,6 +57,7 @@ function withCrossings(x: number[], y: number[]) {
 }
 
 export default function PayoffChart({ series, reference, range, sigma, breakevens = [], marker, domain, onPick, height = 340, label = "Payoff chart" }: Props) {
+  const u = useUnderlying();
   const wrap = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(800);
   const [hover, setHover] = useState<number | null>(null);
@@ -114,7 +116,7 @@ export default function PayoffChart({ series, reference, range, sigma, breakeven
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [primary, x0, x1, w, yDomain, height]);
 
-  const xt = niceTicks(x0, x1, Math.max(3, Math.floor(iw / 110)));
+  const xt = niceTicks(x0, x1, Math.max(5, Math.floor(iw / 80)));
   const yt = niceTicks(yDomain[0], yDomain[1], 5);
   const hoverY = hover !== null ? interp(primary.x, primary.y, hover) : null;
   const markerY = marker != null ? interp(primary.x, primary.y, marker) : null;
@@ -219,7 +221,7 @@ export default function PayoffChart({ series, reference, range, sigma, breakeven
           className="pointer-events-none absolute z-10 t-small rounded-lg border border-[var(--line)] bg-[var(--surface)] px-3 py-2 shadow-lg"
           style={{ left: Math.min(sx(hover) + 12, w - 200), top: M.t + 4 }}
         >
-          <div className="num font-semibold">NIFTY {lvl(hover)} <span className="muted">({pct((hover / reference - 1) * 100)})</span></div>
+          <div className="num font-semibold">{u} {lvl(hover)} <span className="muted">({pct((hover / reference - 1) * 100)})</span></div>
           {series.filter((s) => !s.faint).map((s) => (
             <div key={s.name} className="num flex items-center gap-2">
               <span className="inline-block h-0.5 w-3" style={{ background: s.color }} />

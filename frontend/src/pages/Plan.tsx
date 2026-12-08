@@ -165,7 +165,7 @@ export default function Plan() {
       </div>
       {view === "cards" || busy ? (
         <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))" }}>
-          {busy && Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-[19.5rem] rounded-xl" />)}
+          {busy && Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-[19.5rem] rounded-md" />)}
           {!busy && res?.slots.filter((sl) => sl.strategy).map((sl) => {
             const c = currentOf(sl.rank);
             return <Reveal key={sl.rank} i={sl.rank - 1} className={`h-full ${sl.rank === bestRank ? "order-first col-span-full" : ""}`}><StrategyCard featured={sl.rank === bestRank} rank={sl.rank} a={c ? c.lst[c.idx] : null} title={sl.title} emptyReason={sl.empty_reason}

@@ -16,7 +16,7 @@ export default function PlanSidePanel({ index, spot, feed, expiries, examples, d
   const [help, setHelp] = useState(false);
   const row = "flex items-center justify-between gap-3 py-2.5 t-small";
   return (
-    <aside className="flex flex-col gap-6 lg:sticky lg:top-[68px]">
+    <aside className="flex flex-col gap-6 lg:sticky lg:top-[calc(var(--header-h,68px)+8px)]">
       <section className="card p-5">
         <Label>Market now</Label>
         <dl className="divide-y divide-[var(--line)]">

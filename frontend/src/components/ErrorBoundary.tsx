@@ -11,7 +11,7 @@ export default class ErrorBoundary extends Component<{ children: ReactNode; onRe
         <div className="mb-1 text-lg font-semibold text-[var(--bad-ink)]">This screen hit an error</div>
         <p className="mb-3 text-sm">Please send this message to get it fixed:</p>
         <pre className="mb-3 overflow-auto rounded-lg bg-[var(--surface-2)] p-3 text-xs">{String(this.state.err.stack ?? this.state.err.message)}</pre>
-        <button className="rounded-xl border border-[var(--line)] px-3 py-1.5 text-sm" onClick={() => { this.setState({ err: null }); this.props.onReset?.(); }}>Try again</button>
+        <button className="rounded-md border border-[var(--line)] px-3 py-1.5 text-sm" onClick={() => { this.setState({ err: null }); this.props.onReset?.(); }}>Try again</button>
       </div>
     );
   }

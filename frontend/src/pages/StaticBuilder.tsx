@@ -143,7 +143,7 @@ export default function StaticBuilder() {
         <div className={`mt-4 flex flex-wrap items-center gap-2 ${rows.length === 0 ? "hidden" : ""}`}>
           <span className="text-sm text-[var(--ink-2)]">Start from:</span>
           {TEMPLATES.map((t) => (
-            <button key={t.name} onClick={() => template(t.name)} title={t.hint} className="rounded-xl border border-[var(--line)] px-3 py-1 text-sm hover:bg-[var(--surface-2)]">{t.name}</button>
+            <button key={t.name} onClick={() => template(t.name)} title={t.hint} className="rounded border border-[var(--line)] px-3 py-1 text-[12px] hover:bg-[var(--surface-2)]">{t.name}</button>
           ))}
         </div>
 
@@ -167,22 +167,22 @@ export default function StaticBuilder() {
                   <td>
                     {r.manual && <span className="mb-1 block w-fit rounded-md border border-[var(--warn)] px-1.5 py-0.5 text-xs font-bold text-[var(--warn-ink)]" title="Added or changed by you">MANUAL</span>}
                     <button onClick={() => update(r.id, { side: r.side === "BUY" ? "SELL" : "BUY" })}
-                      className={`w-16 rounded-lg px-2 py-1 text-sm font-bold ${r.side === "BUY" ? "brand-gradient text-white" : "bg-[var(--ink)] text-[var(--surface)]"}`}>{r.side}</button>
+                      className={`w-16 rounded px-2 py-0.5 text-[12px] font-bold ${r.side === "BUY" ? "brand-gradient text-white" : "bg-[var(--ink)] text-[var(--surface)]"}`}>{r.side}</button>
                   </td>
                   <td>
-                    <select className="px-2 py-1 text-sm" value={r.right} onChange={(e) => update(r.id, { right: e.target.value as Right })}>
+                    <select className="px-2 py-0.5 text-[12px]" value={r.right} onChange={(e) => update(r.id, { right: e.target.value as Right })}>
                       <option value="C">CE (call)</option><option value="P">PE (put)</option>
                     </select>
                   </td>
                   <td>
                     <div className="flex items-center gap-1">
-                      <button className="rounded-lg border border-[var(--line)] px-2" onClick={() => update(r.id, { strike: r.strike - step, premium: null })}>−</button>
-                      <input className="num w-24 px-2 py-1 text-sm" value={r.strike} onChange={(e) => update(r.id, { strike: Number(e.target.value) || 0 })} />
-                      <button className="rounded-lg border border-[var(--line)] px-2" onClick={() => update(r.id, { strike: r.strike + step, premium: null })}>+</button>
+                      <button className="rounded border border-[var(--line)] px-2" onClick={() => update(r.id, { strike: r.strike - step, premium: null })}>−</button>
+                      <input className="num w-24 px-2 py-0.5 text-[12px]" value={r.strike} onChange={(e) => update(r.id, { strike: Number(e.target.value) || 0 })} />
+                      <button className="rounded border border-[var(--line)] px-2" onClick={() => update(r.id, { strike: r.strike + step, premium: null })}>+</button>
                     </div>
                   </td>
-                  <td><input type="number" min={1} max={maxLots} className="num w-16 px-2 py-1 text-sm" value={r.lots} onChange={(e) => update(r.id, { lots: Math.min(maxLots, Math.max(1, Number(e.target.value) || 1)) })} /></td>
-                  <td><input type="number" step={0.05} min={0} placeholder="enter" className={`num w-28 px-2 py-1 text-sm ${r.premium === null ? "border-[var(--warn)]" : ""}`} value={r.premium ?? ""} onChange={(e) => update(r.id, { premium: e.target.value === "" ? null : Number(e.target.value) })} /></td>
+                  <td><input type="number" min={1} max={maxLots} className="num w-16 px-2 py-0.5 text-[12px]" value={r.lots} onChange={(e) => update(r.id, { lots: Math.min(maxLots, Math.max(1, Number(e.target.value) || 1)) })} /></td>
+                  <td><input type="number" step={0.05} min={0} placeholder="enter" className={`num w-28 px-2 py-0.5 text-[12px] ${r.premium === null ? "border-[var(--warn)]" : ""}`} value={r.premium ?? ""} onChange={(e) => update(r.id, { premium: e.target.value === "" ? null : Number(e.target.value) })} /></td>
                   <td className="text-[var(--ink-2)]">
                     <button className="underline" title="Use the Black-Scholes estimate" onClick={() => update(r.id, { premium: model(r.strike, r.right) })}>₹{model(r.strike, r.right).toFixed(2)}</button>
                   </td>
