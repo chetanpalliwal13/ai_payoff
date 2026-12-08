@@ -5,7 +5,7 @@ import type { AdapterStatus, IndexQuote, LegIn } from "./api";
 import ErrorBoundary from "./components/ErrorBoundary";
 import CommandPalette, { openPalette } from "./components/CommandPalette";
 import { Toaster } from "./components/shadcn/sonner";
-import { DataBadge, Kbd, PageHeader } from "./components/ui";
+import { DataBadge, Kbd } from "./components/ui";
 import { useMarket } from "./hooks/useMarket";
 import { useIndexQuotes } from "./hooks/useIndexQuotes";
 import Ticker from "./components/Ticker";
@@ -121,8 +121,9 @@ export default function App() {
             const on = page === p.id;
             return (
               <button key={p.id} title={p.hint} onClick={() => go(p.id)} aria-current={on ? "page" : undefined}
-                className={`flex w-16 flex-col items-center gap-1 rounded-lg py-2 text-xs font-medium leading-none transition-colors ${on ? "bg-[var(--surface-2)] text-[var(--ink)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
-                <p.icon className="size-[18px]" aria-hidden />
+                className={`relative flex w-16 flex-col items-center gap-1 rounded-xl py-2.5 text-xs leading-none transition-colors ${on ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_28%,transparent)]" : "font-medium text-[var(--ink-2)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"}`}>
+                {on && <span aria-hidden className="absolute -left-[6px] top-2.5 hidden h-[calc(100%-1.25rem)] w-[3px] rounded-full bg-[var(--accent)] md:block" />}
+                <p.icon className="size-[18px]" aria-hidden strokeWidth={on ? 2.4 : 2} />
                 <span className="max-w-full truncate">{p.short}</span>
               </button>
             );
@@ -173,7 +174,6 @@ export default function App() {
           <AnimatePresence mode="wait" initial={false}>
             {page !== "plan" && (
               <motion.div key={page} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2, ease: "easeOut" }}>
-                {(() => { const m = PAGES.find((x) => x.id === page)!; return <PageHeader title={m.label} hint={m.hint} icon={<m.icon />} />; })()}
                 {page === "build" && <ErrorBoundary key="build" onReset={() => go("plan")}><Builder /></ErrorBoundary>}
                 {page === "static" && <StaticBuilder />}
                 {page === "history" && <History />}
