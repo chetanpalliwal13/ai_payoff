@@ -254,7 +254,7 @@ export default function Builder() {
     const lots = Math.max(3, ...builderLegs.map((l) => Math.abs(l.lots)), ...(m?.original ?? []).map((l) => Math.abs(l.lots)));
     if (m) {
       // the Original is the strategy as it was BEFORE the hedge / suggestion was applied
-      ver.reset({ legs: m.original, down: m.params?.down ?? down, up: m.params?.up ?? up, target: m.params ? m.params.target : target, maxLots: Math.max(m.params?.maxLots ?? 3, lots) }, m.originalLabel);
+      ver.reset({ legs: m.original, down: m.params?.down ?? down, up: m.params?.up ?? up, target: m.params ? m.params.target : target, maxLots: Math.max(m.params?.maxLots ?? 3, lots), underlying: planIndex }, m.originalLabel);
       if (m.appliedLabel) ver.setNote(m.appliedLabel);
       if (m.params) { setDown(m.params.down); setUp(m.params.up); setTarget(m.params.target); }
     }

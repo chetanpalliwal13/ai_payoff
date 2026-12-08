@@ -193,7 +193,7 @@ export default function Plan() {
           <StrategyView key={`${sel.sl.rank}-${sel.idx}`} a={cur} rank={sel.sl.rank} title={sel.sl.title}
             best={sel.sl.rank === bestRank ? bestPick!.reason : undefined}
             combos={sel.lst} comboIdx={sel.idx} all={shown.map((x) => ({ rank: x.rank, title: slotAt(x.rank)!.title, a: x.a }))} onPick={setSelected} onCombo={(i) => setComboSel((c) => ({ ...c, [sel.sl.rank]: i }))}
-            onEdit={isNifty ? () => mapToBuilder(toLegs(cur), "plan", meta) : undefined}
+            onEdit={() => mapToBuilder(toLegs(cur), "plan", meta)}
             onApplyHedge={(h) => mapToBuilder([...toLegs(cur), { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }], "plan",
               { ...meta, appliedLabel: `Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E` })}
             onMap={(add, title) => mapToBuilder([...toLegs(cur), ...add.map((n) => ({ expiry: n.expiry, strike: n.strike, right: n.right, lots: n.lots }))], "plan",
