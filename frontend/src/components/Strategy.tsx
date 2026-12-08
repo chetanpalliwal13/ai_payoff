@@ -148,6 +148,32 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
         </div>
         <span className="t-caption">Change the capital under “Trading capital” (Plan or builders).</span>
       </div>
+      <div className="mb-4 rounded-[10px] bg-[var(--sunken)] px-4 pb-3 pt-4" role="img" aria-label="Profit or loss at expiry for each index move">
+        <div className="mb-3 flex items-center justify-between gap-3">
+          <span className="text-[14px] font-semibold">P&amp;L at expiry by index move</span>
+          <span className="flex items-center gap-3 text-[12.5px] text-[var(--ink-2)]">
+            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-[var(--good)]" />Profit</span>
+            <span className="flex items-center gap-1.5"><span className="size-2.5 rounded-sm bg-[var(--bad)]" />Loss</span>
+          </span>
+        </div>
+        <div className="flex h-44 items-stretch gap-1.5">
+          {a.stress.map((row) => {
+            const v = row.expiry_pnl, h = Math.max(3, (Math.abs(v) / maxAbs) * 100), inr_ = inRange(row.pct);
+            return (
+              <div key={row.pct} title={`${row.pct === 0 ? "0%" : pct(row.pct, 2)}: ${inr(v, { sign: true })}`} className={`relative flex min-w-0 flex-1 flex-col rounded-md ${inr_ ? "bg-[color-mix(in_srgb,var(--accent)_9%,transparent)]" : ""}`}>
+                <div className="flex flex-1 items-end justify-center">{v >= 0 && <div className="w-full max-w-7 rounded-t-md bg-[var(--good)]" style={{ height: `${h}%`, opacity: inr_ ? 1 : 0.55 }} />}</div>
+                <div className="h-px bg-[var(--axis)]" />
+                <div className="flex flex-1 items-start justify-center">{v < 0 && <div className="w-full max-w-7 rounded-b-md bg-[var(--bad)]" style={{ height: `${h}%`, opacity: inr_ ? 1 : 0.55 }} />}</div>
+                {row.pct === 0 && <span aria-hidden className="absolute inset-y-0 left-1/2 w-px bg-[var(--accent)] opacity-60" />}
+              </div>
+            );
+          })}
+        </div>
+        <div className="num mt-1.5 flex gap-1.5 text-[11.5px] text-[var(--ink-3)]">
+          {a.stress.map((row) => <span key={row.pct} className={`min-w-0 flex-1 truncate text-center ${row.pct === 0 ? "font-semibold text-[var(--accent)]" : ""}`}>{row.pct === 0 ? "0" : pct(row.pct, Number.isInteger(row.pct) ? 0 : 1).replace("%", "")}</span>)}
+        </div>
+        <div className="mt-1 text-center text-[12px] text-[var(--ink-3)]">Index move in %. The shaded band is your range.</div>
+      </div>
       <div className="tbl-wrap is-flat overflow-hidden rounded-[10px] border border-[var(--line)]">
         <table className="tbl tbl-premium is-num min-w-[760px]">
           <thead>
@@ -176,7 +202,7 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
                     </Fragment>
                   ))}
                   <td className="text-right">
-                    {loss && r ? <span className="inline-flex h-6 items-center rounded-full bg-[var(--surface-2)] px-2.5 text-xs font-medium text-[var(--ink)]">{n ? `${n} fix${n > 1 ? "es" : ""}` : "No fix"}</span> : <span className="text-[var(--ink-2)]">—</span>}
+                    {loss && r ? <span className={`inline-flex h-7 items-center gap-1 rounded-full px-3 text-xs font-semibold ${n ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--sunken)] text-[var(--ink-3)]"}`}>{n ? `${n} fix${n > 1 ? "es" : ""}` : "No fix"}{n ? <ChevronDown className="size-3.5 -rotate-90" aria-hidden /> : null}</span> : <span className="text-[var(--ink-2)]">—</span>}
                   </td>
                 </tr>
               );

@@ -181,7 +181,7 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
           ))}
         </div>
       ) : (
-      <div className={`grid gap-2 ${compact ? "grid-cols-2" : "grid-cols-1 sm:grid-cols-3"}`}>
+      <div className={`grid gap-2 grid-cols-1 sm:grid-cols-3`}>
         <div className={tile}>
           <span className={cap}>{u} at expiry</span>
           <span className="num t-title">{lvl(level)}</span>
