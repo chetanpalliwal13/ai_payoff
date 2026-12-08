@@ -22,7 +22,7 @@ from datetime import date, datetime, time, timedelta, timezone
 import numpy as np
 
 from app.core.models import CostConfig, Leg, PriceBasis
-from app.engine.bs import bs_delta, bs_price, bs_theta_per_day
+from app.engine.bs import bs_delta, bs_gamma, bs_price, bs_theta_per_day, bs_vega_per_pct
 from app.engine.costs import close_costs_breakdown, close_costs_vec, entry_costs
 
 IST = timezone(timedelta(hours=5, minutes=30))
@@ -256,13 +256,15 @@ class PayoffEngine:
 
     def greeks(self, spot: float | None = None) -> dict:
         S = spot or self.spot
-        delta = theta = 0.0
+        delta = theta = gamma = vega = 0.0
         for lg in self.legs:
             T = years_to_expiry(lg.expiry, self.now)
             sig = lg.iv or DEFAULT_IV
             delta += self.units(lg) * bs_delta(S, lg.strike, T, self.r, sig, lg.right)
             theta += self.units(lg) * bs_theta_per_day(S, lg.strike, T, self.r, sig, lg.right)
-        return {"delta_units": round(delta, 2), "theta_per_day": round(theta, 2), "label": "MODEL estimate (Black-Scholes)"}
+            gamma += self.units(lg) * bs_gamma(S, lg.strike, T, self.r, sig)
+            vega += self.units(lg) * bs_vega_per_pct(S, lg.strike, T, self.r, sig)
+        return {"delta_units": round(delta, 2), "theta_per_day": round(theta, 2), "gamma_units": round(gamma, 4), "vega_per_pct": round(vega, 2), "label": "MODEL estimate (Black-Scholes)"}
 
     def executable(self) -> bool:
         return all(lg.price_basis == PriceBasis.BID_ASK for lg in self.legs)

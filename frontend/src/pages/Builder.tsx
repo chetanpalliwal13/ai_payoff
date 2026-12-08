@@ -1,3 +1,4 @@
+import { ChevronDown } from "lucide-react";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
@@ -147,6 +148,46 @@ function IndexBar({ infos, quotes, value, onChange, chain, spot, info }: {
   );
 }
 
+/** Advanced read of the position: greeks, break-evens, risk and margin. Model values (Black-Scholes), labelled as such. */
+function PositionPanel({ a, busy }: { a: Analysis | null; busy: boolean }) {
+  if (!a) return <div className="rounded-lg bg-[var(--surface-2)] p-4 text-[13px] text-[var(--ink-2)]">{busy ? "Pricing…" : "Add legs to see greeks, break-evens and margin."}</div>;
+  const g = a.greeks;
+  const tile = (name: string, v: string, sub: string, tone?: string) => (
+    <div className="rounded-lg bg-[var(--surface-2)] px-3 py-2.5">
+      <div className="text-xs text-[var(--ink-2)]">{name}</div>
+      <div className={cn("num text-[17px] font-semibold leading-6", tone)}>{v}</div>
+      <div className="t-caption leading-4">{sub}</div>
+    </div>
+  );
+  const sg = (n: number, d = 2) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(d)}`;
+  const delta = g.delta_units;
+  return (
+    <div className="flex min-w-0 flex-col gap-3">
+      <div>
+        <div className="mb-1.5 flex items-baseline justify-between"><span className="t-label !text-[var(--ink)] !font-semibold">Greeks</span><span className="t-caption">model estimate</span></div>
+        <div className="grid grid-cols-2 gap-2">
+          {tile("Delta", sg(delta, 1), delta > 0 ? "gains if market rises" : delta < 0 ? "gains if market falls" : "direction neutral", delta === 0 ? "" : delta > 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
+          {tile("Theta / day", `${g.theta_per_day >= 0 ? "+" : "−"}${inr(Math.abs(g.theta_per_day))}`, g.theta_per_day >= 0 ? "time decay earns you" : "time decay costs you", g.theta_per_day >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
+          {g.vega_per_pct !== undefined && tile("Vega / 1% IV", `${g.vega_per_pct >= 0 ? "+" : "−"}${inr(Math.abs(g.vega_per_pct))}`, g.vega_per_pct >= 0 ? "gains if volatility rises" : "gains if volatility falls", g.vega_per_pct >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
+          {g.gamma_units !== undefined && tile("Gamma", g.gamma_units.toFixed(4), Math.abs(g.gamma_units) < 1e-9 ? "stable delta" : g.gamma_units > 0 ? "delta grows with the move" : "delta works against a big move", g.gamma_units > 0 ? "text-[var(--good-ink)]" : g.gamma_units < 0 ? "text-[var(--bad-ink)]" : "")}
+        </div>
+      </div>
+      <div>
+        <div className="mb-1.5"><span className="t-label !text-[var(--ink)] !font-semibold">Break-evens</span></div>
+        <div className="flex flex-wrap gap-1.5">
+          {a.breakevens.length ? a.breakevens.map((b) => (
+            <span key={b.level} className="num inline-flex h-7 items-center gap-1.5 rounded-full bg-[var(--surface-2)] px-3 text-[13px]"><b>{lvl(b.level)}</b><span className="text-[var(--ink-2)]">{b.pct >= 0 ? "+" : "−"}{Math.abs(b.pct).toFixed(2)}%</span></span>
+          )) : <span className="t-caption">none within the shown range</span>}
+        </div>
+      </div>
+      <div className="grid grid-cols-2 gap-2">
+        {tile("Best in range", inr(a.max_profit_in_range, { sign: true }), "most you make inside your range", a.max_profit_in_range >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
+        {tile("Margin (est.)", inr(a.margin.estimate), a.return_on_margin === null ? a.margin.label : `${(a.return_on_margin * 100).toFixed(1)}% return on margin`)}
+      </div>
+    </div>
+  );
+}
+
 export default function Builder() {
   const { builderLegs, setBuilderLegs, builderMeta, backTo, goBack, capital, setCapital, planIndex, quotes } = useApp();
   const [index, setIndexState] = useState<string>(() => localStorage.getItem("qd_live_index") ?? planIndex);
@@ -175,6 +216,7 @@ export default function Builder() {
   const [busy, setBusy] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [histOpen, setHistOpen] = useState(false);
   const [setOpen, setSetOpen] = useState(false);
   const [saveName, setSaveName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -393,7 +435,7 @@ export default function Builder() {
     {tip && createPortal(<TipCard tip={tip} a={tipA} base={legs.length ? analysis : null} />, document.body)}
     <IndexBar infos={infos} quotes={quotes} value={index} onChange={switchIndex} chain={chain} spot={spot} info={info} />
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-      <div className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-[calc(var(--header-h,68px)+64px)] xl:self-start">
+      <div className="flex min-w-0 flex-col gap-4">
         <Card className="flex flex-col" bodyClassName="flex min-h-0 flex-col"
           title={<span className="flex items-center gap-2">Option chain <DataBadge status={chain?.status} /></span>}
           right={<span className="num t-caption">{index} {lvl(spot)} · lot {chain?.lot_size ?? "—"} · {ago(chain?.as_of)}</span>}
@@ -460,13 +502,19 @@ export default function Builder() {
           <Card title={<span className="flex items-center gap-2">Payoff {busy && <Spinner />}</span>} right={<span className="num t-caption">{analysis.lot_size ? `lot ${analysis.lot_size}` : ""}</span>}>
             <Explorer compact legs={analysis.priced_legs} reference={analysis.reference_spot} range={[analysis.range.low, analysis.range.high]} sigma={sigma} lotSize={analysis.lot_size} />
           </Card>
-        ) : null}
-        <Card title="Your strategy" right={<div className="flex flex-wrap justify-end gap-1.5">
+        ) : (
+          <Card title="Payoff"><div className="grid min-h-[22rem] place-items-center text-center"><div><div className="t-title">Your payoff appears here</div><p className="t-body muted mt-1 max-w-xs">Click a bid or ask in the option chain, or pick an idea in the strategy builder below.</p></div></div></Card>
+        )}
+      </div>
+    </div>
+        <Card title={<span className="flex items-center gap-2">Strategy builder {busy && <Spinner />}</span>} right={<div className="flex flex-wrap justify-end gap-1.5">
           <Button size="sm" kind="primary" onClick={startSave} disabled={!analysis?.priced_legs?.length || busy} title="Keep this strategy on the Saved page">Save</Button>
           {originalItem && <Button size="sm" onClick={() => restore(originalItem.id)} disabled={isOriginalShown} title="Load the strategy exactly as we gave it to you, without your additions">↺ {fromPlan ? "Reset to ours" : "Reset"}</Button>}
           <Button size="sm" onClick={recalc} disabled={!legs.length || busy} title="Re-run every section for the strategy as it is now">{busy ? <><Spinner /> Recalculating</> : "⟳ Recalculate"}</Button>
           <Button size="sm" kind="ghost" onClick={() => setLegs([])} disabled={!legs.length}>Clear</Button>
         </div>}>
+          <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
+          <div className="min-w-0">
           {saveOpen && (
             <form onSubmit={(e) => { e.preventDefault(); void doSave(); }} className="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-[var(--accent-soft)] p-2.5">
               <input autoFocus value={saveName} onChange={(e) => setSaveName(e.target.value)} aria-label="Strategy name" placeholder="Name this strategy"
@@ -561,16 +609,25 @@ export default function Builder() {
               {analysis.meets_target ? "✓ Meets" : "✕ Does not meet"} your target across the whole range.
             </p>
           )}
+          </div>
+          <aside className="min-w-0 xl:border-l xl:border-[var(--line)] xl:pl-6"><PositionPanel a={analysis} busy={busy} /></aside>
+          </div>
         </Card>
-        <VersionHistory items={ver.items} currentId={ver.currentId} onRestore={restore} onClear={ver.clear}
+        <div className="card">
+          <button type="button" aria-expanded={histOpen} onClick={() => setHistOpen((v) => !v)} className="flex w-full items-center justify-between gap-3 rounded-[inherit] px-5 py-3.5 text-left transition-colors hover:bg-[var(--surface-2)]">
+            <span className="t-title">Version history <span className="t-caption font-normal">({ver.items.length} saved)</span></span>
+            <span className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--surface-2)] pl-3 pr-2 text-xs font-medium shadow-[0_0_0_1px_var(--line)]">{histOpen ? "Hide" : "Show and restore"}<ChevronDown className={cn("size-4 transition-transform", histOpen && "rotate-180")} aria-hidden /></span>
+          </button>
+          {histOpen && <div className="border-t border-[var(--line)] p-3">
+          <VersionHistory items={ver.items} currentId={ver.currentId} onRestore={restore} onClear={ver.clear}
           describe={(st: BState) => `${st.legs.length} legs · ${st.down}% … +${st.up}% · target ${st.target ?? "none"} · max ${st.maxLots} lots`}
           detail={(st: BState, prev: BState | null) => ({
             changes: prev ? [...describeLegs(prev.legs, st.legs), ...describeParams([["Range down", prev.down, st.down], ["Range up", prev.up, st.up], ["Target", prev.target, st.target], ["Max lots", prev.maxLots, st.maxLots]])] : [],
             legs: st.legs.map((l) => ({ buy: l.lots > 0, lots: Math.abs(l.lots), text: `${l.strike} ${l.right}E · ${fmtDate(l.expiry)}`, price: l.price })),
             params: `Range ${st.down}% … +${st.up}% · target ${st.target === null ? "none" : inr(st.target)} · max ${st.maxLots} lots per strike`,
           })} />
-      </div>
-    </div>
+          </div>}
+        </div>
     {analysis && <StrategyDetail key={tick} hideChart a={analysis} onMap={mapLegs} onApplyHedge={(h) => { ver.setNote(`Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E`); setLegs((ls) => [...ls, { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }]); }} />}
     </div>
     </UnderlyingCtx.Provider>

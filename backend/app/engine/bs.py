@@ -48,6 +48,22 @@ def bs_theta_per_day(S: float, K: float, T: float, r: float, sigma: float, right
     return float(th / 365.0)
 
 
+def bs_gamma(S: float, K: float, T: float, r: float, sigma: float) -> float:
+    if T <= 0 or sigma <= 0:
+        return 0.0
+    sq = sigma * math.sqrt(T)
+    d1 = (math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / sq
+    return float(norm.pdf(d1) / (S * sq))
+
+
+def bs_vega_per_pct(S: float, K: float, T: float, r: float, sigma: float) -> float:
+    """Change in option value for a 1 percentage-point move in implied volatility."""
+    if T <= 0 or sigma <= 0:
+        return 0.0
+    d1 = (math.log(S / K) + (r + 0.5 * sigma * sigma) * T) / (sigma * math.sqrt(T))
+    return float(S * norm.pdf(d1) * math.sqrt(T) / 100.0)
+
+
 def implied_vol(price: float, S: float, K: float, T: float, r: float, right: str) -> float | None:
     if price is None or price <= 0 or T <= 0:
         return None

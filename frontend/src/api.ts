@@ -69,7 +69,7 @@ export interface Analysis {
   return_on_margin: number | null; reward_risk: number | null;
   naked: boolean; risk_label: string; net_lots: { calls: number; puts: number };
   executable: boolean; pricing_label: string; data_status: string | null;
-  greeks: { delta_units: number; theta_per_day: number; label: string };
+  greeks: { delta_units: number; theta_per_day: number; gamma_units?: number; vega_per_pct?: number; label: string };
   lot_size: number; stress: StressRow[];
   naked_safety?: {
     warning: string; max_downside_loss_if_nifty_zero: number; upside_unlimited: boolean;
