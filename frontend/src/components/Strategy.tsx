@@ -1,13 +1,13 @@
 import { Fragment, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
-import { Coins, Crosshair, Receipt, TrendDown, TrendUp, Wallet } from "@phosphor-icons/react";
+import { Coins, Crosshair, Receipt, ShieldWarning, TrendDown, TrendUp, Wallet } from "@phosphor-icons/react";
 import { useApp } from "../App";
 import { api, toPricedLegs, type Analysis, type RepairLeg } from "../api";
 import { inr, lvl, pct } from "../lib/format";
 import Explorer from "./Explorer";
-import { FloatingPanel, MaxLossSugs, RepairList, useRowPopover } from "./Repairs";
-import { Button, CountUp, DataBadge, Stat } from "./ui";
+import { bestRepair, FloatingPanel, MaxLossSugs, RepairList, useRowPopover } from "./Repairs";
+import { Button, CountUp, DataBadge, Segmented, Stat } from "./ui";
 
 /** Quiet outlined 8px tag (status), not a coloured pill. */
 function Tag({ children, tone, title }: { children: React.ReactNode; tone?: "bad" | "warn"; title?: string }) {
@@ -121,12 +121,33 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
   const maxAbs = Math.max(1, ...a.stress.map((x) => Math.abs(x.expiry_pnl)));
   const eps = 1e-6;
   const inRange = (p: number) => p >= dn - eps && p <= upp + eps;
+  // Heatmap fill: colour strength follows the size of the P&L so the worst rows stand out without a bar.
+  const heat = (v: number) => ({ background: `color-mix(in srgb, var(${v < 0 ? "--bad" : "--good"}) ${Math.round(4 + 15 * Math.min(1, Math.abs(v) / maxAbs))}%, transparent)` });
+  // Rows beyond the range whose loss has stopped growing: the loss is capped there.
+  const minPnl = Math.min(...a.stress.map((x) => x.expiry_pnl));
+  const capped = minPnl < 0 ? a.stress.filter((x) => x.expiry_pnl <= minPnl * 0.98) : [];
+  const cappedLow = capped.filter((x) => x.pct < 0), cappedHigh = capped.filter((x) => x.pct > 0);
+  const cappedNote = (rows: typeof capped, side: string) => rows.length >= 3 ? `${side} ${pct(side === "Below" ? Math.max(...rows.map((x) => x.pct)) : Math.min(...rows.map((x) => x.pct)), 0)}: loss stays at ${inr(minPnl)}` : null;
+  const notes = [cappedNote(cappedLow, "Below"), cappedNote(cappedHigh, "Above")].filter(Boolean) as string[];
+  const [copied, setCopied] = useState(false);
+  const copyCsv = () => {
+    const head = ["Move %", a.underlying ?? "NIFTY", "At expiry", `% of ${baseLabel}`, "If today (est.)", "Today IV +5"];
+    const body = a.stress.map((x) => [x.pct, x.nifty, x.expiry_pnl, pc(x.expiry_pnl).toFixed(2), x.mtm_now_pnl, x.mtm_now_iv_plus5].join(","));
+    navigator.clipboard.writeText([head.join(","), ...body].join("\n")).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); });
+  };
   return (
     <div className="relative">
       <div className="t-small mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[var(--ink-2)]">
         <span className="flex items-center gap-2"><span className="inline-block h-3.5 w-3.5 rounded bg-[var(--accent-soft)] shadow-[inset_3px_0_0_var(--accent)]" /> Your range {pct(dn)} to {pct(upp)}</span>
         <span className="flex items-center gap-2"><span className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--accent)]" /> You are here: current {a.underlying ?? "NIFTY"} {lvl(a.reference_spot)}</span>
+        <span className="flex items-center gap-2"><span className="inline-block h-3 w-10 rounded" style={{ background: "linear-gradient(90deg, color-mix(in srgb, var(--bad) 19%, transparent), transparent, color-mix(in srgb, var(--good) 19%, transparent))" }} /> Darker = bigger P&amp;L</span>
+        <Button size="sm" className="ml-auto" onClick={copyCsv}>{copied ? "Copied" : "Copy as CSV"}</Button>
       </div>
+      {notes.length > 0 && (
+        <p className="t-small mb-3 flex items-center gap-2 rounded-md bg-[var(--good-soft)] px-3 py-2 text-[var(--good-ink)]">
+          <ShieldWarning weight="fill" className="size-4 shrink-0" />Loss is capped. {notes.join(" · ")}.
+        </p>
+      )}
       <div className="mb-4 flex flex-col gap-2">
         <div className="grid gap-3 sm:grid-cols-4">
           <div className="rounded-[10px] bg-[var(--sunken)] px-4 py-3">
@@ -156,10 +177,9 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
           <tbody>
             {a.stress.map((row) => {
               const key = String(row.pct);
-              const n = r?.levels[key]?.length ?? 0;
               const loss = row.expiry_pnl < 0;
               return (
-                <tr key={row.pct} className={`${loss && r ? "cursor-pointer" : ""} ${pop.state?.key === key ? "bg-[var(--surface-2)]" : ""} ${row.pct === 0 ? "bg-[var(--accent-soft)] font-semibold" : inRange(row.pct) ? "bg-[color-mix(in_srgb,var(--accent-soft)_55%,transparent)]" : ""}`}
+                <tr key={row.pct} className={`${loss && r ? "cursor-pointer" : ""} ${pop.state?.key === key ? "bg-[var(--surface-2)]" : ""} ${row.pct === 0 ? "bg-[var(--accent-soft)] font-semibold" : inRange(row.pct) ? "bg-[color-mix(in_srgb,var(--accent-soft)_55%,transparent)]" : "text-[var(--ink-2)]"}`}
                   onClick={(e) => loss && r && pop.toggle(key, e.currentTarget)}>
                   <td className={`border-l-[3px] ${inRange(row.pct) ? "border-l-[var(--accent)]" : "border-l-transparent"}`}>
                     {row.pct === 0 ? "0%" : pct(row.pct, Number.isInteger(row.pct) ? 0 : 2)}
@@ -168,15 +188,24 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
                   </td><td>{lvl(row.nifty)}</td>
                   {[row.expiry_pnl, row.mtm_now_pnl, row.mtm_now_iv_plus5].map((v, i) => (
                     <Fragment key={i}>
-                      <td className={`text-right ${v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>
-                        {i === 0 && <span aria-hidden className="mr-2 hidden h-1.5 w-16 overflow-hidden rounded-full bg-[var(--surface-2)] align-middle sm:inline-block"><span className={`block h-full rounded-full ${v < 0 ? "ml-auto bg-[var(--bad)]" : "bg-[var(--good)]"}`} style={{ width: `${Math.max(4, (Math.abs(v) / maxAbs) * 100)}%`, opacity: 0.75 }} /></span>}
+                      <td style={heat(v)} className={`text-right ${v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>
                         {inr(v, { sign: true })}
                       </td>
-                      {i === 0 && <td className={`text-right ${v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{pct(pc(v), 1)}</td>}
+                      {i === 0 && <td style={heat(v)} className={`text-right ${v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{pct(pc(v), 1)}</td>}
                     </Fragment>
                   ))}
                   <td className="text-right">
-                    {loss && r ? <span className="inline-flex h-6 items-center rounded-full bg-[var(--surface-2)] px-2.5 text-xs font-medium text-[var(--ink)]">{n ? `${n} fix${n > 1 ? "es" : ""}` : "No fix"}</span> : <span className="text-[var(--ink-2)]">—</span>}
+                    {loss && r ? (() => {
+                      const bf = bestRepair(a, key, r.levels[key]);
+                      const isOpen = pop.state?.key === key;
+                      return bf.n ? (
+                        <span className={`inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-[12.5px] font-semibold transition-colors ${isOpen ? "border-[var(--accent)] bg-[var(--accent)] text-white" : "border-[var(--accent)] text-[var(--accent)] hover:bg-[var(--accent-soft)]"}`}>
+                          {bf.n} fix{bf.n > 1 ? "es" : ""}
+                          {bf.after !== null && <span className="num font-medium opacity-90">· best {inr(bf.after, { sign: true })}</span>}
+                          <ChevronDown aria-hidden className={`size-3.5 transition-transform ${isOpen ? "rotate-180" : ""}`} />
+                        </span>
+                      ) : <span className="inline-flex h-8 items-center rounded-md px-2.5 text-xs text-[var(--ink-2)]">No fix</span>;
+                    })() : <span className="text-[var(--ink-2)]">—</span>}
                   </td>
                 </tr>
               );
@@ -284,7 +313,44 @@ function HedgeCard({ s, band, underlying, best, defaultOpen, onApply }: { s: Hed
   );
 }
 
+/** Every hedge in one comparable table: cost, loss before and after, loss avoided per rupee spent. */
+function HedgeCompare({ list, band, onApply }: { list: HedgeSug[]; band: number; onApply?: (leg: HedgeLeg) => void }) {
+  if (list.length < 2) return null;
+  const eff = (s: HedgeSug) => (s.hedge_cost > 0 ? s.stress_loss_reduced_by / s.hedge_cost : null);
+  const bestEff = Math.max(...list.map((s) => eff(s) ?? 0));
+  return (
+    <div className="tbl-wrap is-flat overflow-hidden rounded-[10px] border border-[var(--line)]">
+      <table className="tbl is-num min-w-[760px]">
+        <thead><tr>
+          <th>Hedge</th><th className="text-right">Cost</th><th className="text-right" title={`Worst loss within ±${band}%`}>Worst loss, before → after</th>
+          <th className="text-right">Loss avoided</th><th className="text-right" title="Minimum profit in your range given up">Range profit given up</th><th className="text-right" title="Loss avoided per ₹1 of hedge cost">Per ₹1 cost</th><th />
+        </tr></thead>
+        <tbody>
+          {list.map((s) => {
+            const e = eff(s), up = s.side === "upside", buy = s.add_leg.lots > 0;
+            return (
+              <tr key={s.title}>
+                <td><span className="flex items-center gap-2">
+                  {up ? <TrendUp weight="fill" className="size-4 text-[var(--good-ink)]" /> : <TrendDown weight="fill" className="size-4 text-[var(--bad-ink)]" />}
+                  <span className="font-medium">{buy ? "Buy" : "Sell"} {Math.abs(s.add_leg.lots)} × {s.add_leg.strike} {s.add_leg.right}E</span>
+                </span></td>
+                <td className="text-right">{inr(s.hedge_cost)}</td>
+                <td className="text-right"><span className="text-[var(--ink-2)]">{inr(s.worst_before)}</span> → <span className="font-semibold text-[var(--good-ink)]">{inr(s.worst_after)}</span></td>
+                <td className="text-right font-semibold text-[var(--good-ink)]">{inr(s.stress_loss_reduced_by)}</td>
+                <td className={`text-right ${s.min_profit_given_up > 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{s.min_profit_given_up > 0 ? inr(-s.min_profit_given_up) : inr(-s.min_profit_given_up, { sign: true })}</td>
+                <td className="text-right">{e === null ? "free" : <span className={e === bestEff ? "font-semibold text-[var(--good-ink)]" : ""}>{e.toFixed(1)}×</span>}</td>
+                <td className="text-right">{onApply && <Button size="sm" onClick={() => onApply(s.add_leg)}>Add</Button>}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
 export function HedgePanel({ a, onApply }: { a: Analysis; onApply?: (leg: HedgeLeg) => void }) {
+  const [side, setSide] = useState<"both" | "downside" | "upside">("both");
   const h = a.hedges;
   if (!h) return null;
   const u = a.underlying ?? "NIFTY";
@@ -292,13 +358,20 @@ export function HedgePanel({ a, onApply }: { a: Analysis; onApply?: (leg: HedgeL
   return (
     <div className="flex flex-col gap-3">
       {h.suggestions.length === 0 && h.no_hedge_reason && <p className="t-body text-[var(--ink-2)]">✓ {h.no_hedge_reason}</p>}
-      <div className="grid items-start gap-4 lg:grid-cols-2">
-        {([["upside", "Bullish: if the market rallies"], ["downside", "Bearish: if the market falls"]] as const).map(([side, label]) => {
-          const list = sorted.filter((x) => x.side === side);
+      {h.suggestions.length > 0 && (
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h5 className="text-[14px] font-semibold">Compare hedges</h5>
+          <Segmented size="sm" value={side} onChange={setSide} options={[{ value: "both", label: `All ${sorted.length}` }, { value: "downside", label: "If it falls" }, { value: "upside", label: "If it rallies" }]} />
+        </div>
+      )}
+      <HedgeCompare list={sorted.filter((x) => side === "both" || x.side === side)} band={h.band_pct} onApply={onApply} />
+      <div className={`grid items-start gap-4 ${side === "both" ? "lg:grid-cols-2" : ""}`}>
+        {([["upside", "Bullish: if the market rallies"], ["downside", "Bearish: if the market falls"]] as const).filter(([sd]) => side === "both" || side === sd).map(([sd, label]) => {
+          const list = sorted.filter((x) => x.side === sd);
           return (
-            <section key={side} className="flex flex-col gap-2.5" aria-label={label}>
-              <h5 className="flex items-center gap-2 text-[14px] font-semibold text-[var(--ink)]"><span className={`grid size-6 place-items-center rounded-md ${side === "upside" ? "bg-[var(--good-soft)] text-[var(--good-ink)]" : "bg-[var(--bad-soft)] text-[var(--bad-ink)]"}`}>{side === "upside" ? <TrendUp weight="fill" className="size-3.5" /> : <TrendDown weight="fill" className="size-3.5" />}</span>{label}</h5>
-              {list.length === 0 && <p className="rounded-md border border-dashed border-[var(--line)] p-4 text-[13px] text-[var(--ink-2)]">No {side === "upside" ? "bullish" : "bearish"} hedge needed.</p>}
+            <section key={sd} className="flex flex-col gap-2.5" aria-label={label}>
+              <h5 className="flex items-center gap-2 text-[14px] font-semibold text-[var(--ink)]"><span className={`grid size-6 place-items-center rounded-md ${sd === "upside" ? "bg-[var(--good-soft)] text-[var(--good-ink)]" : "bg-[var(--bad-soft)] text-[var(--bad-ink)]"}`}>{sd === "upside" ? <TrendUp weight="fill" className="size-3.5" /> : <TrendDown weight="fill" className="size-3.5" />}</span>{label}</h5>
+              {list.length === 0 && <p className="rounded-md border border-dashed border-[var(--line)] p-4 text-[13px] text-[var(--ink-2)]">No {sd === "upside" ? "bullish" : "bearish"} hedge needed.</p>}
               {list.map((s) => <HedgeCard key={s.title} s={s} band={h.band_pct} underlying={u} best={sorted.length > 1 && s === sorted[0]} defaultOpen={s === sorted[0]} onApply={onApply} />)}
             </section>
           );
