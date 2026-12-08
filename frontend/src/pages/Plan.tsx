@@ -150,7 +150,7 @@ export default function Plan() {
 
   const results = (
     <div className={`${wide} flex min-w-0 flex-col gap-6`}>
-      <ViewBar req={req} index={planIndex} lotSize={res?.lot_size} busy={busy} canRun={!!spot} onEdit={() => setEditing(true)} onRerun={run} />
+      <ViewBar expiries={chosen ?? expiries.slice(0, req.auto_expiries)} req={req} index={planIndex} lotSize={res?.lot_size} busy={busy} canRun={!!spot} onEdit={() => setEditing(true)} onRerun={run} />
       {err && <ErrorNote>{err}</ErrorNote>}
       {res && (
         <div className={`t-body flex flex-wrap items-center gap-2 ${res.found_qualifying ? "text-[var(--ink)]" : "text-[var(--warn-ink)]"}`}>

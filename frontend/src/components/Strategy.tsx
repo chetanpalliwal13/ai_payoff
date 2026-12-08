@@ -103,6 +103,7 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
   const r = a.repairs;
   const open = pop.state ? a.stress.find((x) => String(x.pct) === pop.state!.key) : null;
   const dn = a.range.down_pct, upp = a.range.up_pct;
+  const maxAbs = Math.max(1, ...a.stress.map((x) => Math.abs(x.expiry_pnl)));
   const eps = 1e-6;
   const inRange = (p: number) => p >= dn - eps && p <= upp + eps;
   return (
@@ -139,7 +140,10 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
                   </td><td>{lvl(row.nifty)}</td>
                   {[row.expiry_pnl, row.mtm_now_pnl, row.mtm_now_iv_plus5].map((v, i) => (
                     <Fragment key={i}>
-                      <td className={`text-right ${v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{inr(v, { sign: true })}</td>
+                      <td className={`text-right ${v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>
+                        {i === 0 && <span aria-hidden className="mr-2 hidden h-1.5 w-16 overflow-hidden rounded-full bg-[var(--surface-2)] align-middle sm:inline-block"><span className={`block h-full rounded-full ${v < 0 ? "ml-auto bg-[var(--bad)]" : "bg-[var(--good)]"}`} style={{ width: `${Math.max(4, (Math.abs(v) / maxAbs) * 100)}%`, opacity: 0.75 }} /></span>}
+                        {inr(v, { sign: true })}
+                      </td>
                       {i === 0 && <td className={`text-right ${v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{pct(pc(v), 1)}</td>}
                     </Fragment>
                   ))}
