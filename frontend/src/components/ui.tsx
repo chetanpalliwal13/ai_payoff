@@ -7,7 +7,7 @@ import { Button as ShButton } from "@/components/shadcn/button";
 import { Switch } from "@/components/shadcn/switch";
 import { cn } from "@/lib/utils";
 
-export function Card({ children, className = "", bodyClassName = "", title, right }: { children: ReactNode; className?: string; bodyClassName?: string; title?: ReactNode; right?: ReactNode }) {
+export function Card({ children, className = "", bodyClassName = "", title, right, subtitle }: { children: ReactNode; className?: string; bodyClassName?: string; title?: ReactNode; right?: ReactNode; subtitle?: ReactNode }) {
   const reduce = useReducedMotion();
   return (
     <motion.section
@@ -15,12 +15,15 @@ export function Card({ children, className = "", bodyClassName = "", title, righ
       transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
       className={cn("card", className)}>
       {(title || right) && (
-        <header className="flex items-center justify-between gap-3 px-4 pt-3.5 pb-2">
-          <h3 className="text-[15px] font-medium tracking-tight">{title}</h3>
-          {right}
+        <header className="flex items-center gap-3 border-b border-[var(--line-soft)] px-5 py-4">
+          <div className="min-w-0">
+            <h2 className="text-[16px] font-semibold tracking-tight">{title}</h2>
+            {subtitle && <div className="text-[13px] text-[var(--ink-3)]">{subtitle}</div>}
+          </div>
+          {right && <div className="ml-auto flex shrink-0 items-center gap-2">{right}</div>}
         </header>
       )}
-      <div className={`${title || right ? "px-4 pb-4" : "p-4"} ${bodyClassName}`}>{children}</div>
+      <div className={cn(bodyClassName.includes("p-0") ? "" : "p-5", bodyClassName)}>{children}</div>
     </motion.section>
   );
 }
@@ -32,11 +35,11 @@ export function Button({ children, onClick, kind = "default", size = "md", disab
   icon?: ReactNode; title?: string; className?: string; type?: "button" | "submit";
 }) {
   const variant = kind === "default" ? "outline" : kind === "ghost" ? "ghost" : "default";
-  const sizes = { sm: "h-9 rounded-lg px-3.5 text-[13px]", md: "h-10 rounded-lg px-4 text-sm", lg: "h-12 rounded-lg px-6 text-[15px]" };
+  const sizes = { sm: "h-8 rounded-[8px] px-3 text-[13px]", md: "h-9 rounded-[8px] px-3.5 text-[13.5px]", lg: "h-11 rounded-[10px] px-5 text-[15px]" };
   const looks: Record<BtnKind, string> = {
     primary: "btn-primary hover:bg-transparent",
-    default: "border-0 bg-[var(--surface)] text-[var(--ink)] shadow-[0_0_0_1px_var(--line),0_1px_2px_rgba(16,24,40,.06)] hover:bg-[var(--surface-2)]",
-    ghost: "text-[var(--ink-2)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]",
+    default: "border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] shadow-none hover:bg-[var(--hover)]",
+    ghost: "text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]",
     danger: "border-[var(--bad)] text-[var(--bad-ink)] bg-transparent hover:bg-[var(--bad-fill)]",
   };
   return (
@@ -62,7 +65,7 @@ const STATUS_STYLE: Record<string, { label: string; dot: string; hint: string }>
 export function DataBadge({ status, className = "" }: { status: DataStatus | string | null | undefined; className?: string }) {
   const s = STATUS_STYLE[status ?? "UNAVAILABLE"] ?? { label: String(status), dot: "var(--ink-2)", hint: "" };
   return (
-    <Badge variant="outline" title={s.hint} className={cn("gap-1.5 rounded-full px-2 py-0.5 text-xs font-semibold tracking-wide", className)}>
+    <Badge variant="outline" title={s.hint} className={cn("gap-1.5 rounded-full px-2 py-0.5 text-[12px] font-semibold", className)}>
       <span className="relative inline-flex h-2 w-2">
         {s.label === "LIVE" && <span className="absolute inline-flex h-full w-full animate-ping rounded-full opacity-60" style={{ background: s.dot }} aria-hidden />}
         <span className="relative inline-block h-2 w-2 rounded-full" style={{ background: s.dot }} aria-hidden />
@@ -74,21 +77,21 @@ export function DataBadge({ status, className = "" }: { status: DataStatus | str
 
 export function Pill({ children, tone = "neutral", title }: { children: ReactNode; tone?: "neutral" | "good" | "bad" | "warn" | "accent"; title?: string }) {
   const tones: Record<string, string> = {
-    neutral: "border-transparent bg-[var(--surface-2)] text-[var(--ink-2)]",
-    good: "border-[var(--good)] text-[var(--good-ink)]",
-    bad: "border-[var(--bad)] text-[var(--bad-ink)] bg-[var(--bad-fill)]",
-    warn: "border-[var(--warn)] text-[var(--warn-ink)]",
-    accent: "border-transparent text-[var(--ink)] bg-[var(--accent-soft)]",
+    neutral: "bg-[var(--sunken)] text-[var(--ink-2)]",
+    good: "bg-[var(--good-soft)] text-[var(--good-ink)]",
+    bad: "bg-[var(--bad-soft)] text-[var(--bad-ink)]",
+    warn: "bg-[color-mix(in_srgb,var(--warn)_14%,transparent)] text-[var(--warn-ink)]",
+    accent: "bg-[var(--accent-soft)] text-[var(--accent)]",
   };
-  return <Badge variant="outline" title={title} className={cn("gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium", tones[tone])}>{children}</Badge>;
+  return <Badge variant="outline" title={title} className={cn("gap-1 rounded-full border-transparent px-2 py-0.5 text-[12px] font-semibold", tones[tone])}>{children}</Badge>;
 }
 
 export function Field({ label, hint, children, className = "" }: { label: string; hint?: string; children: ReactNode; className?: string }) {
   return (
-    <label className={`flex flex-col gap-1 text-xs ${className}`}>
-      <span className="font-medium text-[var(--ink-2)]">{label}</span>
+    <label className={`flex flex-col gap-1 ${className}`}>
+      <span className="text-[13px] font-medium text-[var(--ink)]">{label}</span>
       {children}
-      {hint && <span className="text-xs text-[var(--ink-2)]">{hint}</span>}
+      {hint && <span className="text-[12px] text-[var(--ink-3)]">{hint}</span>}
     </label>
   );
 }
@@ -98,8 +101,8 @@ export function NumberInput({ value, onChange, step = 1, min, max, prefix, suffi
   prefix?: string; suffix?: string; className?: string; allowEmpty?: boolean; placeholder?: string;
 }) {
   return (
-    <div className={cn("flex h-9 items-center rounded-md border border-[var(--line)] transition focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent)]/30", className)}>
-      {prefix && <span className="pl-2 text-sm text-[var(--ink-2)]">{prefix}</span>}
+    <div className={cn("flex h-9 items-center overflow-hidden rounded-[8px] border border-[var(--line)] transition focus-within:border-[var(--accent)] focus-within:ring-2 focus-within:ring-[var(--accent)]/30", className)}>
+      {prefix && <span className="grid place-items-center self-stretch bg-[var(--sunken)] px-2.5 text-[13px] text-[var(--ink-3)]">{prefix}</span>}
       <input
         type="number" inputMode="decimal" step={step} min={min} max={max}
         className="num h-full w-full border-0 bg-transparent px-2.5 text-sm outline-none focus-visible:outline-none"
@@ -111,7 +114,7 @@ export function NumberInput({ value, onChange, step = 1, min, max, prefix, suffi
           else onChange(Number(v));
         }}
       />
-      {suffix && <span className="pr-2 text-sm text-[var(--ink-2)]">{suffix}</span>}
+      {suffix && <span className="grid place-items-center self-stretch bg-[var(--sunken)] px-2.5 text-[13px] text-[var(--ink-3)]">{suffix}</span>}
     </div>
   );
 }
@@ -124,14 +127,14 @@ export function Segmented<T extends string | number>({ options, value, onChange,
   const id = useId();
   return (
     <div role="radiogroup" style={cols ? { gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` } : undefined}
-      className={cn("gap-0.5 rounded-md bg-[var(--surface-2)] p-0.5", cols ? "grid w-full" : "inline-flex flex-wrap")}>
+      className={cn("gap-0.5 rounded-[10px] bg-[var(--sunken)] p-[3px]", cols ? "grid w-full" : "inline-flex flex-wrap")}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <button key={String(o.value)} role="radio" aria-checked={on} title={o.title} onClick={() => onChange(o.value)}
-            className={cn("relative whitespace-nowrap rounded font-medium transition-colors", size === "sm" ? "h-7 px-3 text-[12px]" : "h-8 px-4 text-[13px]",
-              on ? "text-[var(--accent-ink)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]")}>
-            {on && <motion.span layoutId={id} transition={spring} className="absolute inset-0 rounded bg-[var(--accent)]" />}
+            className={cn("relative whitespace-nowrap rounded-[8px] font-medium transition-colors", size === "sm" ? "h-7 px-3 text-[12.5px]" : "h-8 px-3.5 text-[13px]",
+              on ? "font-semibold text-[var(--ink)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]")}>
+            {on && <motion.span layoutId={id} transition={spring} className="absolute inset-0 rounded-[8px] bg-[var(--surface)] shadow-[0_1px_2px_rgba(16,24,40,.08),0_0_0_1px_var(--line)]" />}
             <span className="relative">{o.label}</span>
           </button>
         );
@@ -144,8 +147,8 @@ export function Segmented<T extends string | number>({ options, value, onChange,
 export function Chip({ on, onClick, title, children, className = "", icon }: { on?: boolean; onClick?: () => void; title?: string; children: ReactNode; className?: string; icon?: ReactNode }) {
   return (
     <button type="button" aria-pressed={on} title={title} onClick={onClick}
-      className={cn("inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded px-3 text-[12px] font-medium transition-colors",
-        on ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--surface-2)]", className)}>
+      className={cn("inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-[8px] px-3 text-[13px] font-medium transition-colors",
+        on ? "border border-[color-mix(in_srgb,var(--accent)_40%,transparent)] bg-[var(--accent-soft)] text-[var(--accent)]" : "border border-[var(--line)] bg-[var(--surface)] text-[var(--ink)] hover:bg-[var(--hover)]", className)}>
       {icon}
       {children}
     </button>
@@ -165,9 +168,9 @@ export function Stat({ label, value, sub, tone }: { label: string; value: ReactN
   const color = tone === "good" ? "text-[var(--good-ink)]" : tone === "bad" ? "text-[var(--bad-ink)]" : "";
   return (
     <div className="min-w-0">
-      <div className="text-xs font-medium uppercase tracking-wide text-[var(--ink-2)]">{label}</div>
-      <div className={`num text-base font-semibold ${color}`}>{value}</div>
-      {sub && <div className="text-xs text-[var(--ink-2)]">{sub}</div>}
+      <div className="text-[12.5px] font-medium text-[var(--ink-3)]">{label}</div>
+      <div className={`num text-[18px] font-semibold ${color}`}>{value}</div>
+      {sub && <div className="text-[12px] text-[var(--ink-3)]">{sub}</div>}
     </div>
   );
 }
@@ -221,17 +224,14 @@ export function CountUp({ value, format = (n: number) => Math.round(n).toLocaleS
 }
 
 /** Consistent page title block: title, one-line purpose, optional right-hand actions. */
-export function PageHeader({ title, hint, icon, actions }: { title: string; hint?: string; icon?: ReactNode; actions?: ReactNode }) {
+export function PageHeader({ title, hint, actions }: { title: string; hint?: string; icon?: ReactNode; actions?: ReactNode }) {
   return (
-    <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-      <div className="flex items-center gap-3">
-        {icon && <span className="flex size-10 items-center justify-center rounded-md bg-[var(--accent-soft)] text-[var(--accent)] ring-1 ring-[var(--accent)]/20 [&>svg]:size-5">{icon}</span>}
-        <div>
-          <h1 className="text-xl font-semibold tracking-tight">{title}</h1>
-          {hint && <p className="text-sm text-[var(--ink-2)]">{hint}</p>}
-        </div>
+    <div className="mb-5 flex flex-wrap items-end gap-3">
+      <div className="min-w-0">
+        <h1 className="text-[22px] font-semibold tracking-tight">{title}</h1>
+        {hint && <p className="text-[14px] text-[var(--ink-3)]">{hint}</p>}
       </div>
-      {actions}
+      {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
     </div>
   );
 }
@@ -245,10 +245,22 @@ export function Kbd({ children }: { children: ReactNode }) {
 export function KpiTile({ label, value, sub, tone, className = "" }: { label: string; value: ReactNode; sub?: ReactNode; tone?: "good" | "bad"; className?: string }) {
   const color = tone === "good" ? "text-[var(--good-ink)]" : tone === "bad" ? "text-[var(--bad-ink)]" : "";
   return (
-    <div className={cn("rounded-md bg-[var(--surface-2)] px-4 py-3.5", className)}>
-      <div className="text-[13px] text-[var(--ink-2)]">{label}</div>
-      <div className={cn("num mt-1 text-xl font-semibold tracking-tight", color)}>{value}</div>
-      {sub && <div className="mt-0.5 text-xs text-[var(--ink-2)]">{sub}</div>}
+    <div className={cn("px-5 py-4", className)}>
+      <div className="text-[12.5px] text-[var(--ink-3)]">{label}</div>
+      <div className={cn("num mt-1 text-[20px] font-semibold tracking-tight", color)}>{value}</div>
+      {sub && <div className="mt-0.5 text-[12px] text-[var(--ink-3)]">{sub}</div>}
+    </div>
+  );
+}
+
+const STRIP_COLS: Record<number, string> = { 1: "md:grid-cols-1", 2: "md:grid-cols-2", 3: "md:grid-cols-3", 4: "md:grid-cols-4", 5: "md:grid-cols-5", 6: "md:grid-cols-6" };
+/** One bordered row of KPI cells separated by hairlines. */
+export function KpiStrip({ items }: { items: { label: string; value: ReactNode; sub?: ReactNode; tone?: "good" | "bad" }[] }) {
+  return (
+    <div className={cn("grid grid-cols-2 overflow-hidden rounded-[16px] border border-[var(--line)] bg-[var(--surface)]", STRIP_COLS[items.length] ?? "md:grid-cols-4")}>
+      {items.map((it, i) => (
+        <KpiTile key={i} {...it} className="border-r border-[var(--line-soft)] last:border-r-0" />
+      ))}
     </div>
   );
 }

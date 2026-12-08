@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Activity, AlertTriangle, BarChart3, Crosshair, LineChart } from "lucide-react";
 import { api, type HistoryReport } from "../api";
 import { useApp } from "../App";
-import { Button, Card, EmptyState, ErrorNote, FeatureTile, Pill, Segmented, Spinner, Stat } from "../components/ui";
+import { Button, Card, EmptyState, ErrorNote, FeatureTile, Pill, Segmented, Spinner } from "../components/ui";
 import { pct } from "../lib/format";
 
 const P = ["50", "60", "70", "80", "90", "95", "99"];
@@ -54,18 +54,25 @@ export default function History() {
   };
 
   return (
-    <div className="flex flex-col gap-4">
-      <Card title="Historical NIFTY movement intelligence" right={<Segmented size="sm" value={conv} onChange={setConv} options={[{ value: "expiry", label: "Expiry weeks (Wed→Tue)" }, { value: "calendar", label: "Calendar weeks" }]} />}>
+    <div className="flex flex-col gap-5">
+      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+        <div>
+          <h1 className="text-[22px] font-semibold tracking-tight">History</h1>
+          <p className="text-[14px] text-[var(--ink-3)]">How far NIFTY has really moved in a week, and what range that suggests.</p>
+        </div>
+        <div className="ml-auto"><Segmented size="sm" value={conv} onChange={setConv} options={[{ value: "expiry", label: "Expiry weeks (Wed→Tue)" }, { value: "calendar", label: "Calendar weeks" }]} /></div>
+      </div>
+      <Card title="Data" bodyClassName="flex flex-col gap-3 p-5">
         <div className="flex flex-wrap items-center gap-2">
           <Button onClick={fetchIbkr} disabled={busy}>{busy ? <Spinner /> : null} Fetch 10 years from {status?.adapter === "ibkr" ? "IBKR" : "current source"}</Button>
           <Button onClick={() => file.current?.click()} disabled={busy}>Import CSV…</Button>
           <input ref={file} type="file" accept=".csv,text/csv" hidden onChange={(e) => e.target.files?.[0] && importCsv(e.target.files[0])} />
-          <span className="text-xs text-[var(--ink-2)]">CSV with Date, Open, High, Low, Close (e.g. downloaded from niftyindices.com historical data).</span>
+          <span className="text-[12.5px] text-[var(--ink-3)]">CSV with Date, Open, High, Low, Close (e.g. downloaded from niftyindices.com historical data).</span>
         </div>
-        {err && <div className="mt-2"><ErrorNote>{err}</ErrorNote></div>}
-        {rep && !rep.available && rep.reason && <p className="mt-3 text-sm text-[var(--ink-2)]">{rep.reason}</p>}
+        {err && <ErrorNote>{err}</ErrorNote>}
+        {rep && !rep.available && rep.reason && <p className="text-[14px] text-[var(--ink-3)]">{rep.reason}</p>}
         {rep?.available && (
-          <div className="mt-3 flex flex-wrap items-center gap-2 text-xs text-[var(--ink-2)]">
+          <div className="flex flex-wrap items-center gap-2 text-[12.5px] text-[var(--ink-3)]">
             {rep.synthetic ? <Pill tone="bad">SYNTHETIC demo data: not real NIFTY history</Pill> : <Pill>Source</Pill>}
             <span>{rep.source}</span>
             <span>· {rep.all.periods} periods, {rep.all.from} → {rep.all.to}</span>
@@ -90,8 +97,23 @@ export default function History() {
 
       {rep?.available && (
         <>
-          <div className="grid gap-4 lg:grid-cols-3">
-            <Card title="Suggested ranges by profile" className="lg:col-span-2">
+          <div className="grid grid-cols-2 overflow-hidden rounded-[16px] border border-[var(--line)] bg-[var(--surface)] md:grid-cols-4">
+            {([
+              ["Recent 13 weeks σ", `${rep.regime.recent_13w_std_pct.toFixed(2)}%`, undefined],
+              ["Full-history σ", `${rep.regime.long_std_pct.toFixed(2)}%`, undefined],
+              ["Ratio", rep.regime.ratio?.toFixed(2) ?? "—", undefined],
+              ["Regime", rep.regime.label ?? "—", rep.regime.label === "HIGH" ? "Consider a wider range" : undefined],
+            ] as [string, string, string | undefined][]).map(([l, v, sub], i) => (
+              <div key={l} className={`border-[var(--line-soft)] px-5 py-4 ${i < 3 ? "border-r" : ""} ${i < 2 ? "border-b md:border-b-0" : ""}`}>
+                <div className="text-[12.5px] font-medium text-[var(--ink-3)]">{l}</div>
+                <div className={`num text-[20px] font-semibold ${l === "Regime" && v === "HIGH" ? "text-[var(--bad-ink)]" : ""}`}>{v}</div>
+                {sub && <div className="text-[12px] text-[var(--ink-3)]">{sub}</div>}
+              </div>
+            ))}
+          </div>
+
+          <div>
+            <Card title={<span className="flex flex-wrap items-baseline gap-x-3">Suggested ranges by profile <span className="text-[13px] font-normal text-[var(--ink-3)]">Close-to-close ranges from past weeks</span></span>}>
               <div className="tbl-wrap"><table className="tbl">
                 <thead><tr><th>Profile</th><th>Coverage target</th><th>Range (close-to-close)</th><th>Stayed inside intraweek</th><th /></tr></thead>
                 <tbody>
@@ -106,20 +128,12 @@ export default function History() {
                   ))}
                 </tbody>
               </table></div>
-              <p className="mt-2 text-xs text-[var(--ink-2)]">Coverage = share of past weeks whose close-to-close move stayed in the range. It is <b>not</b> a probability of profit; markets change and the past does not repeat exactly.</p>
-            </Card>
-            <Card title="Volatility regime">
-              <div className="grid grid-cols-2 gap-3">
-                <Stat label="Recent 13 weeks σ" value={`${rep.regime.recent_13w_std_pct.toFixed(2)}%`} />
-                <Stat label="Full-history σ" value={`${rep.regime.long_std_pct.toFixed(2)}%`} />
-                <Stat label="Ratio" value={rep.regime.ratio?.toFixed(2) ?? "—"} />
-                <Stat label="Regime" value={rep.regime.label ?? "—"} sub={rep.regime.label === "HIGH" ? "Consider a wider range" : undefined} />
-              </div>
+              <p className="mt-2 text-[12.5px] text-[var(--ink-3)]">Coverage = share of past weeks whose close-to-close move stayed in the range. It is <b>not</b> a probability of profit; markets change and the past does not repeat exactly.</p>
             </Card>
           </div>
 
           <div className="grid gap-4 lg:grid-cols-2">
-            <Card title="Weekly move distribution"><Histogram data={rep.histogram} /></Card>
+            <Card title={<span className="flex flex-wrap items-baseline gap-x-3">Weekly move distribution <span className="text-[13px] font-normal text-[var(--ink-3)]">{rep.all.periods} weeks</span></span>}><Histogram data={rep.histogram} /></Card>
             <Card title="How often weeks exceed a move">
               <div className="tbl-wrap"><table className="tbl is-num">
                 <thead><tr><th>Move</th><th>Closed beyond ±</th><th>Closed up &gt;</th><th>Closed down &gt;</th><th>Touched up</th><th>Touched down</th></tr></thead>

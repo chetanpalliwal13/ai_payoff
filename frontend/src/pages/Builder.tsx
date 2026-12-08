@@ -1,6 +1,5 @@
-import { ChevronDown } from "lucide-react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Fragment, useEffect, useMemo, useRef, useState } from "react";
+import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
 import { api, summaryOf, type Analysis, type IndexInfo, type IndexQuote, type LegIn, type OptionChain, type OptionQuote, type Right } from "../api";
@@ -16,7 +15,7 @@ import { templateByName } from "../lib/templates";
 import { StrategyDetail } from "../components/Strategy";
 import Explorer from "../components/Explorer";
 import { UnderlyingCtx } from "../lib/underlying";
-import { Button, Card, Chip, DataBadge, ErrorNote, Field, NumberInput, Spinner } from "../components/ui";
+import { Button, Card, Chip, DataBadge, ErrorNote, Field, NumberInput, Segmented, Spinner } from "../components/ui";
 import { useMarket } from "../hooks/useMarket";
 import { ago, daysTo, fmtDate, inr, lvl, pct } from "../lib/format";
 import { cn } from "@/lib/utils";
@@ -60,29 +59,6 @@ function chainStats(chain: OptionChain | null, spot: number | null) {
     iv: ivs.length ? (ivs.reduce((a, b) => a + b, 0) / ivs.length) * 100 : null,
     pcr: sum("C") ? sum("P") / sum("C") : null, callWall: top("C"), putWall: top("P"),
   };
-}
-
-/** The position you are building, shown with the chain so it is always in view. */
-function LiveSummary({ a, legs, busy, index }: { a: Analysis | null; legs: number; busy: boolean; index: string }) {
-  if (!legs) return null;
-  const item = (label: string, v: string, tone?: string) => (
-    <div className="flex min-w-0 flex-col px-3 py-1.5 sm:px-4"><span className="text-xs text-[var(--ink-2)]">{label}</span><span className={cn("num truncate text-[15px] font-semibold", tone)}>{v}</span></div>
-  );
-  return (
-    <div className="mb-3">
-      <div className="no-scrollbar flex items-center divide-x divide-[var(--line)] overflow-x-auto rounded-md bg-[var(--surface-2)]">
-        <div className="flex shrink-0 flex-col px-3 py-1.5 sm:px-4"><span className="text-xs text-[var(--ink-2)]">{index}</span><span className="text-[15px] font-semibold">{legs} leg{legs > 1 ? "s" : ""}</span></div>
-        {a ? <>
-          {item(a.net_premium >= 0 ? "Net credit" : "Net debit", inr(Math.abs(a.net_premium)), a.net_premium >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
-          {item("Min profit in range", inr(a.min_profit_in_range, { sign: true }), a.min_profit_in_range >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
-          {a.margin && item("Margin (est.)", inr(a.margin.estimate))}
-          {item("Max loss", a.max_loss_unlimited || a.max_loss === null ? "Unlimited" : inr(-Math.abs(a.max_loss)), "text-[var(--bad-ink)]")}
-          {a.target !== null && item("Target", a.meets_target ? "✓ Met" : "✕ Not met", a.meets_target ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
-        </> : <div className="px-4 py-2 text-[13px] text-[var(--ink-2)]">Pricing…</div>}
-        {busy && <div className="ml-auto shrink-0 px-3"><Spinner /></div>}
-      </div>
-    </div>
-  );
 }
 
 /** Floating "what if I click this?" card: the position after the click, with the change against what you hold now. */
@@ -152,34 +128,42 @@ function IndexBar({ infos, quotes, value, onChange, chain, spot, info }: {
 }
 
 /** Advanced read of the position: greeks, break-evens, risk and margin. Model values (Black-Scholes), labelled as such. */
-function PositionPanel({ a, busy }: { a: Analysis | null; busy: boolean }) {
-  if (!a) return <div className="rounded-lg bg-[var(--surface-2)] p-4 text-[13px] text-[var(--ink-2)]">{busy ? "Pricing…" : "Add legs to see greeks, break-evens and margin."}</div>;
-  const tile = (name: string, v: string, sub: string, tone?: string) => (
-    <div className="rounded-lg bg-[var(--surface-2)] px-3 py-2.5">
-      <div className="text-xs text-[var(--ink-2)]">{name}</div>
-      <div className={cn("num text-[17px] font-semibold leading-6", tone)}>{v}</div>
-      <div className="t-caption leading-4">{sub}</div>
+function PositionPanel({ a, busy, capital }: { a: Analysis | null; busy: boolean; capital: number | null }) {
+  if (!a) return <div className="rounded-[12px] bg-[var(--sunken)] p-4 text-[13px] text-[var(--ink-3)]">{busy ? "Pricing…" : "Add legs to see greeks, break-evens and margin."}</div>;
+  const head = (t: string, note?: string) => <div className="mb-2 flex items-baseline justify-between"><h3 className="text-[13px] font-medium text-[var(--ink-3)]">{t}</h3>{note && <span className="text-[12px] text-[var(--ink-3)]">{note}</span>}</div>;
+  const row = (label: string, v: ReactNode, tone?: string) => (
+    <div className="flex items-baseline justify-between gap-3 border-b border-dashed border-[var(--line)] py-2 last:border-b-0">
+      <span className="text-[13px] text-[var(--ink-2)]">{label}</span>
+      <span className={cn("num text-right text-[14px] font-semibold", tone)}>{v}</span>
     </div>
   );
+  const worst = a.min_profit_in_range;
+  const margin = a.margin.estimate;
+  const used = capital ? Math.min(100, (margin / capital) * 100) : null;
   return (
-    <div className="flex min-w-0 flex-col gap-3">
-      <div>
-        <div className="mb-1.5 flex items-baseline justify-between"><span className="t-label !text-[var(--ink)] !font-semibold">Greeks</span><span className="t-caption">model estimate</span></div>
+    <>
+      <section>
+        {head("Position greeks", "model estimate")}
         <GreekTiles g={a.greeks} />
-      </div>
-      <div>
-        <div className="mb-1.5"><span className="t-label !text-[var(--ink)] !font-semibold">Break-evens</span></div>
-        <div className="flex flex-wrap gap-1.5">
-          {a.breakevens.length ? a.breakevens.map((b) => (
-            <span key={b.level} className="num inline-flex h-7 items-center gap-1.5 rounded-full bg-[var(--surface-2)] px-3 text-[13px]"><b>{lvl(b.level)}</b><span className="text-[var(--ink-2)]">{b.pct >= 0 ? "+" : "−"}{Math.abs(b.pct).toFixed(2)}%</span></span>
-          )) : <span className="t-caption">none within the shown range</span>}
+      </section>
+      <section>
+        {head("Risk")}
+        <div>
+          {row("Best in range", inr(a.max_profit_in_range, { sign: true }), a.max_profit_in_range >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
+          {row("Worst in range", inr(worst, { sign: true }), worst >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
+          {row("Break-evens", a.breakevens.length ? a.breakevens.map((b) => `${lvl(b.level)} (${b.pct >= 0 ? "+" : "−"}${Math.abs(b.pct).toFixed(1)}%)`).join(" · ") : <span className="font-normal text-[var(--ink-3)]">none in range</span>)}
         </div>
-      </div>
-      <div className="grid grid-cols-2 gap-2">
-        {tile("Best in range", inr(a.max_profit_in_range, { sign: true }), "most you make inside your range", a.max_profit_in_range >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
-        {tile("Margin (est.)", inr(a.margin.estimate), a.return_on_margin === null ? a.margin.label : `${(a.return_on_margin * 100).toFixed(1)}% return on margin`)}
-      </div>
-    </div>
+      </section>
+      <section>
+        {head("Margin use")}
+        <div className="text-[13px] text-[var(--ink-2)]">
+          <b className="num text-[var(--ink)]">{inr(margin)}</b>{capital ? <> of {inr(capital)} capital</> : <> estimated · set trading capital to see usage</>}
+          {a.return_on_margin !== null && <span className="text-[var(--ink-3)]"> · {(a.return_on_margin * 100).toFixed(1)}% return on margin</span>}
+        </div>
+        {used !== null && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--sunken)]" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)} aria-label="Margin as a share of capital"><div className="h-full rounded-full bg-[var(--accent)] transition-[width]" style={{ width: `${used}%` }} /></div>}
+        <p className="mt-1.5 text-[12px] text-[var(--ink-3)]">{a.margin.label}</p>
+      </section>
+    </>
   );
 }
 
@@ -211,7 +195,6 @@ export default function Builder() {
   const [busy, setBusy] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-  const [histOpen, setHistOpen] = useState(false);
   const [setOpen, setSetOpen] = useState(false);
   const [leftTab, setLeftTab] = useState<"legs" | "ready">("ready");
   const tabInit = useRef(false);
@@ -433,13 +416,34 @@ export default function Builder() {
     )}
     {tip && createPortal(<TipCard tip={tip} a={tipA} base={legs.length ? analysis : null} />, document.body)}
     <IndexBar infos={infos} quotes={quotes} value={index} onChange={switchIndex} chain={chain} spot={spot} info={info} />
+    {legs.length > 0 && (() => {
+      const a = analysis;
+      const tone = (v: number) => (v >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]");
+      const items: { label: string; value: string; sub?: string; tone?: string }[] = a ? [
+        { label: "Max profit", value: a.max_profit_unlimited ? "Unlimited" : inr(a.max_profit ?? a.max_profit_in_range, { sign: true }), sub: `best in range ${inr(a.max_profit_in_range, { sign: true })}`, tone: "text-[var(--good-ink)]" },
+        { label: "Max loss", value: a.max_loss_unlimited || a.max_loss === null ? "Unlimited" : inr(-Math.abs(a.max_loss)), sub: a.max_loss_unlimited ? "open risk" : "defined risk", tone: "text-[var(--bad-ink)]" },
+        { label: "Break-evens", value: a.breakevens.length ? a.breakevens.map((b) => lvl(b.level)).join(" · ") : "—", sub: a.breakevens.length ? a.breakevens.map((b) => `${b.pct >= 0 ? "+" : "−"}${Math.abs(b.pct).toFixed(1)}%`).join(" · ") : "none in range" },
+        { label: a.net_premium >= 0 ? "Net credit" : "Net debit", value: inr(Math.abs(a.net_premium)), sub: a.net_premium >= 0 ? "you receive" : "you pay", tone: tone(a.net_premium) },
+        { label: "Margin (est.)", value: inr(a.margin.estimate), sub: a.return_on_margin === null ? a.margin.label : `${(a.return_on_margin * 100).toFixed(1)}% return on margin` },
+      ] : [];
+      return (
+        <div className="grid grid-cols-2 overflow-hidden rounded-[16px] border border-[var(--line)] bg-[var(--surface)] md:grid-cols-5">
+          {a ? items.map((it) => (
+            <div key={it.label} className="min-w-0 border-b border-r border-[var(--line-soft)] px-5 py-4 md:border-b-0 md:last:border-r-0">
+              <div className="text-[12.5px] text-[var(--ink-3)]">{it.label}</div>
+              <div className={cn("num truncate text-[20px] font-semibold leading-7", it.tone)}>{it.value}</div>
+              {it.sub && <div className="truncate text-[12px] text-[var(--ink-3)]">{it.sub}</div>}
+            </div>
+          )) : <div className="col-span-full flex items-center gap-2 px-5 py-4 text-[13px] text-[var(--ink-3)]">{busy ? <><Spinner /> Pricing…</> : "Pricing…"}</div>}
+        </div>
+      );
+    })()}
     <div className="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-4">
         <Card className="flex flex-col" bodyClassName="flex min-h-0 flex-col"
           title={<span className="flex items-center gap-2">Option chain <DataBadge status={chain?.status} /></span>}
           right={<span className="num t-caption">{index} {lvl(spot)} · lot {chain?.lot_size ?? "—"} · {ago(chain?.as_of)}</span>}
         >
-          <LiveSummary a={analysis} legs={legs.length} busy={busy} index={index} />
           <div className="no-scrollbar -mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Expiry">
             {expiries.slice(0, 8).map((e) => (
               <Chip key={e} on={e === expiry} onClick={() => setExpiry(e)} className="shrink-0">
@@ -499,44 +503,54 @@ export default function Builder() {
       <div className="flex min-w-0 flex-col gap-4">
         {analysis?.priced_legs?.length ? (
           <Card title={<span className="flex items-center gap-2">Payoff {busy && <Spinner />}</span>} right={<span className="num t-caption">{analysis.lot_size ? `lot ${analysis.lot_size}` : ""}</span>}>
-            <Explorer compact greeks={analysis.greeks} summary={{ maxProfit: analysis.max_profit_unlimited ? null : analysis.max_profit ?? analysis.max_profit_in_range, maxLoss: analysis.max_loss, lossUnlimited: analysis.max_loss_unlimited, breakevens: analysis.breakevens.map((b) => b.level), net: analysis.net_premium, margin: analysis.margin?.estimate ?? null }} legs={analysis.priced_legs} reference={analysis.reference_spot} range={[analysis.range.low, analysis.range.high]} sigma={sigma} lotSize={analysis.lot_size} />
+            <Explorer compact greeks={analysis.greeks} legs={analysis.priced_legs} reference={analysis.reference_spot} range={[analysis.range.low, analysis.range.high]} sigma={sigma} lotSize={analysis.lot_size} />
           </Card>
         ) : (
           <Card title="Payoff"><div className="grid min-h-[22rem] place-items-center text-center"><div><div className="t-title">Your payoff appears here</div><p className="t-body muted mt-1 max-w-xs">Click a bid or ask in the option chain, or pick an idea in the strategy builder below.</p></div></div></Card>
         )}
       </div>
     </div>
-        <Card title={<span className="flex items-center gap-2">Strategy builder {busy && <Spinner />}</span>}>
-          <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
-          <div className="min-w-0">
+        <Card className="overflow-hidden" bodyClassName="p-0!"
+          title={<span className="flex flex-wrap items-baseline gap-x-3">Strategy builder {busy && <Spinner />}<span className="text-[13px] font-normal text-[var(--ink-3)]">{index}{legs.length ? ` · ${legs.length} leg${legs.length > 1 ? "s" : ""}` : ""}{expiry ? ` · expiry ${fmtDate(expiry)}` : ""}</span></span>}
+          right={<Segmented size="sm" value={leftTab} onChange={setLeftTab} options={[{ value: "legs", label: `Legs (${legs.length})` }, { value: "ready", label: "Ready-made" }]} />}>
+          <div className="grid xl:grid-cols-[minmax(0,1fr)_340px]">
+          <div className="min-w-0 xl:border-r xl:border-[var(--line-soft)]">
           {saveOpen && (
-            <form onSubmit={(e) => { e.preventDefault(); void doSave(); }} className="mb-3 flex flex-wrap items-center gap-2 rounded-md bg-[var(--accent-soft)] p-2.5">
+            <form onSubmit={(e) => { e.preventDefault(); void doSave(); }} className="mx-5 mt-4 flex flex-wrap items-center gap-2 rounded-[12px] bg-[var(--accent-soft)] p-2.5">
               <input autoFocus value={saveName} onChange={(e) => setSaveName(e.target.value)} aria-label="Strategy name" placeholder="Name this strategy"
                 onKeyDown={(e) => { if (e.key === "Escape") setSaveOpen(false); }}
-                className="h-9 min-w-[10rem] flex-1 rounded-lg bg-[var(--surface)] px-3 text-sm" />
+                className="h-9 min-w-[10rem] flex-1 rounded-[8px] bg-[var(--surface)] px-3 text-sm" />
               <Button size="sm" kind="primary" type="submit" loading={saving} disabled={!saveName.trim()}>Save strategy</Button>
               <Button size="sm" kind="ghost" onClick={() => setSaveOpen(false)}>Cancel</Button>
             </form>
           )}
-          <div role="tablist" aria-label="Strategy builder view" className="mb-3 flex w-fit gap-1 rounded-xl bg-[var(--surface-2)] p-1">
-            {([["legs", `Legs (${legs.length})`], ["ready", "Ready-made"]] as const).map(([v, l]) => (
-              <button key={v} role="tab" aria-selected={leftTab === v} onClick={() => setLeftTab(v)}
-                className={cn("h-8 rounded-lg px-3.5 text-[13px] font-medium transition-all", leftTab === v ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_0_0_1px_var(--line),0_1px_3px_rgba(16,24,40,.12)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]")}>{l}</button>
-            ))}
-          </div>
           <AnimatePresence mode="wait" initial={false}>
           {leftTab === "ready" ? (
-            <motion.div key="ready" {...fadeSwap} role="tabpanel">
+            <motion.div key="ready" {...fadeSwap} role="tabpanel" className="p-5">
               <StrategyGallery onPick={(n) => { template(n); setLeftTab("legs"); }} title="Start from an idea, or click prices in the chain" />
             </motion.div>
           ) : (
           <motion.div key="legs" {...fadeSwap} role="tabpanel">
+          {legs.length > 0 && <div className="px-5 pt-3">
           <AllLegsLots lots={legs.map((l) => Math.abs(l.lots))} maxLots={maxLots} onStep={(d) => {
             touch(...legs.map(legKey));
             ver.setNote(`All legs ${d > 0 ? "+" : "−"}1 lot`);
             setLegs((ls) => ls.map((x) => ({ ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.max(1, Math.abs(x.lots) + d)) })));
           }} />
-          <div className="flex flex-col gap-2">
+          </div>}
+          <div className="overflow-x-auto">
+          <table className="w-full min-w-[680px] text-[14px]" aria-label="Strategy legs">
+            <thead>
+              <tr className="bg-[var(--sunken)] text-left text-[12.5px] font-medium text-[var(--ink-3)]">
+                <th className="py-2 pl-5 pr-3 font-medium">Side</th>
+                <th className="px-3 py-2 font-medium">Contract</th>
+                <th className="px-3 py-2 font-medium">Lots</th>
+                <th className="px-3 py-2 text-right font-medium">Price</th>
+                <th className="px-3 py-2 text-right font-medium">Value</th>
+                <th className="w-12 py-2 pl-1 pr-4"><span className="sr-only">Remove</span></th>
+              </tr>
+            </thead>
+            <tbody>
           <AnimatePresence initial={false}>
           {legs.map((l, i) => {
             const pl = analysis?.priced_legs?.find((x) => x.strike === l.strike && x.right === l.right && x.expiry === l.expiry);
@@ -545,107 +559,118 @@ export default function Builder() {
             const cash = px !== null && lot ? px * lot * Math.abs(l.lots) : null;
             const buy = l.lots > 0;
             const dte = Math.max(0, Math.round(daysTo(l.expiry)));
+            const ivRaw = pl?.iv ?? (l.expiry === expiry ? q(l.strike, l.right)?.iv : null) ?? null;
+            const iv = ivRaw ? (ivRaw < 3 ? ivRaw * 100 : ivRaw) : null;
             return (
-            <motion.div key={`${l.expiry}${l.strike}${l.right}`} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -12 }} transition={spring} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-l-[3px] bg-[var(--surface-2)] py-2 pl-3 pr-2", buy ? "border-l-[var(--good)]" : "border-l-[var(--bad)]")}>
-              <button onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: -x.lots } : x))); }}
-                className={cn("grid size-8 place-items-center rounded text-sm font-bold text-white transition-colors", buy ? "bg-[var(--good)] hover:brightness-95" : "bg-[var(--bad)] hover:brightness-95")} title={`${buy ? "Bought" : "Sold"}: click to flip`} aria-label={`${buy ? "Buy" : "Sell"}, click to flip`}>
-                {buy ? "B" : "S"}
-              </button>
-              <div className="min-w-0">
+            <motion.tr key={`${l.expiry}${l.strike}${l.right}`} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -12 }} transition={spring} className="border-b border-[var(--line-soft)] transition-colors hover:bg-[var(--hover)]">
+              <td className="py-3.5 pl-5 pr-3">
+                <button onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: -x.lots } : x))); }}
+                  className={cn("grid h-[26px] w-11 place-items-center rounded-[6px] text-[12px] font-bold transition-[filter] hover:brightness-95", buy ? "bg-[var(--good-soft)] text-[var(--good-ink)]" : "bg-[var(--bad-soft)] text-[var(--bad-ink)]")} title={`${buy ? "Bought" : "Sold"}: click to flip`} aria-label={`${buy ? "Buy" : "Sell"}, click to flip`}>
+                  {buy ? "BUY" : "SELL"}
+                </button>
+              </td>
+              <td className="px-3 py-3.5">
                 <div className="flex items-center gap-1.5">
                   <span className="num text-[15px] font-semibold">{l.strike}</span>
-                  <span className="inline-flex h-5 items-center rounded border border-[var(--warn)] bg-[color-mix(in_srgb,var(--warn)_12%,transparent)] px-1.5 text-xs font-bold text-[var(--warn-ink)]">{l.right}E</span>
+                  <span className={cn("inline-flex h-5 items-center rounded-full px-2 text-[12px] font-semibold", l.right === "C" ? "bg-[var(--bad-soft)] text-[var(--bad-ink)]" : "bg-[var(--good-soft)] text-[var(--good-ink)]")}>{l.right}E</span>
                   {manual.includes(legKey(l)) && <span className="size-1.5 rounded-full bg-[var(--warn)]" title="Added or changed by you" aria-label="Added or changed by you" />}
                 </div>
-                <div className="num t-caption">{fmtDate(l.expiry)} · {dte}d</div>
-              </div>
-              <div className="flex h-8 items-center overflow-hidden rounded border border-[var(--line)] bg-[var(--surface)]">
-                <button className="h-full px-2.5 transition-colors hover:bg-[var(--line)]" aria-label="One lot fewer" onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.max(1, Math.abs(x.lots) - 1) } : x))); }}>−</button>
-                <span className="num w-9 text-center text-[13px] font-medium">{Math.abs(l.lots)} lot{Math.abs(l.lots) > 1 ? "s" : ""}</span>
-                <button className="h-full px-2.5 transition-colors hover:bg-[var(--line)] disabled:opacity-30" aria-label="One lot more" disabled={Math.abs(l.lots) >= maxLots} onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.abs(x.lots) + 1) } : x))); }}>+</button>
-              </div>
-              <div className="ml-auto flex items-center gap-2">
-                <div className="text-right leading-tight">
-                  <div className={cn("num text-[13px] font-semibold", buy ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]")}>{cash === null ? "…" : `${buy ? "−" : "+"}${inr(cash)}`}</div>
-                  <div className="t-caption">{buy ? "you pay" : "you receive"}</div>
+                <div className="num text-[12.5px] text-[var(--ink-3)]">{fmtDate(l.expiry)} · {dte} day{dte === 1 ? "" : "s"} left{iv ? ` · IV ${iv.toFixed(1)}%` : ""}</div>
+              </td>
+              <td className="px-3 py-3.5">
+                <div className="inline-flex h-8 items-center overflow-hidden rounded-[8px] border border-[var(--line)] bg-[var(--surface)]">
+                  <button className="h-full w-7 transition-colors hover:bg-[var(--hover)] disabled:opacity-30" aria-label="One lot fewer" disabled={Math.abs(l.lots) <= 1} onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.max(1, Math.abs(x.lots) - 1) } : x))); }}>−</button>
+                  <span className="num w-8 text-center text-[13px] font-medium" aria-label={`${Math.abs(l.lots)} lot${Math.abs(l.lots) > 1 ? "s" : ""}`}>{Math.abs(l.lots)}</span>
+                  <button className="h-full w-7 transition-colors hover:bg-[var(--hover)] disabled:opacity-30" aria-label="One lot more" disabled={Math.abs(l.lots) >= maxLots} onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.abs(x.lots) + 1) } : x))); }}>+</button>
                 </div>
-                <label className="relative">
+              </td>
+              <td className="px-3 py-3.5 text-right">
+                <label className="inline-block">
                   <span className="sr-only">Price override for {l.strike} {l.right}E</span>
-                  <span aria-hidden className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-xs text-[var(--ink-2)]">₹</span>
-                  <input className="num h-8 w-24 rounded bg-[var(--surface)] pl-5 pr-2 text-[13px] shadow-[0_0_0_1px_var(--line)]" inputMode="decimal" placeholder={px !== null ? px.toFixed(2) : "auto"} title="Manual price override (marks the result indicative); empty = live bid/ask"
+                  <input className="num h-8 w-24 rounded-[8px] border border-[var(--line)] bg-[var(--surface)] px-2 text-right text-[13px] placeholder:text-[var(--ink-3)]" inputMode="decimal" placeholder={px !== null ? px.toFixed(2) : "auto"} title="Manual price override (marks the result indicative); empty = live bid/ask"
                     value={l.price ?? ""} onChange={(e) => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, price: e.target.value === "" ? null : Number(e.target.value) } : x))); }} />
                 </label>
-                <button className="flex size-8 items-center justify-center rounded text-[var(--ink-2)] transition-colors hover:bg-[var(--bad-fill)] hover:text-[var(--bad-ink)]" onClick={() => setLegs((ls) => ls.filter((_, j) => j !== i))} aria-label="Remove leg">✕</button>
-              </div>
-            </motion.div>
+              </td>
+              <td className="px-3 py-3.5 text-right leading-tight">
+                <div className={cn("num text-[14.5px] font-semibold", buy ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]")}>{cash === null ? "…" : `${buy ? "−" : "+"}${inr(cash)}`}</div>
+                <div className="text-[12px] text-[var(--ink-3)]">{buy ? "you pay" : "you receive"}</div>
+              </td>
+              <td className="py-3.5 pl-1 pr-4 text-right">
+                <button className="inline-flex size-8 items-center justify-center rounded-[8px] text-[var(--ink-3)] transition-colors hover:bg-[var(--bad-soft)] hover:text-[var(--bad-ink)]" onClick={() => setLegs((ls) => ls.filter((_, j) => j !== i))} aria-label="Remove leg">✕</button>
+              </td>
+            </motion.tr>
             );
           })}
           </AnimatePresence>
+          {!legs.length && <tr><td colSpan={6} className="px-5 py-8 text-center text-[13px] text-[var(--ink-3)]">No legs yet. Click a bid or ask in the option chain, or pick an idea under Ready-made.</td></tr>}
+            </tbody>
+          </table>
           </div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <Button size="sm" aria-expanded={addOpen} onClick={() => setAddOpen((v) => !v)}>{addOpen ? "− Hide manual leg" : "+ Add leg manually"}</Button>
-            <Button size="sm" kind="ghost" aria-expanded={setOpen} onClick={() => setSetOpen((v) => !v)}>{setOpen ? "Hide assumptions" : "Assumptions"}</Button>
+          <div className="flex flex-wrap items-center gap-2 border-b border-[var(--line-soft)] px-5 py-3.5">
+            <Button size="sm" aria-expanded={addOpen} onClick={() => setAddOpen((v) => !v)}>{addOpen ? "− Hide manual leg" : "+ Add leg"}</Button>
+            <Button size="sm" kind="ghost" aria-expanded={setOpen} onClick={() => setSetOpen((v) => !v)}>Assumptions · IV {atmIv ? `${atmIv.toFixed(1)}%` : "—"} · lot {analysis?.lot_size ?? chain?.lot_size ?? "—"}</Button>
           </div>
-          {addOpen && <div className="mt-2">
+          {addOpen && <div className="border-b border-[var(--line-soft)] px-5 py-3.5">
           <ManualLegForm expiries={expiries} defaultExpiry={expiry} defaultStrike={atmStrike} maxLots={maxLots} existing={legs}
             onAdd={(leg) => { touch(legKey(leg)); ver.setNote(`Manual leg: ${leg.lots > 0 ? "BUY" : "SELL"} ${Math.abs(leg.lots)} lot${Math.abs(leg.lots) > 1 ? "s" : ""} ${leg.strike} ${leg.right}E`); setLegs((ls) => [...ls, leg]); }} />
           </div>}
-          <p className="t-caption mt-2">Range {pct(down)} … {pct(up)} · target {target === null ? "none" : inr(target)} · max {maxLots} lots/strike · capital {capital ? inr(capital) : "no limit"}</p>
-          {setOpen && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-5">
+          {setOpen && <div className="border-b border-[var(--line-soft)] px-5 py-3.5">
+          <p className="mb-3 text-[12.5px] text-[var(--ink-3)]">Range {pct(down)} … {pct(up)} · target {target === null ? "none" : inr(target)} · max {maxLots} lots/strike · capital {capital ? inr(capital) : "no limit"}</p>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-5">
             <Field label="Range down"><NumberInput value={down} step={0.25} suffix="%" onChange={(v) => setDown(Math.min(0, v ?? 0))} /></Field>
             <Field label="Range up"><NumberInput value={up} step={0.25} suffix="%" onChange={(v) => setUp(Math.max(0, v ?? 0))} /></Field>
             <Field label="Target profit"><NumberInput value={target} prefix="₹" step={1000} allowEmpty onChange={setTarget} /></Field>
             <Field label="Max lots / strike"><NumberInput value={maxLots} min={1} onChange={(v) => setMaxLots(Math.max(1, v ?? 1))} /></Field>
             <Field label="Trading capital" hint="stress test shows P&L as % of this"><NumberInput value={capital} prefix="₹" step={50000} allowEmpty onChange={setCapital} /></Field>
+          </div>
           </div>}
           </motion.div>
           )}
           </AnimatePresence>
-          {busy ? <div className="t-caption mt-3 flex items-center gap-2"><Spinner /> Recalculating every section…</div>
-            : okAt && analysis ? <div className="t-caption mt-3 !text-[var(--good-ink)]">✓ All sections are up to date for the legs above ({new Date(okAt).toLocaleTimeString("en-IN")}){manual.length ? ` · ${manual.length} manual change${manual.length > 1 ? "s" : ""}` : ""}</div> : null}
-          {err && <div className="mt-2"><ErrorNote>{err}</ErrorNote></div>}
+          {(busy || (okAt && analysis) || err || (analysis && analysis.target !== null)) && (
+          <div className="flex flex-col gap-1.5 px-5 py-3">
+          {busy ? <div className="flex items-center gap-2 text-[12.5px] text-[var(--ink-3)]"><Spinner /> Recalculating every section…</div>
+            : okAt && analysis ? <div className="text-[12.5px] text-[var(--good-ink)]">✓ All sections are up to date for the legs above ({new Date(okAt).toLocaleTimeString("en-IN")}){manual.length ? ` · ${manual.length} manual change${manual.length > 1 ? "s" : ""}` : ""}</div> : null}
+          {err && <ErrorNote>{err}</ErrorNote>}
           {analysis && analysis.target !== null && (
-            <p className={`mt-3 text-sm font-medium ${analysis.meets_target ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>
+            <p className={`text-sm font-medium ${analysis.meets_target ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>
               {analysis.meets_target ? "✓ Meets" : "✕ Does not meet"} your target across the whole range.
             </p>
           )}
+          </div>)}
           {(() => {
             const n = analysis?.net_premium ?? null;
             return (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg bg-[var(--surface-2)] px-4 py-3">
-                <div className="num flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[14px]">
-                  {n === null ? <span className="text-[var(--ink-2)]">{busy ? "Pricing…" : "No position yet"}</span>
-                    : <span className={cn("font-semibold", n >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{n >= 0 ? "You get" : "You pay"} {inr(Math.abs(n))}</span>}
-                  {analysis?.margin && <span><span className="text-[var(--ink-2)]">Margin</span> <b>{inr(analysis.margin.estimate)}</b></span>}
+              <div className="flex flex-wrap items-center gap-x-6 gap-y-3 bg-[var(--sunken)] px-5 py-4">
+                <div>
+                  <div className="text-[12.5px] font-medium text-[var(--ink-3)]">{n === null ? "Net position" : n >= 0 ? "You receive" : "You pay"}</div>
+                  {n === null ? <div className="text-[14px] text-[var(--ink-3)]">{busy ? "Pricing…" : "No position yet"}</div>
+                    : <div className={cn("num text-[18px] font-semibold", n >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{inr(Math.abs(n))}</div>}
                 </div>
-                <div className="flex flex-wrap justify-end gap-1.5">
-                  <Button size="sm" kind="primary" onClick={startSave} disabled={!analysis?.priced_legs?.length || busy} title="Keep this strategy on the Saved page">Save</Button>
-                  {originalItem && <Button size="sm" onClick={() => restore(originalItem.id)} disabled={isOriginalShown} title="Load the strategy exactly as we gave it to you, without your additions">↺ {fromPlan ? "Reset to ours" : "Reset"}</Button>}
-                  <Button size="sm" onClick={recalc} disabled={!legs.length || busy} title="Re-run every section for the strategy as it is now">{busy ? <><Spinner /> Recalculating</> : "⟳ Recalculate"}</Button>
+                {analysis?.margin && <div>
+                  <div className="text-[12.5px] font-medium text-[var(--ink-3)]">Margin needed</div>
+                  <div className="num text-[18px] font-semibold">{inr(analysis.margin.estimate)}</div>
+                </div>}
+                <div className="ml-auto flex flex-wrap justify-end gap-2">
                   <Button size="sm" kind="ghost" onClick={() => setLegs([])} disabled={!legs.length}>Clear</Button>
+                  {originalItem && <Button size="sm" onClick={() => restore(originalItem.id)} disabled={isOriginalShown} title="Load the strategy exactly as we gave it to you, without your additions">↺ {fromPlan ? "Reset to ours" : "Reset prices"}</Button>}
+                  <Button size="sm" onClick={recalc} disabled={!legs.length || busy} title="Re-run every section for the strategy as it is now">{busy ? <><Spinner /> Recalculating</> : "⟳ Recalculate"}</Button>
+                  <Button size="sm" kind="primary" onClick={startSave} disabled={!analysis?.priced_legs?.length || busy} title="Keep this strategy on the Saved page">Save strategy</Button>
                 </div>
               </div>
             );
           })()}
           </div>
-          <aside className="min-w-0 xl:border-l xl:border-[var(--line)] xl:pl-6"><PositionPanel a={analysis} busy={busy} /></aside>
+          <aside className="flex min-w-0 flex-col gap-5 border-t border-[var(--line-soft)] p-5 xl:border-t-0"><PositionPanel a={analysis} busy={busy} capital={capital} /></aside>
           </div>
         </Card>
-        <div className="card">
-          <button type="button" aria-expanded={histOpen} onClick={() => setHistOpen((v) => !v)} className="flex w-full items-center justify-between gap-3 rounded-[inherit] px-5 py-3.5 text-left transition-colors hover:bg-[var(--surface-2)]">
-            <span className="t-title">Version history <span className="t-caption font-normal">({ver.items.length} saved)</span></span>
-            <span className="inline-flex h-8 items-center gap-1 rounded-full bg-[var(--surface-2)] pl-3 pr-2 text-xs font-medium shadow-[0_0_0_1px_var(--line)]">{histOpen ? "Hide" : "Show and restore"}<ChevronDown className={cn("size-4 transition-transform", histOpen && "rotate-180")} aria-hidden /></span>
-          </button>
-          {histOpen && <div className="border-t border-[var(--line)] p-3">
-          <VersionHistory items={ver.items} currentId={ver.currentId} onRestore={restore} onClear={ver.clear}
+        <VersionHistory items={ver.items} currentId={ver.currentId} onRestore={restore} onClear={ver.clear}
           describe={(st: BState) => `${st.legs.length} legs · ${st.down}% … +${st.up}% · target ${st.target ?? "none"} · max ${st.maxLots} lots`}
           detail={(st: BState, prev: BState | null) => ({
             changes: prev ? [...describeLegs(prev.legs, st.legs), ...describeParams([["Range down", prev.down, st.down], ["Range up", prev.up, st.up], ["Target", prev.target, st.target], ["Max lots", prev.maxLots, st.maxLots]])] : [],
             legs: st.legs.map((l) => ({ buy: l.lots > 0, lots: Math.abs(l.lots), text: `${l.strike} ${l.right}E · ${fmtDate(l.expiry)}`, price: l.price })),
             params: `Range ${st.down}% … +${st.up}% · target ${st.target === null ? "none" : inr(st.target)} · max ${st.maxLots} lots per strike`,
           })} />
-          </div>}
-        </div>
     {analysis && <StrategyDetail key={tick} hideChart a={analysis} onMap={mapLegs} onApplyHedge={(h) => { ver.setNote(`Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E`); setLegs((ls) => [...ls, { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }]); }} />}
     </div>
     </UnderlyingCtx.Provider>

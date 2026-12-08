@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Activity, Bookmark, History as HistoryIcon, Moon, Plug, Rows3, Rows4, Search, SlidersHorizontal, Sparkles, Sun, type LucideIcon } from "lucide-react";
+import { Activity, Bookmark, History as HistoryIcon, Moon, PanelLeftClose, PanelLeftOpen, Plug, Rows3, Rows4, Search, SlidersHorizontal, Sparkles, Sun, type LucideIcon } from "lucide-react";
 import type { AdapterStatus, IndexQuote, LegIn } from "./api";
 import ErrorBoundary from "./components/ErrorBoundary";
 import CommandPalette, { openPalette } from "./components/CommandPalette";
@@ -18,13 +18,15 @@ import Saved from "./pages/Saved";
 import StaticBuilder from "./pages/StaticBuilder";
 
 type Page = "plan" | "build" | "static" | "history" | "saved" | "connect";
-const PAGES: { id: Page; label: string; short: string; hint: string; icon: LucideIcon }[] = [
-  { id: "plan", short: "Plan", label: "Plan", hint: "Tell us your view; get 5 validated strategies", icon: Sparkles },
-  { id: "build", short: "Live", label: "Live builder", hint: "Option chain + strategy builder with live prices", icon: Activity },
-  { id: "static", short: "Static", label: "Static builder", hint: "Type strikes and premiums yourself; no live data needed", icon: SlidersHorizontal },
-  { id: "history", short: "History", label: "History", hint: "How far NIFTY really moves in a week", icon: HistoryIcon },
-  { id: "saved", short: "Saved", label: "Saved & compare", hint: "Saved strategies, compare payoffs", icon: Bookmark },
-  { id: "connect", short: "Connect", label: "Connect", hint: "IBKR TWS connection, costs, audit", icon: Plug },
+type Group = "Build" | "Library" | "Settings";
+const GROUPS: Group[] = ["Build", "Library", "Settings"];
+const PAGES: { id: Page; label: string; short: string; hint: string; icon: LucideIcon; group: Group }[] = [
+  { id: "plan", short: "Plan", label: "Plan", hint: "Tell us your view; get 5 validated strategies", icon: Sparkles, group: "Build" },
+  { id: "build", short: "Live", label: "Live builder", hint: "Option chain + strategy builder with live prices", icon: Activity, group: "Build" },
+  { id: "static", short: "Static", label: "Static builder", hint: "Type strikes and premiums yourself; no live data needed", icon: SlidersHorizontal, group: "Build" },
+  { id: "history", short: "History", label: "History", hint: "How far NIFTY really moves in a week", icon: HistoryIcon, group: "Library" },
+  { id: "saved", short: "Saved", label: "Saved & compare", hint: "Saved strategies, compare payoffs", icon: Bookmark, group: "Library" },
+  { id: "connect", short: "Connect", label: "Data & costs", hint: "IBKR TWS connection, costs, audit", icon: Plug, group: "Settings" },
 ];
 
 /** What the builder should record as its Original (before any hedge/suggestion) and how to name the applied step. */
@@ -57,6 +59,18 @@ interface AppState {
 const Ctx = createContext<AppState>(null as unknown as AppState);
 export const useApp = () => useContext(Ctx);
 
+function feedNote(st: string | null | undefined): string {
+  switch (st) {
+    case "LIVE": return "Real-time broker prices.";
+    case "MOCK": return "Synthetic prices. Connect IBKR TWS for live quotes.";
+    case "DELAYED": return "Delayed prices: indicative, not executable.";
+    case "FROZEN": return "Market closed: last available prices.";
+    case "STALE": return "No recent update. Results are indicative.";
+    case "REPLAY": return "Replaying recorded data.";
+    default: return "No market data. Open to connect.";
+  }
+}
+
 function readHash(): Page {
   const h = location.hash.replace("#", "") as Page;
   return PAGES.some((p) => p.id === h) ? h : "plan";
@@ -72,6 +86,8 @@ export default function App() {
   const [page, setPage] = useState<Page>(readHash);
   const [theme, setTheme] = useState<string>(() => localStorage.getItem("qd_theme") ?? "dark");
   const [density, setDensity] = useState<string>(readDensity);
+  const [rail, setRail] = useState<string>(() => localStorage.getItem("qd_rail") === "collapsed" ? "collapsed" : "expanded");
+  const collapsed = rail === "collapsed";
   const [planRange, setPlanRange] = useState<{ down: number; up: number } | null>(null);
   const [builderLegs, setBuilderLegs] = useState<LegIn[] | null>(null);
   const [backTo, setBackTo] = useState<Page | null>(null);
@@ -85,6 +101,7 @@ export default function App() {
   const [, tick] = useState(0);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem("qd_theme", theme); }, [theme]);
+  useEffect(() => { localStorage.setItem("qd_rail", rail); }, [rail]);
   useEffect(() => { document.documentElement.dataset.density = density; localStorage.setItem("qd_density", density); }, [density]);
   useEffect(() => { const f = () => setPage(readHash()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
@@ -122,49 +139,79 @@ export default function App() {
   return (
     <Ctx.Provider value={{ status, quotes, planIndex, setPlanIndex, go, planRange, setPlanRange, builderLegs, setBuilderLegs, backTo, mapToBuilder, builderMeta, goBack, capital, setCapital }}>
       <div className="flex min-h-full">
-        {/* left rail: icon over label, active item = soft pill (Sahi) */}
-        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[var(--line)] bg-[var(--page)] px-1 py-1 md:inset-y-0 md:right-auto md:w-[76px] md:flex-col md:items-center md:justify-start md:gap-2 md:border-r md:border-t-0 md:px-0 md:py-4">
-          <a href="#plan" onClick={() => go("plan")} className="hidden md:mb-3 md:block" aria-label="QuantDrift home"><img src="/favicon.svg" alt="" className="size-9 rounded-lg" /></a>
+        {/* desktop sidebar */}
+        <aside aria-label="Main" className={`rail fixed inset-y-0 left-0 z-30 hidden flex-col border-r border-[var(--line)] bg-[var(--rail)] px-3 py-4 md:flex ${collapsed ? "w-[72px]" : "w-[240px]"}`}>
+          <a href="#plan" onClick={() => go("plan")} aria-label="QuantDrift home" className={`flex items-center gap-2.5 px-1 pb-3 ${collapsed ? "justify-center" : ""}`}>
+            <img src="/favicon.svg" alt="" className="size-8 shrink-0 rounded-[9px]" />
+            {!collapsed && <span className="min-w-0 leading-tight"><b className="block text-[15px] font-semibold">QuantDrift</b><small className="block text-[12px] text-[var(--ink-3)]">NIFTY options lab</small></span>}
+          </a>
+          <div className="no-scrollbar min-h-0 flex-1 overflow-y-auto">
+            {GROUPS.map((g) => (
+              <div key={g}>
+                {collapsed ? <div className="mx-2.5 my-2 border-t border-[var(--line-soft)]" /> : <div className="px-2.5 pb-1.5 pt-3.5 text-[12px] font-medium text-[var(--ink-3)]">{g}</div>}
+                <div className="flex flex-col gap-0.5">
+                  {PAGES.map((p, i) => p.group === g && (
+                    <button key={p.id} title={collapsed ? p.label : p.hint} aria-label={p.label} onClick={() => go(p.id)} aria-current={page === p.id ? "page" : undefined}
+                      className={`group flex h-9 w-full items-center gap-2.5 rounded-[8px] px-2.5 text-[14px] transition-colors ${collapsed ? "justify-center" : ""} ${page === p.id ? "bg-[var(--surface)] font-semibold text-[var(--ink)] shadow-[0_0_0_1px_var(--line),0_1px_2px_rgba(16,24,40,.05)]" : "font-medium text-[var(--ink-2)] hover:bg-[var(--hover)] hover:text-[var(--ink)]"}`}>
+                      <p.icon className={`size-[18px] shrink-0 ${page === p.id ? "text-[var(--accent)]" : ""}`} aria-hidden />
+                      {!collapsed && <span className="min-w-0 flex-1 truncate text-left">{p.label}</span>}
+                      {!collapsed && <span className={`text-[var(--ink-3)] ${page === p.id ? "" : "opacity-0 group-hover:opacity-100"}`}><Kbd>{i + 1}</Kbd></span>}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+          </div>
+          <div className="mt-auto flex flex-col gap-3 pt-3">
+            <button onClick={() => go("connect")} title={status?.message ?? "Data feed status"}
+              className={`rounded-[12px] border border-[var(--line)] bg-[var(--surface)] text-left transition-colors hover:bg-[var(--hover)] ${collapsed ? "grid place-items-center p-2.5" : "p-3"}`}>
+              <div className="flex items-center gap-2">
+                <DataBadge status={socketUp ? status?.status : "UNAVAILABLE"} className="border-0 bg-transparent p-0" />
+                {!collapsed && <span className="num ml-auto text-[12px] text-[var(--ink-3)]">{ago(status?.spot_updated_at)}</span>}
+              </div>
+              {!collapsed && <p className="mt-1.5 text-[12.5px] leading-snug text-[var(--ink-3)]">{feedNote(socketUp ? status?.status : "UNAVAILABLE")}</p>}
+            </button>
+            <div className={`flex items-center gap-1 ${collapsed ? "flex-col" : ""}`}>
+              <button aria-label="Toggle light/dark theme" title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+                className="flex size-8 items-center justify-center rounded-[8px] text-[var(--ink-2)] transition hover:bg-[var(--hover)] hover:text-[var(--ink)]">
+                {theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
+              </button>
+              <button aria-label="Row density" title={density === "compact" ? "Row density: compact (click for comfortable)" : "Row density: comfortable (click for compact)"} onClick={() => setDensity(density === "compact" ? "comfortable" : "compact")}
+                className="flex size-8 items-center justify-center rounded-[8px] text-[var(--ink-2)] transition hover:bg-[var(--hover)] hover:text-[var(--ink)]">
+                {density === "compact" ? <Rows4 className="size-[18px]" /> : <Rows3 className="size-[18px]" />}
+              </button>
+              <button aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"} title={collapsed ? "Expand sidebar" : "Collapse sidebar"} onClick={() => setRail(collapsed ? "expanded" : "collapsed")}
+                className={`flex size-8 items-center justify-center rounded-[8px] text-[var(--ink-2)] transition hover:bg-[var(--hover)] hover:text-[var(--ink)] ${collapsed ? "" : "ml-auto"}`}>
+                {collapsed ? <PanelLeftOpen className="size-[18px]" /> : <PanelLeftClose className="size-[18px]" />}
+              </button>
+            </div>
+          </div>
+        </aside>
+        {/* mobile bottom tab bar */}
+        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[var(--line)] bg-[var(--surface)] px-1 py-1 md:hidden">
           {PAGES.map((p) => {
             const on = page === p.id;
             return (
               <button key={p.id} title={p.hint} onClick={() => go(p.id)} aria-current={on ? "page" : undefined}
-                className={`relative flex w-16 flex-col items-center gap-1 rounded-xl py-2.5 text-xs leading-none transition-colors ${on ? "bg-[var(--accent-soft)] font-semibold text-[var(--accent)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--accent)_28%,transparent)]" : "font-medium text-[var(--ink-2)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"}`}>
-                {on && <span aria-hidden className="absolute -left-[6px] top-2.5 hidden h-[calc(100%-1.25rem)] w-[3px] rounded-full bg-[var(--accent)] md:block" />}
+                className={`flex w-16 flex-col items-center gap-1 rounded-xl py-2 text-[12px] leading-none transition-colors ${on ? "font-semibold text-[var(--accent)]" : "font-medium text-[var(--ink-2)]"}`}>
                 <p.icon className="size-[18px]" aria-hidden strokeWidth={on ? 2.4 : 2} />
                 <span className="max-w-full truncate">{p.short}</span>
               </button>
             );
           })}
-          <button aria-label="Toggle dark mode" onClick={() => setTheme(theme === "dark" ? "light" : "dark")} className="hidden size-10 items-center justify-center rounded-lg text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)] md:mt-auto md:flex">
-            {theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
-          </button>
         </nav>
-        <div className="flex min-h-full min-w-0 flex-1 flex-col pb-16 md:pb-0 md:pl-[76px]">
-        <header ref={headerRef} className="sticky top-0 z-20 bg-[var(--page)]/90 backdrop-blur-xl">
-          <div className="flex items-center gap-3 border-b border-[var(--line)] px-5 py-1.5">
-            <div className="min-w-0 flex-1"><Ticker quotes={quotes} active={planIndex} onPick={(c) => { setPlanIndex(c); go("plan"); }} /></div>
-            <div className="flex shrink-0 items-center gap-3 t-body">
-              <button onClick={openPalette} aria-label="Jump to page or action" className="hidden h-10 items-center gap-2 rounded-lg bg-[var(--surface)] pl-3.5 pr-2 text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] lg:flex min-[1800px]:w-56">
-                <Search className="size-4" /> <span className="t-small hidden flex-1 text-left min-[1800px]:inline">Search or jump to…</span> <Kbd>⌘K</Kbd>
-              </button>
-              <button aria-label="Toggle light/dark theme" title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-                className="flex size-10 items-center justify-center rounded-lg bg-[var(--surface)] text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]">
-                {theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
-              </button>
-              <button aria-label="Row density" title={density === "compact" ? "Row density: compact (click for comfortable)" : "Row density: comfortable (click for compact)"} onClick={() => setDensity(density === "compact" ? "comfortable" : "compact")}
-                className="flex size-10 items-center justify-center rounded-lg bg-[var(--surface)] text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]">
-                {density === "compact" ? <Rows4 className="size-[18px]" /> : <Rows3 className="size-[18px]" />}
-              </button>
-              <button onClick={() => go("connect")} className="flex h-10 items-center gap-2.5 rounded-lg bg-[var(--surface)] pl-3 pr-3.5 hover:bg-[var(--surface-2)]" title={status?.message}>
-                <DataBadge status={socketUp ? status?.status : "UNAVAILABLE"} className="border-0 bg-transparent p-0" />
-                <span className="num t-caption hidden min-[1800px]:inline">{ago(status?.spot_updated_at)}</span>
-              </button>
-            </div>
+        <div className={`rail-main flex min-h-full min-w-0 flex-1 flex-col pb-16 md:pb-0 ${collapsed ? "md:pl-[72px]" : "md:pl-[240px]"}`}>
+        <header ref={headerRef} className="sticky top-0 z-20 bg-[var(--page)]/85 backdrop-blur">
+          <div className="flex h-14 items-center gap-4 border-b border-[var(--line)] px-6">
+            <div className="shrink-0 text-[15px] font-semibold">{PAGES.find((p) => p.id === page)?.label}</div>
+            <div className="min-w-0 flex-1 overflow-hidden"><Ticker quotes={quotes} active={planIndex} onPick={(c) => { setPlanIndex(c); go("plan"); }} /></div>
+            <button onClick={openPalette} aria-label="Jump to page or action" className="hidden h-9 w-60 shrink-0 items-center gap-2 rounded-[8px] border border-[var(--line)] bg-[var(--surface)] pl-3 pr-2 text-[var(--ink-3)] transition hover:bg-[var(--hover)] lg:flex">
+              <Search className="size-4" /> <span className="flex-1 text-left text-[13px]">Search or jump to…</span> <Kbd>Ctrl K</Kbd>
+            </button>
           </div>
           {status && status.status !== "LIVE" && (
-            <div className="bg-[var(--surface)] px-4 py-1.5 text-center t-caption">
-              {status.status === "MOCK" && "MOCK mode: synthetic prices for testing. Connect IBKR TWS for real data."}
+            <div className="bg-[var(--sunken)] px-4 py-1 text-center text-[12.5px] text-[var(--ink-3)]">
+              {status.status === "MOCK" && "Mock data: synthetic prices for testing."}
               {status.status === "DELAYED" && "Delayed market data: results are indicative, not executable. Check your IBKR NSE market-data subscription."}
               {status.status === "FROZEN" && "Market closed or frozen data: last available prices shown. Results are indicative."}
               {status.status === "STALE" && "Prices have not updated recently. Results are indicative until the feed recovers."}
@@ -180,7 +227,7 @@ export default function App() {
           { id: "theme", group: "Actions", label: theme === "dark" ? "Switch to light theme" : "Switch to dark theme", icon: theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />, run: () => setTheme(theme === "dark" ? "light" : "dark") },
         ]} />
         <Toaster theme={theme === "dark" ? "dark" : "light"} position="bottom-right" />
-        <main className="w-full flex-1 px-5 py-5 2xl:px-8">
+        <main className="w-full flex-1 px-6 py-6 2xl:px-8"><div className="mx-auto w-full max-w-[1520px]">
           {/* kept mounted so results survive a trip to the builder and back */}
           <div hidden={page !== "plan"}><Plan /></div>
           <AnimatePresence mode="wait" initial={false}>
@@ -194,8 +241,8 @@ export default function App() {
               </motion.div>
             )}
           </AnimatePresence>
-        </main>
-        <footer className="shrink-0 border-t border-[var(--line)] px-4 py-2 text-center t-caption">
+        </div></main>
+        <footer className="shrink-0 border-t border-[var(--line)] px-4 py-3 text-center text-[12px] text-[var(--ink-3)]">
           Decision support only. QuantDrift never places orders. Options can lose more than the premium; payoffs, costs and margins are estimates; verify with your broker. Historical coverage is not a probability of profit.
         </footer>
         </div>

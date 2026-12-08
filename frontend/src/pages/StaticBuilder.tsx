@@ -6,7 +6,7 @@ import AllLegsLots from "../components/AllLegsLots";
 import { useVersions } from "../hooks/useVersions";
 import { describeLegs, describeParams, joinLabel } from "../lib/versionLabels";
 import { StrategySection } from "../components/Strategy";
-import { Button, Card, ErrorNote, Field, NumberInput, Spinner } from "../components/ui";
+import { Button, Card, Chip, ErrorNote, Field, NumberInput, Spinner } from "../components/ui";
 import StrategyGallery from "../components/StrategyGallery";
 import { bsPrice } from "../lib/bs";
 import { TEMPLATES, templateByName } from "../lib/templates";
@@ -124,13 +124,13 @@ export default function StaticBuilder() {
 
   return (
     <div className="flex flex-col gap-5">
-      <Card title="Static strategy builder" right={<div className="flex flex-wrap justify-end gap-2">
+      <Card title="Setup" right={<div className="flex flex-wrap justify-end gap-2">
         {originalItem && <Button onClick={() => restore(originalItem.id)} disabled={isOriginalShown} title="Load the strategy as it was when you started, without your changes">↺ Reset to original</Button>}
-        <Button kind="primary" onClick={() => { force.current = true; setTick((t) => t + 1); }} disabled={!rows.length} title="Re-run every section for the strategy as it is now">{busy ? <><Spinner /> Recalculating</> : "⟳ Recalculate all"}</Button>
+        <Button kind="primary" onClick={() => { force.current = true; setTick((t) => t + 1); }} disabled={!rows.length} title="Re-run every section for the strategy as it is now">{busy ? <><Spinner /> Recalculating</> : "⟳ Recalculate"}</Button>
       </div>}>
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(8rem,1fr))] gap-x-3 gap-y-3">
+        <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-5">
           <Field label="NIFTY spot"><NumberInput value={spot} step={step} onChange={(v) => setSpot(v ?? 0)} /></Field>
-          <Field label="Expiry"><input type="date" className="num px-2 py-1.5 text-sm" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></Field>
+          <Field label="Expiry"><input type="date" className="num h-9 rounded-[8px] px-2 text-sm" value={expiry} onChange={(e) => setExpiry(e.target.value)} /></Field>
           <Field label="Lot size"><NumberInput value={lot} onChange={(v) => setLot(Math.max(1, v ?? 1))} /></Field>
           <Field label="Strike step"><NumberInput value={step} onChange={(v) => setStep(Math.max(1, v ?? 50))} /></Field>
           <Field label="Range down"><NumberInput value={down} step={0.25} suffix="%" onChange={(v) => setDown(Math.min(0, v ?? 0))} /></Field>
@@ -141,9 +141,9 @@ export default function StaticBuilder() {
         </div>
 
         <div className={`mt-4 flex flex-wrap items-center gap-2 ${rows.length === 0 ? "hidden" : ""}`}>
-          <span className="text-sm text-[var(--ink-2)]">Start from:</span>
+          <span className="text-[13px] font-medium text-[var(--ink-3)]">Start from:</span>
           {TEMPLATES.map((t) => (
-            <button key={t.name} onClick={() => template(t.name)} title={t.hint} className="rounded border border-[var(--line)] px-3 py-1 text-[12px] hover:bg-[var(--surface-2)]">{t.name}</button>
+            <Chip key={t.name} onClick={() => template(t.name)} title={t.hint}>{t.name}</Chip>
           ))}
         </div>
 
@@ -165,28 +165,28 @@ export default function StaticBuilder() {
               {rows.map((r) => (
                 <tr key={r.id} >
                   <td>
-                    {r.manual && <span className="mb-1 block w-fit rounded-md border border-[var(--warn)] px-1.5 py-0.5 text-xs font-bold text-[var(--warn-ink)]" title="Added or changed by you">MANUAL</span>}
-                    <button onClick={() => update(r.id, { side: r.side === "BUY" ? "SELL" : "BUY" })}
-                      className={`w-16 rounded px-2 py-0.5 text-[12px] font-bold ${r.side === "BUY" ? "brand-gradient text-white" : "bg-[var(--ink)] text-[var(--surface)]"}`}>{r.side}</button>
+                    {r.manual && <span className="mb-1 block w-fit rounded-full bg-[color-mix(in_srgb,var(--warn)_14%,transparent)] px-2 py-0.5 text-[12px] font-semibold text-[var(--warn-ink)]" title="Added or changed by you">Manual</span>}
+                    <button onClick={() => update(r.id, { side: r.side === "BUY" ? "SELL" : "BUY" })} title="Click to flip buy / sell"
+                      className={`h-[26px] w-11 rounded-[6px] text-[12px] font-bold ${r.side === "BUY" ? "bg-[var(--good-soft)] text-[var(--good-ink)]" : "bg-[var(--bad-soft)] text-[var(--bad-ink)]"}`}>{r.side}</button>
                   </td>
                   <td>
-                    <select className="px-2 py-0.5 text-[12px]" value={r.right} onChange={(e) => update(r.id, { right: e.target.value as Right })}>
+                    <select className="h-8 rounded-[8px] px-2 text-[14px]" value={r.right} onChange={(e) => update(r.id, { right: e.target.value as Right })}>
                       <option value="C">CE (call)</option><option value="P">PE (put)</option>
                     </select>
                   </td>
                   <td>
                     <div className="flex items-center gap-1">
-                      <button className="rounded border border-[var(--line)] px-2" onClick={() => update(r.id, { strike: r.strike - step, premium: null })}>−</button>
-                      <input className="num w-24 px-2 py-0.5 text-[12px]" value={r.strike} onChange={(e) => update(r.id, { strike: Number(e.target.value) || 0 })} />
-                      <button className="rounded border border-[var(--line)] px-2" onClick={() => update(r.id, { strike: r.strike + step, premium: null })}>+</button>
+                      <button className="h-8 w-8 rounded-[8px] border border-[var(--line)] hover:bg-[var(--hover)]" onClick={() => update(r.id, { strike: r.strike - step, premium: null })}>−</button>
+                      <input className="num h-8 w-24 rounded-[8px] px-2 text-[14px] font-semibold" value={r.strike} onChange={(e) => update(r.id, { strike: Number(e.target.value) || 0 })} />
+                      <button className="h-8 w-8 rounded-[8px] border border-[var(--line)] hover:bg-[var(--hover)]" onClick={() => update(r.id, { strike: r.strike + step, premium: null })}>+</button>
                     </div>
                   </td>
-                  <td><input type="number" min={1} max={maxLots} className="num w-16 px-2 py-0.5 text-[12px]" value={r.lots} onChange={(e) => update(r.id, { lots: Math.min(maxLots, Math.max(1, Number(e.target.value) || 1)) })} /></td>
-                  <td><input type="number" step={0.05} min={0} placeholder="enter" className={`num w-28 px-2 py-0.5 text-[12px] ${r.premium === null ? "border-[var(--warn)]" : ""}`} value={r.premium ?? ""} onChange={(e) => update(r.id, { premium: e.target.value === "" ? null : Number(e.target.value) })} /></td>
-                  <td className="text-[var(--ink-2)]">
-                    <button className="underline" title="Use the Black-Scholes estimate" onClick={() => update(r.id, { premium: model(r.strike, r.right) })}>₹{model(r.strike, r.right).toFixed(2)}</button>
+                  <td><input type="number" min={1} max={maxLots} className="num h-8 w-16 rounded-[8px] px-2 text-[14px]" value={r.lots} onChange={(e) => update(r.id, { lots: Math.min(maxLots, Math.max(1, Number(e.target.value) || 1)) })} /></td>
+                  <td><input type="number" step={0.05} min={0} placeholder="enter" className={`num h-8 w-28 rounded-[8px] px-2 text-right text-[14px] ${r.premium === null ? "border-[var(--warn)]" : ""}`} value={r.premium ?? ""} onChange={(e) => update(r.id, { premium: e.target.value === "" ? null : Number(e.target.value) })} /></td>
+                  <td className="text-[var(--ink-3)]">
+                    <button className="underline decoration-dotted" title="Use the Black-Scholes estimate" onClick={() => update(r.id, { premium: model(r.strike, r.right) })}>₹{model(r.strike, r.right).toFixed(2)}</button>
                   </td>
-                  <td className="text-right"><button aria-label="Remove leg" className="text-[var(--ink-2)] hover:text-[var(--bad-ink)]" onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}>✕</button></td>
+                  <td className="text-right"><button aria-label="Remove leg" className="size-8 rounded-[8px] text-[var(--ink-3)] hover:bg-[var(--bad-soft)] hover:text-[var(--bad-ink)]" onClick={() => setRows((rs) => rs.filter((x) => x.id !== r.id))}>✕</button></td>
                 </tr>
               ))}
             </tbody>
@@ -195,11 +195,11 @@ export default function StaticBuilder() {
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Button onClick={addRow}>+ Add leg</Button>
           <Button onClick={() => fillModel(true)} disabled={!rows.length}>Fill empty premiums with model</Button>
-          <label className="flex items-center gap-2 text-sm text-[var(--ink-2)]">IV for estimates <NumberInput className="w-24" value={iv} suffix="%" onChange={(v) => setIv(v ?? 13)} /></label>
+          <label className="flex items-center gap-2 text-[13px] text-[var(--ink-3)]">IV for estimates <NumberInput className="w-24" value={iv} suffix="%" onChange={(v) => setIv(v ?? 13)} /></label>
           {rows.length > 0 && <Button kind="ghost" onClick={() => setRows([])}>Clear</Button>}
           {busy && <Spinner />}
         </div>
-        <p className="mt-2 text-sm text-[var(--ink-2)]">Premium = the price per unit you expect to get (sell) or pay (buy). Model estimates use Black-Scholes with the IV above; they are not market prices. Each strike + type can appear once.</p>
+        <p className="mt-2 text-[12.5px] text-[var(--ink-3)]">Premium = the price per unit you expect to get (sell) or pay (buy). Model estimates use Black-Scholes with the IV above; they are not market prices. Each strike + type can appear once.</p>
         {dupes && <div className="mt-2"><ErrorNote>The same strike and type appears twice. Combine them into one leg.</ErrorNote></div>}
         {err && <div className="mt-2"><ErrorNote>{err}</ErrorNote></div>}
         {a && okAt && !busy && <div className="mt-2 text-xs text-[var(--good-ink)]">✓ All sections are up to date for the legs above ({new Date(okAt).toLocaleTimeString("en-IN")}){rows.some((r) => r.manual) ? ` · ${rows.filter((r) => r.manual).length} manual leg${rows.filter((r) => r.manual).length > 1 ? "s" : ""}` : ""}</div>}
