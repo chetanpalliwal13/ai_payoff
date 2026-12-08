@@ -115,7 +115,7 @@ export default function App() {
     <Ctx.Provider value={{ status, quotes, planIndex, setPlanIndex, go, planRange, setPlanRange, builderLegs, setBuilderLegs, backTo, mapToBuilder, builderMeta, goBack, capital, setCapital }}>
       <div className="flex min-h-full">
         {/* left rail: icon over label, active item = soft pill (Sahi) */}
-        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[var(--line)] bg-[var(--page)] px-1 py-1 md:inset-y-0 md:right-auto md:w-[76px] md:flex-col md:items-center md:justify-start md:gap-2 md:border-r-0 md:px-0 md:py-4">
+        <nav aria-label="Main" className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[var(--line)] bg-[var(--page)] px-1 py-1 md:inset-y-0 md:right-auto md:w-[76px] md:flex-col md:items-center md:justify-start md:gap-2 md:border-r md:border-t-0 md:px-0 md:py-4">
           <a href="#plan" onClick={() => go("plan")} className="hidden md:mb-3 md:block" aria-label="QuantDrift home"><img src="/favicon.svg" alt="" className="size-9 rounded-lg" /></a>
           {PAGES.map((p) => {
             const on = page === p.id;

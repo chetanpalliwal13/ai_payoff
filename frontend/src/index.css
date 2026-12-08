@@ -11,7 +11,7 @@
  */
 :root {
   color-scheme: light;
-  --page: #f4f4f4;
+  --page: #ffffff;
   --surface: #ffffff;
   --surface-2: #f0f1f4;
   --ink: #0f172a;
@@ -139,7 +139,7 @@
 .hairline { border-color: var(--line); }
 
 /* Flat card: white on the grey page, 1px border, no shadow, 6px radius (Sensibull). */
-.card { min-width: 0; background: var(--surface); border-radius: 6px; box-shadow: 0 0 0 1px var(--line); }
+.card { min-width: 0; background: var(--surface); border-radius: 6px; box-shadow: 0 0 0 1px var(--line), 0 1px 2px rgba(16,24,40,.04); }
 .card-hover { transition: background .15s; }
 .card-hover:hover { background: var(--surface-2); }
 /* Primary action: flat accent fill, no gradient or glow. */
