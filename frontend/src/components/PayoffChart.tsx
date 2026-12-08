@@ -23,6 +23,7 @@ interface Props {
   sigma?: number | null;             // one standard move in index points (from implied vol): draws 1σ / 2σ bands
   breakevens?: number[];
   marker?: number | null;            // slider position (NIFTY level)
+  highlight?: number | null;         // level being hovered elsewhere (e.g. a stress-table row)
   domain?: [number, number];         // visible x window (zoom)
   onPick?: (x: number) => void;
   height?: number;
@@ -58,7 +59,7 @@ function withCrossings(x: number[], y: number[]) {
   return { X, Y };
 }
 
-export default function PayoffChart({ series, reference, range, sigma, breakevens = [], marker, domain, onPick, height = 340, label = "Payoff chart" }: Props) {
+export default function PayoffChart({ series, reference, range, sigma, breakevens = [], marker, highlight, domain, onPick, height = 340, label = "Payoff chart" }: Props) {
   const u = useUnderlying();
   const cid = useId().replace(/:/g, "");
   const wrap = useRef<HTMLDivElement>(null);
@@ -262,6 +263,35 @@ export default function PayoffChart({ series, reference, range, sigma, breakeven
             <text x={sx(e.x) + (k === 0 ? -7 : 7)} y={sy(e.y) + (e.y >= 0 ? -8 : 15)} textAnchor={k === 0 ? "end" : "start"} fontSize="11" fontWeight={600} fill={e.y >= 0 ? "var(--good-ink)" : "var(--bad-ink)"} className="num" stroke="var(--surface)" strokeWidth={3} paintOrder="stroke">{inr(e.y, { sign: true })}</text>
           </g>
         ))}
+
+        {/* level hovered in the stress table */}
+        {highlight != null && inView(highlight) && (() => {
+          const hy = interp(primary.x, primary.y, highlight);
+          const lab = `${lvl(highlight)} · ${inr(hy, { sign: true })}`;
+          const lx = Math.min(Math.max(sx(highlight), M.l + 62), w - M.r - 62);
+          return (
+            <g pointerEvents="none">
+              <line x1={sx(highlight)} x2={sx(highlight)} y1={M.t} y2={M.t + ih} stroke="var(--warn)" strokeWidth={1.5} strokeDasharray="4 3" />
+              <circle cx={sx(highlight)} cy={sy(hy)} r={6} fill="var(--warn)" stroke="var(--surface)" strokeWidth={2} />
+              <g transform={`translate(${lx},${M.t + 44})`}>
+                <rect x={-60} y={-1} width={120} height={17} rx={4} fill="var(--warn)" />
+                <text y={11.5} textAnchor="middle" fontSize="11" fontWeight={600} fill="#1a1a1a" className="num">{lab}</text>
+              </g>
+            </g>
+          );
+        })()}
+
+        {/* hovered level outside the zoomed window: a chip on the nearer edge says so */}
+        {highlight != null && !inView(highlight) && (() => {
+          const left = highlight < x0, hy = interp(primary.x, primary.y, highlight);
+          const lab = `${left ? "◀" : ""} ${lvl(highlight)} · ${inr(hy, { sign: true })} ${left ? "" : "▶"}`;
+          return (
+            <g pointerEvents="none" transform={`translate(${left ? M.l + 8 : w - M.r - 8},${M.t + 44})`}>
+              <rect x={left ? 0 : -150} y={-1} width={150} height={17} rx={4} fill="var(--warn)" />
+              <text x={left ? 75 : -75} y={11.5} textAnchor="middle" fontSize="11" fontWeight={600} fill="#1a1a1a" className="num">{lab}</text>
+            </g>
+          );
+        })()}
 
         {/* slider marker */}
         {marker != null && inView(marker) && markerY !== null && (

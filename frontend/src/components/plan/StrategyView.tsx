@@ -251,6 +251,7 @@ function RiskReward({ a, capital }: { a: Analysis; capital: number | null | unde
 export default function StrategyView({ a, rank, title, best, combos, comboIdx, onCombo, onEdit, onApplyHedge, onMap, all, onPick }: Props) {
   const { capital } = useApp();
   const [note, setNote] = useState<string | null>(null);
+  const [hoverLevel, setHoverLevel] = useState<number | null>(null);   // stress-table row under the pointer, shown on the chart
   const legs = toPricedLegs(a);
   const save = async () => {
     const name = prompt("Name this strategy", `${a.name} ${new Date().toLocaleDateString("en-IN")}`);
@@ -322,7 +323,7 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
       {/* 12-col grid: chart 8 / risk and reward 4 */}
       <div className="grid items-start gap-6 xl:grid-cols-12">
         <Panel className="min-w-0 xl:col-span-8" title="Payoff at expiry" icon={<ChartLineUp weight="fill" className="size-[18px]" />} right={<span className="t-caption hidden md:block">Click the chart or drag the slider to test any level</span>}>
-          <Explorer hero legs={legs} reference={a.reference_spot} range={[a.range.low, a.range.high]} lotSize={a.lot_size} />
+          <Explorer hero highlight={hoverLevel} legs={legs} reference={a.reference_spot} range={[a.range.low, a.range.high]} lotSize={a.lot_size} />
         </Panel>
         <aside className="min-w-0 xl:col-span-4"><RiskReward a={a} capital={capital} /></aside>
       </div>
@@ -339,7 +340,7 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
           <TabsTrigger className={tab} value="check"><SealCheck weight="fill" className={ti} />Validation</TabsTrigger>
           {all && all.length > 1 && <TabsTrigger className={tab} value="compare"><Scales weight="fill" className={ti} />Compare {all.length}</TabsTrigger>}
         </TabsList>
-        <TabsContent value="stress" className="pt-6"><StressTable a={a} onMap={onMap} /></TabsContent>
+        <TabsContent value="stress" className="pt-6"><StressTable a={a} onMap={onMap} onHover={setHoverLevel} /></TabsContent>
         {a.hedges && <TabsContent value="hedges" className="pt-6"><HedgePanel a={a} onApply={onApplyHedge} /></TabsContent>}
         <TabsContent value="costs" className="max-w-3xl pt-6"><CostPanel a={a} /></TabsContent>
         {all && all.length > 1 && <TabsContent value="compare" className="pt-6"><CompareTable flat rows={all} selected={rank} bestRank={best ? rank : null} onSelect={(r) => onPick?.(r)} /></TabsContent>}

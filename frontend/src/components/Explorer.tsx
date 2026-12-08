@@ -48,11 +48,12 @@ interface Props {
   lotSize?: number;            // static builder: lot size typed by the user
   summary?: Summary;           // Live page: at-a-glance strip above the chart tabs (only with `compact`)
   greeks?: Analysis["greeks"]; // enables the Greeks tab
+  highlight?: number | null;   // level hovered in the stress table: drawn on the chart
   hero?: boolean;              // strategy screen: readouts as a compact strip above a taller chart, no leg table
 }
 
 /** Interactive ±15% payoff explorer. Every number comes from the backend payoff engine. */
-export default function Explorer({ legs, reference, range, sigma, compact, lotSize, hero, summary, greeks }: Props) {
+export default function Explorer({ legs, reference, range, sigma, compact, lotSize, hero, summary, greeks, highlight }: Props) {
   const u = useUnderlying();
   const [center, setCenter] = useState(reference);
   const [movePct, setMovePct] = useState(0);         // slider, relative to `center`
@@ -266,7 +267,7 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
         {curve && (
           <PayoffChart
             series={series} reference={reference} range={range} sigma={sigma} breakevens={curve.breakevens}
-            marker={level} domain={zoomDomain} onPick={goLevel} height={compact ? 300 : hero ? 480 : 440}
+            marker={level} highlight={highlight} domain={zoomDomain} onPick={goLevel} height={compact ? 300 : hero ? 480 : 440}
           />
         )}
       </div>

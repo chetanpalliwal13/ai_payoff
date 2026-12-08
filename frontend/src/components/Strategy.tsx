@@ -106,7 +106,7 @@ export function CostPanel({ a }: { a: Analysis }) {
   );
 }
 
-export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg[], title?: string) => void }) {
+export function StressTable({ a, onMap, onHover }: { a: Analysis; onMap?: (add: RepairLeg[], title?: string) => void; onHover?: (level: number | null) => void }) {
   const { capital } = useApp();
   const pop = useRowPopover();
   // P&L as a % of the trading capital the user entered; falls back to the margin estimate when no capital is set
@@ -180,6 +180,7 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
               const loss = row.expiry_pnl < 0;
               return (
                 <tr key={row.pct} className={`${loss && r ? "cursor-pointer" : ""} ${pop.state?.key === key ? "bg-[var(--surface-2)]" : ""} ${row.pct === 0 ? "bg-[var(--accent-soft)] font-semibold" : inRange(row.pct) ? "bg-[color-mix(in_srgb,var(--accent-soft)_55%,transparent)]" : "text-[var(--ink-2)]"}`}
+                  onMouseEnter={() => onHover?.(row.nifty)} onMouseLeave={() => onHover?.(null)}
                   onClick={(e) => loss && r && pop.toggle(key, e.currentTarget)}>
                   <td className={`border-l-[3px] ${inRange(row.pct) ? "border-l-[var(--accent)]" : "border-l-transparent"}`}>
                     {row.pct === 0 ? "0%" : pct(row.pct, Number.isInteger(row.pct) ? 0 : 2)}
