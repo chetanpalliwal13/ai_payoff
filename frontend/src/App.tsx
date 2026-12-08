@@ -169,7 +169,7 @@ export default function App() {
                 return (
                   <button key={p.id} title={`${p.hint} (${i + 1})`} onClick={() => go(p.id)} aria-current={on ? "page" : undefined}
                     className={`relative flex h-14 items-center gap-2 whitespace-nowrap px-3.5 text-[13.5px] transition-colors ${on ? "font-semibold text-[var(--accent)]" : "font-medium text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
-                    <NavIcon className="size-[19px]" weight={on ? "fill" : "duotone"} aria-hidden />
+                    <NavIcon className="size-5" weight={on ? "fill" : "regular"} aria-hidden />
                     {p.nav}
                     {on && <motion.span layoutId="nav-underline" transition={spring} className="absolute inset-x-2 bottom-0 h-[2.5px] rounded-full bg-[var(--accent)]" />}
                   </button>

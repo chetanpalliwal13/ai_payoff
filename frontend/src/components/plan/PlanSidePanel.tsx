@@ -1,14 +1,23 @@
-import { useState } from "react";
-import { ChevronDown } from "lucide-react";
+﻿import { useState } from "react";
 import type { OptimizeRequest } from "../../api";
 import { Button, DataBadge, Kbd } from "../ui";
 import { fmtDate, inr, lvl, pct } from "../../lib/format";
 import { cn } from "@/lib/utils";
-import { ArrowsLeftRight, Crosshair, TrendUp, Waves } from "@phosphor-icons/react";
+import { ArrowsLeftRight, Broadcast, CalendarBlank, CalendarCheck, CalendarDots, ChartLineUp, Coins, Crosshair, Stack, ShieldCheck, TreeStructure, TrendUp, Wallet, Waves, ArrowsHorizontal, CaretDown } from "@phosphor-icons/react";
 import { indexLook } from "./IndexPicker";
 import { toneStyle, type Tone } from "./RangeInput";
 
 export interface Example { name: string; blurb: string; down: number; up: number }
+
+/** One label/value line with a small duotone icon. */
+function Row({ icon, label, children, top, tone = "accent" }: { icon: React.ReactNode; label: string; children: React.ReactNode; top?: boolean; tone?: Tone }) {
+  return (
+    <div className={cn("flex justify-between gap-3 py-2 text-[14px]", top ? "items-start" : "items-center")}>
+      <dt className="flex items-center gap-2.5 text-[var(--ink-2)]"><span aria-hidden style={toneStyle(tone)} className="inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] bg-[color-mix(in_srgb,var(--t)_13%,transparent)] text-[var(--t)] [&_svg]:size-[17px]">{icon}</span>{label}</dt>
+      <dd className="text-right">{children}</dd>
+    </div>
+  );
+}
 
 /** Panel heading with a tinted icon tile. */
 function Head({ icon, tone, children }: { icon: React.ReactNode; tone: Tone; children: string }) {
@@ -20,9 +29,9 @@ function Head({ icon, tone, children }: { icon: React.ReactNode; tone: Tone; chi
   );
 }
 const EX_ICON: Record<string, { icon: React.ReactNode; tone: Tone }> = {
-  Sideways: { icon: <ArrowsLeftRight weight="duotone" />, tone: "accent" },
-  "Leaning up": { icon: <TrendUp weight="duotone" />, tone: "good" },
-  "Wide swings": { icon: <Waves weight="duotone" />, tone: "warn" },
+  Sideways: { icon: <ArrowsLeftRight weight="bold" />, tone: "accent" },
+  "Leaning up": { icon: <TrendUp weight="bold" />, tone: "good" },
+  "Wide swings": { icon: <Waves weight="bold" />, tone: "warn" },
 };
 
 /** Pre-run right column: market snapshot, live summary of the search, the run button, examples, help. Stickiness is applied by the parent wrapper. */
@@ -32,38 +41,39 @@ export default function PlanSidePanel({ index, spot, feed, expiries, examples, d
   req: OptimizeRequest; expiriesChosen: string[]; onRun: () => void; busy: boolean; canRun: boolean;
 }) {
   const [help, setHelp] = useState(false);
-  const row = "flex items-baseline justify-between gap-3 py-1.5 text-[13px]";
   const lo = spot ? spot * (1 + req.down_pct / 100) : null, hi = spot ? spot * (1 + req.up_pct / 100) : null;
-  const signedPct = (n: number) => (n > 0 ? `+${pct(n)}` : pct(n));
+  const signedPct = (n: number) => pct(n);
   return (
     <aside className="flex flex-col gap-4">
       <section className="card p-4">
         <Head tone={indexLook(index).tone} icon={<span className="num text-[10px] font-bold">{indexLook(index).mark}</span>}>Market now</Head>
-        <dl>
-          <div className={row}><dt className="text-[var(--ink-2)]">{index}</dt><dd className="num text-[15px] font-bold">{spot ? lvl(spot) : "—"}</dd></div>
-          <div className={row}><dt className="text-[var(--ink-2)]">Data feed</dt><dd><DataBadge status={feed} /></dd></div>
-          <div className={row}><dt className="text-[var(--ink-2)]">Nearest expiry</dt><dd className="num font-semibold">{expiries[0] ? fmtDate(expiries[0]) : "—"}</dd></div>
-          <div className={row}><dt className="text-[var(--ink-2)]">Expiries found</dt><dd className="num font-semibold">{expiries.length || "—"}</dd></div>
+        <dl className="divide-y divide-[var(--line-soft)]">
+          <Row icon={<ChartLineUp weight="fill" />} label={index} tone="accent"><span className="num text-[16px] font-bold">{spot ? lvl(spot) : "—"}</span></Row>
+          <Row icon={<Broadcast weight="fill" />} label="Data feed" tone="teal"><DataBadge status={feed} /></Row>
+          <Row icon={<CalendarCheck weight="fill" />} label="Nearest expiry" tone="cyan"><span className="num font-semibold">{expiries[0] ? fmtDate(expiries[0]) : "—"}</span></Row>
+          <Row icon={<CalendarDots weight="fill" />} label="Expiries found" tone="cyan"><span className="num font-semibold">{expiries.length || "—"}</span></Row>
         </dl>
       </section>
 
       <section className="card p-4" aria-label="Your search">
-        <Head tone="violet" icon={<Crosshair weight="duotone" />}>Your search</Head>
-        <dl>
-          <div className={row}><dt className="text-[var(--ink-2)]">Index</dt><dd className="num font-semibold">{index}</dd></div>
-          <div className={row}><dt className="text-[var(--ink-2)]">Expiries</dt><dd className="num font-semibold">{expiriesChosen.length ? `${expiriesChosen.length} · from ${fmtDate(expiriesChosen[0])}` : "—"}</dd></div>
-          <div className={cn(row, "items-start")}>
-            <dt className="text-[var(--ink-2)]">Range</dt>
-            <dd className="num text-right font-semibold">
-              <span className="text-[var(--bad-ink)]">{signedPct(req.down_pct)}</span> … <span className="text-[var(--good-ink)]">{signedPct(req.up_pct)}</span>
-              <span className="t-caption block font-normal">{lo && hi ? `${lvl(lo)} … ${lvl(hi)}` : "no price yet"}</span>
-            </dd>
-          </div>
-          <div className={row}><dt className="text-[var(--ink-2)]">Min profit</dt><dd className="num font-semibold text-[var(--good-ink)]">{inr(req.target_profit)}</dd></div>
-          <div className={row}><dt className="text-[var(--ink-2)]">Capital</dt><dd className="num font-semibold">{req.capital ? inr(req.capital) : "No limit"}</dd></div>
-          <div className={row}><dt className="text-[var(--ink-2)]">Max lots/strike</dt><dd className="num font-semibold">{req.max_lots_per_strike}</dd></div>
-          <div className={row}><dt className="text-[var(--ink-2)]">Max legs</dt><dd className="num font-semibold">{req.max_legs}</dd></div>
-          <div className={row}><dt className="text-[var(--ink-2)]">Defined risk only</dt><dd className="font-semibold">{req.defined_risk_only ? "Yes" : "No"}</dd></div>
+        <Head tone="violet" icon={<Crosshair weight="bold" />}>Your search</Head>
+        <dl className="divide-y divide-[var(--line-soft)]">
+          <Row icon={<ChartLineUp weight="fill" />} label="Index" tone="accent"><span className="num font-semibold">{index}</span></Row>
+          <Row icon={<CalendarBlank weight="fill" />} label="Expiries" tone="cyan"><span className="num font-semibold">{expiriesChosen.length ? `${expiriesChosen.length} from ${fmtDate(expiriesChosen[0])}` : "—"}</span></Row>
+          <Row top icon={<ArrowsHorizontal weight="fill" />} label="Range" tone="violet">
+            <span className="num font-semibold"><span className="text-[var(--bad-ink)]">{signedPct(req.down_pct)}</span> to <span className="text-[var(--good-ink)]">{signedPct(req.up_pct)}</span></span>
+            <span className="mt-0.5 block text-[13px] font-medium text-[var(--ink-2)]">{lo && hi ? `${lvl(lo)} to ${lvl(hi)}` : "no price yet"}</span>
+            <span aria-hidden className="relative mt-1.5 flex h-1.5 w-40 overflow-hidden rounded-full">
+              <span className="h-full bg-[var(--bad)] opacity-70" style={{ width: `${Math.min(100, Math.max(0, (0 - req.down_pct) / ((0 - req.down_pct) + req.up_pct || 1) * 100))}%` }} />
+              <span className="h-full flex-1 bg-[var(--good)] opacity-70" />
+              <span className="absolute inset-y-0 w-0.5 bg-[var(--ink)]" style={{ left: `${Math.min(100, Math.max(0, (0 - req.down_pct) / ((0 - req.down_pct) + req.up_pct || 1) * 100))}%` }} />
+            </span>
+          </Row>
+          <Row icon={<Coins weight="fill" />} label="Min profit" tone="good"><span className="num font-semibold text-[var(--good-ink)]">{inr(req.target_profit)}</span></Row>
+          <Row icon={<Wallet weight="fill" />} label="Capital" tone="teal"><span className="num font-semibold">{req.capital ? inr(req.capital) : "No limit"}</span></Row>
+          <Row icon={<Stack weight="fill" />} label="Max lots/strike" tone="warn"><span className="num font-semibold">{req.max_lots_per_strike}</span></Row>
+          <Row icon={<TreeStructure weight="fill" />} label="Max legs" tone="rose"><span className="num font-semibold">{req.max_legs}</span></Row>
+          <Row icon={<ShieldCheck weight="fill" />} label="Defined risk only" tone="good"><span className={cn("rounded-[4px] px-1.5 py-0.5 text-[12.5px] font-semibold", req.defined_risk_only ? "bg-[var(--good-soft)] text-[var(--good-ink)]" : "bg-[var(--surface-2)] text-[var(--ink-2)]")}>{req.defined_risk_only ? "Yes" : "No"}</span></Row>
         </dl>
       </section>
 
@@ -75,7 +85,7 @@ export default function PlanSidePanel({ index, spot, feed, expiries, examples, d
       </div>
 
       <section>
-        <Head tone="warn" icon={<Waves weight="duotone" />}>Try an example</Head>
+        <Head tone="warn" icon={<Waves weight="bold" />}>Try an example</Head>
         <div className="card divide-y divide-[var(--line-soft)] overflow-hidden">
           {examples.map((e) => {
             const on = down === e.down && up === e.up;
@@ -86,7 +96,7 @@ export default function PlanSidePanel({ index, spot, feed, expiries, examples, d
                   <span aria-hidden style={toneStyle(EX_ICON[e.name]?.tone ?? "accent")} className="inline-flex size-7 shrink-0 items-center justify-center rounded-[7px] bg-[color-mix(in_srgb,var(--t)_14%,transparent)] text-[var(--t)] [&_svg]:size-4">{EX_ICON[e.name]?.icon}</span>
                   <span className="min-w-0"><span className="t-small block font-medium">{e.name}</span><span className="t-caption block">{e.blurb}</span></span>
                 </span>
-                <span className="num t-small shrink-0 text-[var(--ink-2)]">{pct(e.down)} … {pct(e.up)}</span>
+                <span className="num t-small shrink-0 text-[var(--ink-2)]">{pct(e.down)} to {pct(e.up)}</span>
               </button>
             );
           })}
@@ -94,7 +104,7 @@ export default function PlanSidePanel({ index, spot, feed, expiries, examples, d
       </section>
       <section className="t-small text-[var(--ink-2)]">
         <button onClick={() => setHelp((h) => !h)} aria-expanded={help} className="flex items-center gap-1 hover:text-[var(--ink)]">
-          How it works <ChevronDown className={cn("size-3.5 transition-transform", help && "rotate-180")} />
+          How it works <CaretDown className={cn("size-3.5 transition-transform", help && "rotate-180")} />
         </button>
         {help && <p className="t-caption mt-1.5 leading-relaxed">Set your view and limits, get five ranked strategies with max loss, margin and orders, then drag the payoff slider to see P&L at any level.</p>}
       </section>

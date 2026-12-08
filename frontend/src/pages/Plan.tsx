@@ -1,4 +1,3 @@
-import { Sparkle } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { api, riskOf, type HistoryReport, type IndexInfo, type OptimizeRequest, type OptimizeResult } from "../api";
 import { useApp } from "../App";
@@ -110,7 +109,7 @@ export default function Plan() {
   const histNote = hist?.available ? (
     <span>
       History{hist.synthetic ? " (SYNTHETIC demo data)" : ""}: {PROFILE_DEFAULTS[profile === "custom" ? "balanced" : profile].coverage}% of {hist.all.periods} past expiry-weeks closed within{" "}
-      {pct(hist.profiles[profile === "custom" ? "balanced" : profile].down_pct)} … {pct(hist.profiles[profile === "custom" ? "balanced" : profile].up_pct)}. Coverage is not a probability of profit.
+      {pct(hist.profiles[profile === "custom" ? "balanced" : profile].down_pct)} to {pct(hist.profiles[profile === "custom" ? "balanced" : profile].up_pct)}. Coverage is not a probability of profit.
     </span>
   ) : !isNifty ? <span>History is NIFTY-only for now: ranges for {planIndex} are your own view.</span> : <span>No history loaded yet: ranges are defaults. <button className="underline" onClick={() => go("history")}>Load history</button></span>;
 
@@ -120,10 +119,10 @@ export default function Plan() {
   const currentOf = (rank: number) => { const sl = slotAt(rank); if (!sl?.strategy) return null; const lst = [sl.strategy, ...(sl.strategy.combos ?? [])]; return { sl, lst, idx: Math.min(comboSel[rank] ?? 0, lst.length - 1) }; };
   const sel = selected !== null ? currentOf(selected) : null;
 
-  const form = (
+  const renderForm = (hideRun: boolean) => (
     <PlanForm req={req} set={set} profile={profile} applyProfile={applyProfile} setProfile={setProfile} spot={spot}
       indices={indices} quotes={quotes} underlying={planIndex} setUnderlying={changeIndex}
-      expiries={expiries} chosen={chosen} setChosen={setChosen} histNote={histNote} busy={busy} onRun={run} />
+      expiries={expiries} chosen={chosen} setChosen={setChosen} histNote={histNote} busy={busy} onRun={run} hideRun={hideRun} />
   );
 
 
@@ -139,16 +138,9 @@ export default function Plan() {
 
   const landing = (
     <div className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-col gap-5">
-      <Reveal><header className="flex items-center gap-4 pt-1">
-        <span aria-hidden className="inline-flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent)] text-white"><Sparkle weight="fill" className="size-6" /></span>
-        <div className="min-w-0">
-          <h1 className="text-[22px] font-bold leading-tight tracking-tight">Plan a trade</h1>
-          <p className="t-body muted mt-0.5 max-w-3xl">Tell us where the index is going. We search every strike, side and lot size within your limits and show 5 strategies that hold across your range.</p>
-        </div>
-      </header></Reveal>
       {err && <ErrorNote>{err}</ErrorNote>}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
-        <Reveal i={1}><div className="min-w-0">{form}</div></Reveal>
+        <Reveal i={1}><div className="min-w-0">{renderForm(true)}</div></Reveal>
         <Reveal i={2} className="lg:sticky lg:top-[132px]"><PlanSidePanel index={planIndex} spot={spot} feed={status?.status} expiries={expiries} examples={examples}
           down={req.down_pct} up={req.up_pct} onExample={applyExample}
           req={req} expiriesChosen={chosen && chosen.length ? chosen : expiries.slice(0, req.auto_expiries)} onRun={run} busy={busy} canRun={!!spot} /></Reveal>
@@ -219,7 +211,7 @@ export default function Plan() {
             <SheetTitle className="t-title">Edit view</SheetTitle>
             <SheetDescription className="t-small muted">Change the range or limits, then run again.</SheetDescription>
           </SheetHeader>
-          <div className="px-8 pb-8">{editing && form}</div>
+          <div className="px-8 pb-8">{editing && renderForm(false)}</div>
         </SheetContent>
       </Sheet>
     </>

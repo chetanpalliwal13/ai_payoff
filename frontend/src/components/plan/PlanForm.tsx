@@ -1,8 +1,7 @@
-import { useRef, useState, type ReactNode } from "react";
-import { Check, ChevronDown, Info } from "lucide-react";
-import { motion } from "framer-motion";
+﻿import { useRef, useState, type ReactNode } from "react";
+import { AnimatePresence, motion } from "framer-motion";
 import { spring } from "../../lib/motion";
-import { ArrowsLeftRight, ChartLineUp, Crosshair, Flag, Lightning, Scales, ShieldCheck, SlidersHorizontal, TrendDown, TrendUp, Waves } from "@phosphor-icons/react";
+import { ArrowRight, ArrowsLeftRight, CaretDown, ChartLineUp, Check, Info, Crosshair, Flag, Lightning, Scales, ShieldCheck, SlidersHorizontal, TrendDown, TrendUp, Waves } from "@phosphor-icons/react";
 import type { IndexInfo, IndexQuote, OptimizeRequest } from "../../api";
 import IndexPicker from "./IndexPicker";
 import RangeInput, { CONTROL, CardSeg, Seg, toneStyle, type Tone } from "./RangeInput";
@@ -15,10 +14,10 @@ export type Profile = "conservative" | "balanced" | "aggressive" | "custom";
 
 /** One-click ranges in plain words, so nobody has to know what "-1.5 / +3" means. */
 export const QUICK_VIEWS: { label: string; title: string; down: number; up: number; icon: ReactNode; tone: Tone }[] = [
-  { label: "Sideways", title: "Index stays near today's level: -1.5% to +1.5%", down: -1.5, up: 1.5, icon: <ArrowsLeftRight weight="duotone" />, tone: "accent" },
-  { label: "Leaning up", title: "Index drifts higher: -1% to +3%", down: -1, up: 3, icon: <TrendUp weight="duotone" />, tone: "good" },
-  { label: "Leaning down", title: "Index drifts lower: -3% to +1%", down: -3, up: 1, icon: <TrendDown weight="duotone" />, tone: "bad" },
-  { label: "Wide swings", title: "Index could move a lot either way: -3% to +3%", down: -3, up: 3, icon: <Waves weight="duotone" />, tone: "warn" },
+  { label: "Sideways", title: "Index stays near today's level: -1.5% to +1.5%", down: -1.5, up: 1.5, icon: <ArrowsLeftRight weight="fill" />, tone: "accent" },
+  { label: "Leaning up", title: "Index drifts higher: -1% to +3%", down: -1, up: 3, icon: <TrendUp weight="fill" />, tone: "good" },
+  { label: "Leaning down", title: "Index drifts lower: -3% to +1%", down: -3, up: 1, icon: <TrendDown weight="fill" />, tone: "bad" },
+  { label: "Wide swings", title: "Index could move a lot either way: -3% to +3%", down: -3, up: 3, icon: <Waves weight="fill" />, tone: "warn" },
 ];
 
 export interface PlanFormProps {
@@ -26,26 +25,52 @@ export interface PlanFormProps {
   set: <K extends keyof OptimizeRequest>(k: K, v: OptimizeRequest[K]) => void;
   profile: Profile; applyProfile: (p: Profile) => void; setProfile: (p: Profile) => void;
   spot: number | null; expiries: string[]; chosen: string[] | null; setChosen: (c: string[] | null) => void;
-  histNote: ReactNode; busy: boolean; onRun: () => void;
+  histNote: ReactNode; busy: boolean; onRun: () => void; /** the page already shows a run button beside the form */ hideRun?: boolean;
   indices: IndexInfo[]; quotes: IndexQuote[]; underlying: string; setUnderlying: (c: string) => void;
 }
 
-/** Form section: a flat white panel with a tinted header (icon tile, title, one-line aside) and a check once the step is complete. */
-function Section({ icon, tone, title, aside, done, children }: { icon: ReactNode; tone: Tone; title: string; aside?: ReactNode; done?: boolean; last?: boolean; children: ReactNode }) {
+/** Collapsible form section: a tinted header button (icon tile, title, one-line summary when closed) over an animated body. */
+function Section({ icon, tone, title, aside, summary, done, open, onToggle, next, children }: {
+  icon: ReactNode; tone: Tone; title: string; aside?: ReactNode; summary?: ReactNode; done?: boolean; last?: boolean;
+  open: boolean; onToggle: () => void; /** label + action for the "continue" button at the end of the body */ next?: { label: string; go: () => void }; children: ReactNode;
+}) {
   return (
     <section style={toneStyle(tone)} className="card mb-4 overflow-hidden">
-      <header className="flex flex-wrap items-center gap-x-3 gap-y-0.5 border-b border-[var(--line-soft)] bg-[color-mix(in_srgb,var(--t)_6%,var(--surface))] px-4 py-3">
-        <span aria-hidden className="relative inline-flex size-8 items-center justify-center rounded-[8px] bg-[var(--t)] text-white [&_svg]:size-[18px]">
+      <button type="button" onClick={onToggle} aria-expanded={open}
+        className={cn("flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 bg-[color-mix(in_srgb,var(--t)_6%,var(--surface))] px-4 py-3 text-left transition-colors hover:bg-[color-mix(in_srgb,var(--t)_10%,var(--surface))]", open && "border-b border-[var(--line-soft)]")}>
+        <span aria-hidden className="relative inline-flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--t)] text-white [&_svg]:size-[18px]">
           {icon}
-          {done && (
-            <motion.span key="done" initial={{ scale: 0.5 }} animate={{ scale: 1 }} transition={spring}
-              className="absolute -bottom-1 -right-1 inline-flex size-4 items-center justify-center rounded-full border-2 border-[var(--surface)] bg-[var(--good)] text-white"><Check size={9} strokeWidth={4} /></motion.span>
-          )}
+          <AnimatePresence>
+            {done && (
+              <motion.span key="done" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={spring}
+                className="absolute -bottom-1 -right-1 inline-flex size-4 items-center justify-center rounded-full border-2 border-[var(--surface)] bg-[var(--good)] text-white"><Check size={9} weight="bold" /></motion.span>
+            )}
+          </AnimatePresence>
         </span>
         <h3 className="text-[15px] font-semibold">{title}{done && <span className="sr-only"> (complete)</span>}</h3>
-        {aside && <p className="text-[12.5px] text-[var(--ink-3)]">{aside}</p>}
-      </header>
-      <div className="flex min-w-0 flex-col gap-5 p-4">{children}</div>
+        <AnimatePresence mode="wait" initial={false}>
+          {open
+            ? aside && <motion.p key="aside" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="text-[12.5px] text-[var(--ink-3)]">{aside}</motion.p>
+            : summary && <motion.p key="sum" initial={{ opacity: 0, x: -6 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0 }} className="num rounded-full bg-[color-mix(in_srgb,var(--t)_12%,transparent)] px-2.5 py-0.5 text-[12.5px] font-semibold text-[var(--ink)]">{summary}</motion.p>}
+        </AnimatePresence>
+        <motion.span aria-hidden animate={{ rotate: open ? 180 : 0 }} transition={spring} className="ml-auto inline-flex text-[var(--ink-3)]"><CaretDown className="size-4" /></motion.span>
+      </button>
+      <AnimatePresence initial={false}>
+        {open && (
+          <motion.div key="body" initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }} className="overflow-hidden">
+            <div className="flex min-w-0 flex-col gap-5 p-4">
+              {children}
+              {next && (
+                <div className="flex justify-end">
+                  <button type="button" onClick={next.go} className="group inline-flex h-8 items-center gap-1.5 rounded-full bg-[color-mix(in_srgb,var(--t)_12%,transparent)] px-3.5 text-[13px] font-semibold text-[var(--t)] transition-colors hover:bg-[var(--t)] hover:text-white">
+                    {next.label} <ArrowRight weight="bold" className="size-3.5 transition-transform group-hover:translate-x-0.5" />
+                  </button>
+                </div>
+              )}
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </section>
   );
 }
@@ -57,7 +82,7 @@ function Field({ label, hint, tip, presets, children }: { label: string; hint?: 
       <label className="flex flex-col gap-1.5">
         <span className="flex items-center gap-1 text-[12px] font-medium text-[var(--ink-2)]">
           {label}
-          {tip && <span title={tip} aria-label={tip} tabIndex={0} className="inline-flex cursor-help text-[var(--ink-2)] hover:text-[var(--ink)]"><Info className="size-3.5" /></span>}
+          {tip && <span title={tip} aria-label={tip} tabIndex={0} className="inline-flex cursor-help text-[var(--ink-2)] hover:text-[var(--ink)]"><Info className="size-3.5" weight="bold" /></span>}
         </span>
         {children}
       </label>
@@ -130,29 +155,40 @@ function RangeTrack({ spot, down, up, code, onChange }: { spot: number | null; d
 }
 
 /** The whole "your view" form, in three numbered sections. Same component in the main card and in the edit drawer: one column in narrow rails (~440px), heading-left / fields-right once the container is >= 42rem. */
-export default function PlanForm({ req, set, profile, applyProfile, setProfile, spot, expiries, chosen, setChosen, histNote, busy, onRun, indices, quotes, underlying, setUnderlying }: PlanFormProps) {
+export default function PlanForm({ req, set, profile, applyProfile, setProfile, spot, expiries, chosen, setChosen, histNote, busy, onRun, hideRun, indices, quotes, underlying, setUnderlying }: PlanFormProps) {
   const [advanced, setAdvanced] = useState(false);
+  const [open, setOpen] = useState({ market: true, view: false, goal: false });
+  // Choosing something in a section opens the next one, once. If you close it again it stays closed.
+  const autoOpened = useRef({ view: false, goal: false });
+  const reveal = (k: "view" | "goal") => {
+    if (autoOpened.current[k]) return;
+    autoOpened.current[k] = true;
+    setOpen((o) => (o[k] ? o : { ...o, [k]: true }));
+  };
+  const flip = (k: keyof typeof open) => setOpen((o) => ({ ...o, [k]: !o[k] }));
+  const move = (from: keyof typeof open, to: keyof typeof open) => setOpen((o) => ({ ...o, [from]: false, [to]: true }));
+  const sgn = (n: number) => (n > 0 ? `+${n}` : String(n).replace("-", "\u2212"));
   const info = indices.find((i) => i.code === underlying);
   const step = info?.strike_step ?? 50;
   return (
     <div className="@container" onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT" && !busy && spot) onRun(); }}>
-      <Section icon={<ChartLineUp weight="bold" />} tone="accent" done={!!underlying && (chosen ? chosen.length > 0 : expiries.length > 0)} title="Market" aside={info?.lot_size ? `Lot size ${req.lot_size ?? info.lot_size}` : undefined}>
-        <IndexPicker indices={indices} quotes={quotes} value={underlying} onChange={setUnderlying} />
+      <Section icon={<ChartLineUp weight="fill" />} tone="accent" open={open.market} onToggle={() => flip("market")} next={{ label: "Next: your view", go: () => move("market", "view") }} summary={`${underlying} · ${chosen?.length ?? req.auto_expiries} expir${(chosen?.length ?? req.auto_expiries) === 1 ? "y" : "ies"}`} done={!!underlying && (chosen ? chosen.length > 0 : expiries.length > 0)} title="Market" aside={info?.lot_size ? `Lot size ${req.lot_size ?? info.lot_size}` : undefined}>
+        <IndexPicker indices={indices} quotes={quotes} value={underlying} onChange={(c) => { setUnderlying(c); reveal("view"); }} />
         <div className="flex flex-col gap-2">
           <span className="text-[12px] font-medium text-[var(--ink-2)]">Expiries to search</span>
-          <ExpiryPicker expiries={expiries} chosen={chosen} setChosen={setChosen} auto={req.auto_expiries} setAuto={(n) => set("auto_expiries", n)} />
+          <ExpiryPicker expiries={expiries} chosen={chosen} setChosen={(c) => { setChosen(c); reveal("view"); }} auto={req.auto_expiries} setAuto={(n) => { set("auto_expiries", n); reveal("view"); }} />
         </div>
       </Section>
 
-      <Section icon={<Crosshair weight="bold" />} tone="violet" done={req.down_pct < 0 && req.up_pct > 0} title="Your view" aside={`Where will ${underlying} be at expiry?`}>
+      <Section icon={<Crosshair weight="fill" />} tone="violet" open={open.view} onToggle={() => flip("view")} next={{ label: "Next: goal and limits", go: () => move("view", "goal") }} summary={`${sgn(req.down_pct)}% to ${sgn(req.up_pct)}%`} done={req.down_pct < 0 && req.up_pct > 0} title="Your view" aside={`Where will ${underlying} be at expiry?`}>
         <div className="flex flex-col gap-2">
         <span className="text-[12px] font-medium text-[var(--ink-2)]">Risk profile</span>
         <div>
-        <CardSeg flat label="Risk profile" value={profile} onChange={applyProfile} options={[
-          { value: "conservative", tone: "good" as Tone, label: "Conservative", hint: "Defined risk", title: "Wider range, defined risk only", icon: <ShieldCheck weight="duotone" /> },
-          { value: "balanced", tone: "accent" as Tone, label: "Balanced", hint: "Middle ground", icon: <Scales weight="duotone" /> },
-          { value: "aggressive", tone: "warn" as Tone, label: "Aggressive", hint: "More legs", title: "Narrower range, more legs; still within your limits", icon: <Lightning weight="duotone" /> },
-          { value: "custom", tone: "slate" as Tone, label: "Custom", hint: "Your range", icon: <SlidersHorizontal weight="duotone" /> },
+        <CardSeg flat label="Risk profile" value={profile} onChange={(p) => { applyProfile(p); reveal("goal"); }} options={[
+          { value: "conservative", tone: "good" as Tone, label: "Conservative", hint: "Defined risk", title: "Wider range, defined risk only", icon: <ShieldCheck weight="fill" /> },
+          { value: "balanced", tone: "accent" as Tone, label: "Balanced", hint: "Middle ground", icon: <Scales weight="fill" /> },
+          { value: "aggressive", tone: "warn" as Tone, label: "Aggressive", hint: "More legs", title: "Narrower range, more legs; still within your limits", icon: <Lightning weight="fill" /> },
+          { value: "custom", tone: "slate" as Tone, label: "Custom", hint: "Your range", icon: <SlidersHorizontal weight="fill" /> },
         ]} />
         </div>
         </div>
@@ -160,19 +196,19 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
         <span className="text-[12px] font-medium text-[var(--ink-2)]">Where do you expect the index to go?</span>
         <div>
         <CardSeg flat label="Quick views" value={QUICK_VIEWS.find((v) => req.down_pct === v.down && req.up_pct === v.up)?.label ?? null}
-          onChange={(l) => { const v = QUICK_VIEWS.find((x) => x.label === l)!; set("down_pct", v.down); set("up_pct", v.up); setProfile("custom"); }}
-          options={QUICK_VIEWS.map((v) => ({ value: v.label, label: v.label, hint: `${v.down}% … +${v.up}%`, title: v.title, icon: v.icon, tone: v.tone }))} />
+          onChange={(l) => { const v = QUICK_VIEWS.find((x) => x.label === l)!; set("down_pct", v.down); set("up_pct", v.up); setProfile("custom"); reveal("goal"); }}
+          options={QUICK_VIEWS.map((v) => ({ value: v.label, label: v.label, hint: `${pct(v.down, 1)} to ${pct(v.up, 1)}`, title: v.title, icon: v.icon, tone: v.tone }))} />
         </div>
         </div>
         <RangeInput downPct={req.down_pct} upPct={req.up_pct} spot={spot} step={step}
-          onChange={(d, u) => { set("down_pct", d); set("up_pct", u); setProfile("custom"); }}>
+          onChange={(d, u) => { set("down_pct", d); set("up_pct", u); setProfile("custom"); reveal("goal"); }}>
           <RangeTrack spot={spot} down={req.down_pct} up={req.up_pct} code={underlying}
-            onChange={(d, u) => { set("down_pct", d); set("up_pct", u); setProfile("custom"); }} />
+            onChange={(d, u) => { set("down_pct", d); set("up_pct", u); setProfile("custom"); reveal("goal"); }} />
         </RangeInput>
         <p className="t-caption">{histNote}</p>
       </Section>
 
-      <Section icon={<Flag weight="bold" />} tone="good" last done={req.target_profit > 0 && !!req.capital} title="Goal and limits">
+      <Section icon={<Flag weight="fill" />} tone="good" last open={open.goal} onToggle={() => flip("goal")} summary={`₹${req.target_profit.toLocaleString("en-IN")} min profit · ${req.capital ? lakh(req.capital) : "no cap"}`} done={req.target_profit > 0 && !!req.capital} title="Goal and limits">
         <div className={FIELDS}>
           <Field label="Min profit in range" hint="Least you make at any index level in your range, after all costs."><NumberInput className={CONTROL} value={req.target_profit} step={1000} prefix="₹" onChange={(v) => set("target_profit", v ?? 0)} /></Field>
           <Field label="Capital" hint="Strategies needing more margin are skipped." presets={<Presets values={CAPITAL_PRESETS} current={req.capital} fmt={lakh} onPick={(v) => set("capital", v)} />}><NumberInput className={CONTROL} value={req.capital} step={50000} prefix="₹" allowEmpty onChange={(v) => set("capital", v)} /></Field>
@@ -182,7 +218,7 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
         <Toggle checked={req.defined_risk_only} onChange={(v) => set("defined_risk_only", v)} label="Defined-risk only (no naked)" />
         <div>
           <button type="button" className="flex items-center gap-1 text-[12.5px] font-medium text-[var(--accent)] hover:underline" aria-expanded={advanced} onClick={() => setAdvanced((a) => !a)}>
-            Advanced limits <ChevronDown className={cn("size-4 transition-transform", advanced && "rotate-180")} />
+            Advanced limits <CaretDown className={cn("size-4 transition-transform", advanced && "rotate-180")} />
           </button>
           {advanced && (
             <div className={cn(FIELDS, "mt-4")}>
@@ -204,14 +240,14 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
         </div>
       </Section>
 
-      <div>
+      {!hideRun && <div>
         <Button kind="primary" size="lg" loading={busy} onClick={onRun} disabled={!spot} className="!h-10 w-full !rounded-[6px]">
           {busy ? "Searching…" : <>Find my 5 best strategies <Kbd>↵</Kbd></>}
         </Button>
         {!spot && <p className="t-caption mt-2 !text-[var(--bad-ink)]">No {underlying} price yet. Check the connection.</p>}
-      </div>
+      </div>}
     </div>
   );
 }
 
-export const rangeLabel = (d: number, u: number) => `${pct(d)} … ${pct(u)}`;
+export const rangeLabel = (d: number, u: number) => `${pct(d)} to ${pct(u)}`;

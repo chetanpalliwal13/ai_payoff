@@ -20,16 +20,25 @@ export function Seg<T extends string | number>({ options, value, onChange, cols,
   options: { value: T; label: ReactNode; title?: string }[]; value: T; onChange: (v: T) => void; cols?: number; label?: string; /** 2 columns on phones, for long labels */ stackOnMobile?: boolean;
 }) {
   const id = useId();
+  const n = options.length;
+  const at = Math.max(0, options.findIndex((o) => o.value === value));
+  // One row of equal-width segments: a single pill slides between them with a CSS transform
+  // (works even when the OS asks for reduced motion, unlike framer layout animations).
+  const slide = !stackOnMobile && (!cols || cols === n);
   return (
-    <div role="radiogroup" aria-label={label} style={{ ["--cols" as string]: cols ?? options.length }}
-      className={cn("grid min-h-8 grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-1", stackOnMobile && "max-sm:grid-cols-2", !cols && "w-fit")}>
+    <div role="radiogroup" aria-label={label} style={{ ["--cols" as string]: cols ?? n }}
+      className={cn("relative grid min-h-8 grid-cols-[repeat(var(--cols),minmax(0,1fr))] gap-0.5 rounded-full border border-[var(--line)] bg-[var(--sunken)] p-0.5", stackOnMobile && "max-sm:grid-cols-2", !cols && "w-fit")}>
+      {slide && (
+        <span aria-hidden className="pointer-events-none absolute bottom-0.5 left-0.5 top-0.5 rounded-full bg-[var(--accent)] shadow-[0_1px_3px_rgba(16,24,40,.25)] transition-transform duration-300 ease-[cubic-bezier(.34,1.3,.5,1)]"
+          style={{ width: `calc((100% - 4px - ${(n - 1) * 2}px) / ${n})`, transform: `translateX(calc(${at * 100}% + ${at * 2}px))` }} />
+      )}
       {options.map((o) => {
         const on = o.value === value;
         return (
           <button key={String(o.value)} type="button" role="radio" aria-checked={on} title={o.title} onClick={() => onChange(o.value)}
-            className={cn("relative h-8 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
-              on ? "text-[var(--accent-ink)]" : "text-[var(--ink-2)] hover:bg-[var(--hover)]")}>
-            {on && <motion.span layoutId={id} transition={spring} className="absolute inset-0 rounded-full bg-[var(--accent)]" />}
+            className={cn("relative h-7 whitespace-nowrap rounded-full px-4 text-[13px] font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
+              on ? "text-[var(--accent-ink)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]", !slide && !on && "hover:bg-[var(--hover)]")}>
+            {!slide && on && <motion.span layoutId={id} transition={spring} className="absolute inset-0 rounded-full bg-[var(--accent)]" />}
             <span className="relative">{o.label}</span>
           </button>
         );
@@ -60,7 +69,7 @@ export function CardSeg<T extends string | number>({ options, value, onChange, l
         return (
           <button key={String(o.value)} type="button" role="radio" aria-checked={on} tabIndex={on || (value === null && o === options[0]) ? 0 : -1} title={o.title ?? o.hint} onClick={() => onChange(o.value)}
             style={toneStyle(o.tone ?? "accent")}
-            className={cn("flex min-w-0 items-center gap-2.5 rounded-[8px] border px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
+            className={cn("flex min-w-0 items-center gap-2.5 rounded-[10px] border px-2.5 py-2 text-left shadow-[0_1px_2px_rgba(16,24,40,.06)] transition-all duration-150 hover:-translate-y-px hover:shadow-[0_6px_14px_-6px_rgba(16,24,40,.22)] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
               on ? "border-[var(--t)] bg-[color-mix(in_srgb,var(--t)_9%,var(--surface))] shadow-[0_0_0_1px_var(--t)]" : "border-[var(--line)] bg-[var(--surface)] hover:border-[color-mix(in_srgb,var(--t)_45%,var(--line))] hover:bg-[var(--hover)]")}>
             <span aria-hidden className={cn("inline-flex size-8 shrink-0 items-center justify-center rounded-[7px] [&_svg]:size-[18px]",
               on ? "bg-[var(--t)] text-white" : "bg-[color-mix(in_srgb,var(--t)_13%,transparent)] text-[var(--t)]")}>{o.icon}</span>

@@ -152,9 +152,10 @@
 .hairline { border-color: var(--line); }
 
 /* Flat card: white on the grey page, 1px border, no shadow, 6px radius (Sensibull). */
-.card { min-width: 0; background: var(--surface); border-radius: 6px; border: 1px solid var(--line); box-shadow: none; }
+.card { min-width: 0; background: var(--surface); border-radius: 10px; border: 1px solid var(--line); box-shadow: 0 1px 2px rgba(16,24,40,.05), 0 6px 16px -8px rgba(16,24,40,.12); }
+[data-theme="dark"] .card { box-shadow: 0 1px 2px rgba(0,0,0,.4), 0 8px 20px -10px rgba(0,0,0,.6); }
 .card-hover { transition: border-color .15s, box-shadow .15s; }
-.card-hover:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); box-shadow: none; }
+.card-hover:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); box-shadow: 0 2px 4px rgba(16,24,40,.06), 0 10px 24px -10px rgba(16,24,40,.18); }
 /* Primary action: flat accent fill, no gradient or glow. */
 .btn-primary { background: var(--accent); color: var(--accent-ink); border: 0; transition: background-color .12s; }
 .btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, black); }
@@ -212,4 +213,4 @@
 /* Density: comfortable is the default (no overrides). */
 [data-density="compact"] .tbl tbody td, [data-density="compact"] .tbl tfoot td, [data-density="compact"] .tbl thead th { padding-top: 4px; padding-bottom: 4px; }
 [data-density="compact"] .t-body { font-size: 13px; }
-[data-density="compact"] .card { border-radius: 6px; }
+[data-density="compact"] .card { border-radius: 8px; }
