@@ -143,7 +143,7 @@ export default function Plan() {
           {form}
         </section></Reveal>
         <Reveal i={2}><PlanSidePanel index={planIndex} spot={spot} feed={status?.status} expiries={expiries} examples={examples}
-          down={req.down_pct} up={req.up_pct} onExample={applyExample} go={go} /></Reveal>
+          down={req.down_pct} up={req.up_pct} onExample={applyExample} /></Reveal>
       </div>
     </div>
   );
