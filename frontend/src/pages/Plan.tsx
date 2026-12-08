@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { api, riskOf, type HistoryReport, type IndexInfo, type OptimizeRequest, type OptimizeResult } from "../api";
 import { useApp } from "../App";
 import { pickBest } from "../lib/best";
@@ -13,7 +13,7 @@ import PlanSidePanel from "../components/plan/PlanSidePanel";
 import ViewBar from "../components/plan/ViewBar";
 import EmptySlotsNote from "../components/plan/EmptySlotsNote";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/shadcn/sheet";
-import { Skeleton } from "@/components/shadcn/skeleton";
+import OptimizeProgress from "../components/plan/OptimizeProgress";
 import { inr, lvl, pct } from "../lib/format";
 
 const PROFILE_DEFAULTS: Record<Exclude<Profile, "custom">, { down: number; up: number; definedOnly: boolean; legs: number; coverage: number }> = {
@@ -85,20 +85,26 @@ export default function Plan() {
   const bestPick = pickBest(shown.map((x) => riskOf(x.a)));
   const bestRank = bestPick ? shown[bestPick.index].rank : null;
 
+  // api.optimize has no AbortSignal: Cancel just ignores the late result via a run id.
+  const runId = useRef(0);
   const run = async () => {
+    const id = ++runId.current;
     setBusy(true); setErr(null);
     try {
       const r = await api.optimize({ ...req, underlying: planIndex, expiries: chosen && chosen.length ? chosen : null });
+      if (id !== runId.current) return;
       setRes(r); setComboSel({}); setOpenSet(new Set());
       const ok = r.slots.filter((x) => x.strategy);
       setSelected(ok.length ? ok[0].rank : null);
       setEditing(false);
     } catch (e) {
+      if (id !== runId.current) return;
       setErr(String((e as Error).message));
     } finally {
-      setBusy(false);
+      if (id === runId.current) setBusy(false);
     }
   };
+  const cancel = () => { runId.current++; setBusy(false); };
 
   const histNote = hist?.available ? (
     <span>
@@ -142,8 +148,9 @@ export default function Plan() {
           <h2 className="t-title mb-5">Your view</h2>
           {form}
         </section></Reveal>
-        <Reveal i={2}><PlanSidePanel index={planIndex} spot={spot} feed={status?.status} expiries={expiries} examples={examples}
-          down={req.down_pct} up={req.up_pct} onExample={applyExample} /></Reveal>
+        <Reveal i={2} className="lg:sticky lg:top-[84px]"><PlanSidePanel index={planIndex} spot={spot} feed={status?.status} expiries={expiries} examples={examples}
+          down={req.down_pct} up={req.up_pct} onExample={applyExample}
+          req={req} expiriesChosen={chosen && chosen.length ? chosen : expiries.slice(0, req.auto_expiries)} onRun={run} busy={busy} canRun={!!spot} /></Reveal>
       </div>
     </div>
   );
@@ -163,10 +170,11 @@ export default function Plan() {
         <Seg value={view} onChange={setView} label="Result view" options={[{ value: "cards", label: "Cards" }, { value: "table", label: "Table" }]} />
         {bestRank !== null && <span className="t-caption"><span className="text-[var(--good-ink)]">★</span> best on risk: #{bestRank}</span>}
       </div>
-      {view === "cards" || busy ? (
+      {busy ? (
+        <OptimizeProgress index={planIndex} onCancel={cancel} />
+      ) : view === "cards" ? (
         <div className="grid gap-4" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(290px, 1fr))" }}>
-          {busy && Array.from({ length: 5 }).map((_, i) => <Skeleton key={i} className="h-[19.5rem] rounded-md" />)}
-          {!busy && res?.slots.filter((sl) => sl.strategy).map((sl) => {
+          {res?.slots.filter((sl) => sl.strategy).map((sl) => {
             const c = currentOf(sl.rank);
             return <Reveal key={sl.rank} i={sl.rank - 1} className={`h-full ${sl.rank === bestRank ? "order-first col-span-full" : ""}`}><StrategyCard featured={sl.rank === bestRank} rank={sl.rank} a={c ? c.lst[c.idx] : null} title={sl.title} emptyReason={sl.empty_reason}
               best={sl.rank === bestRank} selected={sl.rank === selected} onClick={() => setSelected(sl.rank)} /></Reveal>;

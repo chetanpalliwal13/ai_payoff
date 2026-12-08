@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, type ReactNode, type SVGProps } from "react";
 import { animate, motion, useInView, useMotionValue, useReducedMotion, type Variants } from "framer-motion";
 
 /** One spring for the whole app so every interaction feels related. */
@@ -14,6 +14,26 @@ export const itemVariants: Variants = {
   hidden: { opacity: 0, y: 14 },
   show: { opacity: 1, y: 0, transition: { duration: 0.5, ease } },
 };
+
+/** Subtle swap for tab/panel content inside AnimatePresence. Spread: `<motion.div {...fadeSwap}>`. */
+export const fadeSwap = {
+  initial: { opacity: 0, y: 4 },
+  animate: { opacity: 1, y: 0 },
+  exit: { opacity: 0, y: -4 },
+  transition: { duration: 0.18 },
+};
+
+/** SVG path that draws itself (pathLength 0 -> 1, 0.6s) whenever `d` changes. Plain <path> under reduced motion. */
+export function DrawPath({ d, ...rest }: SVGProps<SVGPathElement> & { d: string }) {
+  const reduce = useReducedMotion();
+  if (reduce) return <path d={d} {...rest} />;
+  const { onDrag, onDragStart, onDragEnd, onAnimationStart, onAnimationEnd, ...safe } = rest as Record<string, unknown>;
+  void onDrag; void onDragStart; void onDragEnd; void onAnimationStart; void onAnimationEnd;
+  return (
+    <motion.path key={d} d={d} {...(safe as object)} initial={{ pathLength: 0 }} animate={{ pathLength: 1 }}
+      transition={{ duration: 0.6, ease }} />
+  );
+}
 
 /** Fade-up on first view. `i` staggers siblings. */
 export function Reveal({ children, i = 0, className }: { children: ReactNode; i?: number; className?: string }) {

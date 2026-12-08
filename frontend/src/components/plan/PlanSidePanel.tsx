@@ -1,23 +1,27 @@
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { DataBadge } from "../ui";
-import { fmtDate, lvl, pct } from "../../lib/format";
+import type { OptimizeRequest } from "../../api";
+import { Button, DataBadge, Kbd } from "../ui";
+import { fmtDate, inr, lvl, pct } from "../../lib/format";
 import { cn } from "@/lib/utils";
 
 export interface Example { name: string; blurb: string; down: number; up: number }
 
-const Label = ({ children }: { children: string }) => <h2 className="t-title mb-3">{children}</h2>;
+const Label = ({ children }: { children: string }) => <h2 className="t-title mb-2">{children}</h2>;
 
-/** Pre-run right column: market snapshot, examples, help. */
-export default function PlanSidePanel({ index, spot, feed, expiries, examples, down, up, onExample }: {
+/** Pre-run right column: market snapshot, live summary of the search, the run button, examples, help. Stickiness is applied by the parent wrapper. */
+export default function PlanSidePanel({ index, spot, feed, expiries, examples, down, up, onExample, req, expiriesChosen, onRun, busy, canRun }: {
   index: string; spot: number | null; feed?: string | null; expiries: string[]; examples: Example[]; down: number; up: number;
   onExample: (e: Example) => void;
+  req: OptimizeRequest; expiriesChosen: string[]; onRun: () => void; busy: boolean; canRun: boolean;
 }) {
   const [help, setHelp] = useState(false);
-  const row = "flex items-center justify-between gap-3 py-2.5 t-small";
+  const row = "flex items-center justify-between gap-3 py-1.5 t-small";
+  const lo = spot ? spot * (1 + req.down_pct / 100) : null, hi = spot ? spot * (1 + req.up_pct / 100) : null;
+  const signedPct = (n: number) => (n > 0 ? `+${pct(n)}` : pct(n));
   return (
-    <aside className="flex flex-col gap-6 lg:sticky lg:top-[calc(var(--header-h,68px)+8px)]">
-      <section className="card p-5">
+    <aside className="flex flex-col gap-4">
+      <section className="card p-4">
         <Label>Market now</Label>
         <dl className="divide-y divide-[var(--line)]">
           <div className={row}><dt className="text-[var(--ink-2)]">{index}</dt><dd className="num t-body font-semibold">{spot ? lvl(spot) : "—"}</dd></div>
@@ -26,6 +30,34 @@ export default function PlanSidePanel({ index, spot, feed, expiries, examples, d
           <div className={row}><dt className="text-[var(--ink-2)]">Expiries found</dt><dd className="num">{expiries.length || "—"}</dd></div>
         </dl>
       </section>
+
+      <section className="card p-4" aria-label="Your search">
+        <Label>Your search</Label>
+        <dl className="divide-y divide-[var(--line)]">
+          <div className={row}><dt className="text-[var(--ink-2)]">Index</dt><dd className="num font-medium">{index}</dd></div>
+          <div className={row}><dt className="text-[var(--ink-2)]">Expiries</dt><dd className="num font-medium">{expiriesChosen.length ? `${expiriesChosen.length} · from ${fmtDate(expiriesChosen[0])}` : "—"}</dd></div>
+          <div className={cn(row, "items-start")}>
+            <dt className="text-[var(--ink-2)]">Range</dt>
+            <dd className="num text-right font-medium">
+              {signedPct(req.down_pct)} … {signedPct(req.up_pct)}
+              <span className="t-caption block font-normal">{lo && hi ? `${lvl(lo)} … ${lvl(hi)}` : "no price yet"}</span>
+            </dd>
+          </div>
+          <div className={row}><dt className="text-[var(--ink-2)]">Min profit</dt><dd className="num font-medium">{inr(req.target_profit)}</dd></div>
+          <div className={row}><dt className="text-[var(--ink-2)]">Capital</dt><dd className="num font-medium">{req.capital ? inr(req.capital) : "No limit"}</dd></div>
+          <div className={row}><dt className="text-[var(--ink-2)]">Max lots/strike</dt><dd className="num font-medium">{req.max_lots_per_strike}</dd></div>
+          <div className={row}><dt className="text-[var(--ink-2)]">Max legs</dt><dd className="num font-medium">{req.max_legs}</dd></div>
+          <div className={row}><dt className="text-[var(--ink-2)]">Defined risk only</dt><dd className="font-medium">{req.defined_risk_only ? "Yes" : "No"}</dd></div>
+        </dl>
+      </section>
+
+      <div>
+        <Button kind="primary" size="lg" loading={busy} onClick={onRun} disabled={!canRun || busy} className="!h-11 w-full !rounded-lg">
+          {busy ? "Searching…" : <>Find my 5 best strategies <Kbd>↵</Kbd></>}
+        </Button>
+        {!canRun && <p className="t-caption mt-2 !text-[var(--bad-ink)]">No {index} price yet. Check the connection.</p>}
+      </div>
+
       <section>
         <Label>Try an example</Label>
         <div className="card divide-y divide-[var(--line)] overflow-hidden">

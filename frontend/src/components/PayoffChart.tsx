@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { DrawPath } from "../lib/motion";
 import { inr, inrShort, lvl, pct } from "../lib/format";
 import { interp } from "../lib/interp";
 import { useUnderlying } from "../lib/underlying";
@@ -187,8 +188,11 @@ export default function PayoffChart({ series, reference, range, sigma, breakeven
         )}
 
         {/* series */}
-        {series.map((s) => (
-          <path key={s.name} d={path(clip(s))} fill="none" stroke={s.color} strokeWidth={s.width ?? (s.primary ? 2 : 1.25)}
+        {series.map((s) => s.primary ? (
+          <DrawPath key={s.name} d={path(clip(s))} fill="none" stroke={s.color} strokeWidth={s.width ?? 2}
+            strokeDasharray={s.dashed ? "6 4" : undefined} opacity={s.faint ? 0.7 : 1} strokeLinejoin="round" />
+        ) : (
+          <path key={s.name} d={path(clip(s))} fill="none" stroke={s.color} strokeWidth={s.width ?? 1.25}
             strokeDasharray={s.dashed ? "6 4" : undefined} opacity={s.faint ? 0.7 : 1} strokeLinejoin="round" />
         ))}
 

@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { motion } from "framer-motion";
 import type { Analysis } from "../../api";
 import { inr, lvl, pct } from "../../lib/format";
 
@@ -24,7 +25,7 @@ function Th({ k, children, right, cur, dir, onSort }: { k?: SortKey; children: s
       className={right ? "text-right" : undefined}>
       {k ? (
         <button onClick={() => onSort(k)} className={`inline-flex items-center gap-1 transition-colors hover:text-[var(--ink)] ${right ? "flex-row-reverse" : ""} ${k === cur ? "font-semibold text-[var(--ink)]" : ""}`}>
-          {children}<span aria-hidden className="w-2 text-[10px]">{k === cur ? (dir === 1 ? "▲" : "▼") : ""}</span>
+          {children}<span aria-hidden className="w-2 text-[11px]">{k === cur ? (dir === 1 ? "▲" : "▼") : ""}</span>
         </button>
       ) : children}
     </th>
@@ -64,10 +65,11 @@ export default function CompareTable({ rows, selected, bestRank, onSelect, flat 
           </tr>
         </thead>
         <tbody>
-          {sorted.map((r) => {
+          {sorted.map((r, i) => {
             const a = r.a, on = r.rank === selected;
             return (
-              <tr key={r.rank} tabIndex={0} onClick={() => onSelect(r.rank)}
+              <motion.tr key={r.rank} tabIndex={0} onClick={() => onSelect(r.rank)}
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.25, delay: Math.min(i, 4) * 0.04 }}
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(r.rank); } }}
                 aria-selected={on}
                 className="cursor-pointer">
@@ -87,7 +89,7 @@ export default function CompareTable({ rows, selected, bestRank, onSelect, flat 
                 <td className="text-right">{inr(a.margin.estimate)}</td>
                 <td className="text-right font-medium">{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</td>
                 <td><span className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium ${a.naked ? "bg-[var(--bad-fill)] text-[var(--bad-ink)]" : "bg-[var(--surface-2)] text-[var(--ink-2)]"}`}>{a.naked ? "High risk" : "Defined"}</span></td>
-              </tr>
+              </motion.tr>
             );
           })}
         </tbody>

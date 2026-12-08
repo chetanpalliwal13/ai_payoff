@@ -40,23 +40,28 @@
   --warn: #f59e0b;
   --warn-ink: #8a5a00;
   --radius: 0.375rem;   /* 6px: cards, inputs, buttons. 4px (--radius-sm) for chips, steppers, badges */
+  --itm-fill: #f7f8fb;
+  --atm-line: var(--accent);
+  --good-soft: rgba(22,163,74,.08);
+  --bad-soft: rgba(225,29,72,.07);
+  --focus-ring: 0 0 0 3px rgba(52,84,224,.25);
   --h-dense: 24px; --h-control: 32px; --h-cta: 40px;
 }
 [data-theme="dark"] {
   color-scheme: dark;
-  --page: #0a0c10;
-  --surface: #12151b;
-  --surface-2: #1d222b;
-  --ink: #ffffff;
-  --ink-2: #9a9a9a;
-  --line: #333a46;
+  --page: #0f1217;
+  --surface: #151a21;
+  --surface-2: #1c222b;
+  --ink: #e6e9ef;
+  --ink-2: #a3acba;
+  --line: #2a313c;
   --axis: #424856;
   --grid: #262c36;
-  --line-soft: #262c36;
+  --line-soft: #222832;
   --shadow-pop: 0 8px 24px -8px rgba(0,0,0,.6), 0 0 0 1px var(--line);
-  --accent: #6b82ff;
+  --accent: #7c8cff;
   --accent-ink: #ffffff;
-  --accent-soft: rgba(107, 130, 255, 0.16);
+  --accent-soft: rgba(124, 140, 255, 0.16);
   --glow-1: transparent;
   --glow-2: transparent;
   --series-1: #4b97f5;
@@ -64,14 +69,19 @@
   --series-3: #19d3a7;
   --series-4: #9f8cff;
   --series-5: #f06fa6;
-  --good: #2ecc71;
-  --good-ink: #3ddc84;
+  --good: #3fbf7f;
+  --good-ink: #5fd497;
   --good-fill: rgba(46, 204, 113, 0.14);
-  --bad: #ff5a5f;
-  --bad-ink: #ff7a7f;
+  --bad: #f0646a;
+  --bad-ink: #ff8a8f;
   --bad-fill: rgba(255, 90, 95, 0.14);
   --warn: #fbbf24;
   --warn-ink: #fbbf24;
+  --itm-fill: rgba(255,255,255,0.025);
+  --atm-line: var(--accent);
+  --good-soft: rgba(46,204,113,.10);
+  --bad-soft: rgba(255,90,95,.10);
+  --focus-ring: 0 0 0 3px rgba(124,140,255,.30);
 }
 
 @theme inline {
@@ -116,8 +126,8 @@
   input, select, textarea {
     background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
   }
-  input:focus-visible, select:focus-visible, button:focus-visible, textarea:focus-visible {
-    outline: 2px solid var(--accent); outline-offset: 1px;
+  :is(button, a, [role=tab], [role=radio], input, select, textarea):focus-visible {
+    outline: none; box-shadow: var(--focus-ring); border-radius: 6px;
   }
   input[type="range"] { accent-color: var(--accent); }
 }
@@ -126,9 +136,9 @@
 
 /* Type scale (use these instead of ad-hoc text-[..px]). Research: hero number ~3-4x supporting figures;
    secondary text muted; weights 400/500/600 only; tight tracking on big numerals. */
-.t-caption { font-size: 12px; line-height: 16px; color: var(--ink-2); }
+.t-caption { font-size: 12.5px; line-height: 17px; color: var(--ink-2); }
 .t-small   { font-size: 12.5px; line-height: 17px; }
-.t-body    { font-size: 13px; line-height: 18px; }
+.t-body    { font-size: 13.5px; line-height: 19px; }
 .t-label   { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-2); }
 .t-title   { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; }
 .font-display, .t-hero, .t-heading { font-family: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif; }
@@ -170,7 +180,7 @@
 @layer components {
   .tbl-wrap { overflow-x: auto; margin-inline: -12px; -webkit-overflow-scrolling: touch; }
   .tbl-wrap.is-flat { margin-inline: 0; }
-  .tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13px; line-height: 18px; font-variant-numeric: tabular-nums; font-feature-settings: "tnum", "cv11"; }
+  .tbl { width: 100%; border-collapse: separate; border-spacing: 0; font-size: 13.5px; line-height: 18px; font-variant-numeric: tabular-nums; font-feature-settings: "tnum", "cv11"; }
   .tbl thead th { position: sticky; top: 0; z-index: 1; background: var(--surface); padding: 8px 10px; font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-2); text-align: left; white-space: nowrap; border-bottom: 1px solid var(--line); }
     .tbl tbody td:first-child { font-weight: 500; }
   .tbl tbody td { border-bottom-color: var(--line-soft); }
@@ -196,3 +206,8 @@
 .flash-up { animation: flash-up .7s ease-out; }
 .flash-down { animation: flash-down .7s ease-out; }
 @media (prefers-reduced-motion: reduce) { .flash-up, .flash-down { animation: none; } }
+
+/* Density: comfortable is the default (no overrides). */
+[data-density="compact"] .tbl tbody td, [data-density="compact"] .tbl tfoot td, [data-density="compact"] .tbl thead th { padding-top: 4px; padding-bottom: 4px; }
+[data-density="compact"] .t-body { font-size: 13px; }
+[data-density="compact"] .card { border-radius: 6px; }

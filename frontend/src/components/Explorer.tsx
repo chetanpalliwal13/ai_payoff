@@ -1,5 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { api, type Curve, type PricedLeg } from "../api";
+import { api, type Analysis, type Curve, type PricedLeg } from "../api";
+import NumberFlow from "@number-flow/react";
+import { GreekTiles } from "./Live";
 import { useUnderlying } from "../lib/underlying";
 import { daysTo, inr, lvl, pct } from "../lib/format";
 import { interp, snapPct } from "../lib/interp";
@@ -21,6 +23,8 @@ const QUICK = [-10, -5, -3, -2, 0, 2, 3, 5, 10];
 const QUICK_MAIN = [-5, -2, 0, 2, 5];
 const LEG_COLORS = ["var(--series-3)", "var(--series-4)", "var(--series-5)", "var(--series-2)"];
 
+export interface Summary { maxProfit: number | null; maxLoss: number | null; lossUnlimited: boolean; breakevens: number[]; net: number; margin: number | null }
+
 interface Props {
   legs: PricedLeg[];
   reference: number;
@@ -28,11 +32,13 @@ interface Props {
   sigma?: number | null;       // 1σ move in index points (implied vol): shown as bands on the chart
   compact?: boolean;
   lotSize?: number;            // static builder: lot size typed by the user
+  summary?: Summary;           // Live page: at-a-glance strip above the chart tabs (only with `compact`)
+  greeks?: Analysis["greeks"]; // enables the Greeks tab
   hero?: boolean;              // strategy screen: readouts as a compact strip above a taller chart, no leg table
 }
 
 /** Interactive ±15% payoff explorer. Every number comes from the backend payoff engine. */
-export default function Explorer({ legs, reference, range, sigma, compact, lotSize, hero }: Props) {
+export default function Explorer({ legs, reference, range, sigma, compact, lotSize, hero, summary, greeks }: Props) {
   const u = useUnderlying();
   const [center, setCenter] = useState(reference);
   const [movePct, setMovePct] = useState(0);         // slider, relative to `center`
@@ -44,7 +50,7 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [typed, setTyped] = useState("");
-  const [view, setView] = useState<"payoff" | "table">("payoff");
+  const [view, setView] = useState<"payoff" | "table" | "greeks">("payoff");
 
   const legsKey = JSON.stringify(legs);
   const firstExpiry = useMemo(() => legs.map((l) => l.expiry).sort()[0], [legsKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -182,10 +188,12 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
       </div>
       )}
 
+      {compact && summary && <SummaryStrip s={summary} />}
+
       {/* chart views, like a trading terminal: Payoff chart or the same numbers as a P&L table */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="tablist" aria-label="Chart view" className="flex gap-1 rounded-xl bg-[var(--surface-2)] p-1">
-          {([["payoff", "Payoff"], ["table", "P&L table"]] as const).map(([v, l]) => (
+          {([["payoff", "Payoff"], ["table", "P&L table"], ...(greeks ? [["greeks", "Greeks"]] : [])] as ["payoff" | "table" | "greeks", string][]).map(([v, l]) => (
             <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
               className={`h-8 rounded-lg px-3.5 text-[13px] font-medium transition-all ${view === v ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_0_0_1px_var(--line),0_1px_3px_rgba(16,24,40,.12)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>{l}</button>
           ))}
@@ -196,8 +204,12 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
         </span>
       </div>
 
+      {view === "greeks" && greeks && (
+        <div className="flex flex-col gap-1.5"><GreekTiles g={greeks} className="sm:grid-cols-4" /><span className="t-caption">Model estimate (Black-Scholes), for the whole position.</span></div>
+      )}
+
       {/* chart toolbar: zoom on the left, overlays on the right */}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className={`${view === "greeks" ? "hidden" : "flex"} flex-wrap items-center justify-between gap-2`}>
         <div role="radiogroup" className="flex flex-wrap gap-1.5">
           {[15, 10, 5, 3, 1].map((z) => (
             <button key={z} role="radio" aria-checked={zoom === z} title={`Show ±${z}% around the level`} onClick={() => setZoom(z)}
@@ -238,7 +250,7 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
         );
       })()}
 
-      <div className={`relative -mx-1 ${view === "table" ? "hidden" : ""}`} ref={chartBox}>
+      <div className={`relative -mx-1 ${view !== "payoff" ? "hidden" : ""}`} ref={chartBox}>
         {curve && (
           <PayoffChart
             series={series} reference={reference} range={range} sigma={sigma} breakevens={curve.breakevens}
@@ -316,6 +328,28 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
           </table>
         </div>
       )}
+    </div>
+  );
+}
+
+/** Max profit / max loss / break-evens / net / margin in one row, directly above the chart tabs. */
+function SummaryStrip({ s }: { s: Summary }) {
+  const money = (v: number, sign = false) => (
+    <NumberFlow value={Math.abs(v)} locales="en-IN" prefix={sign ? (v < 0 ? "−₹" : "+₹") : "₹"} format={{ maximumFractionDigits: 0 }} transformTiming={{ duration: 400 }} />
+  );
+  const item = (label: string, body: React.ReactNode, tone?: string) => (
+    <div className="flex min-w-0 shrink-0 flex-col px-3 py-1.5 first:pl-0 sm:px-4 sm:first:pl-0">
+      <span className="text-xs text-[var(--ink-2)]">{label}</span>
+      <span className={`num truncate text-[15px] font-semibold ${tone ?? ""}`}>{body}</span>
+    </div>
+  );
+  return (
+    <div className="no-scrollbar flex items-center divide-x divide-[var(--line)] overflow-x-auto border-b border-[var(--line)] pb-3" aria-label="Position summary">
+      {item("Max profit", s.maxProfit === null ? "Unlimited" : money(s.maxProfit), "text-[var(--good-ink)]")}
+      {item("Max loss", s.lossUnlimited || s.maxLoss === null ? "Unlimited" : money(-Math.abs(s.maxLoss), true), "text-[var(--bad-ink)]")}
+      {item(s.breakevens.length > 1 ? "Break-evens" : "Break-even", s.breakevens.length ? s.breakevens.map((b) => lvl(b)).join(", ") : "none")}
+      {item(s.net >= 0 ? "Net credit" : "Net debit", money(Math.abs(s.net)), s.net >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
+      {item("Margin", s.margin === null ? "—" : money(s.margin))}
     </div>
   );
 }

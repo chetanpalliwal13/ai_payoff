@@ -1,5 +1,7 @@
 import { useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Info } from "lucide-react";
+import { Check, ChevronDown, Info } from "lucide-react";
+import { motion } from "framer-motion";
+import { spring } from "../../lib/motion";
 import { ArrowsLeftRight, Lightning, Scales, ShieldCheck, SlidersHorizontal, TrendDown, TrendUp, Waves } from "@phosphor-icons/react";
 import type { IndexInfo, IndexQuote, OptimizeRequest } from "../../api";
 import IndexPicker from "./IndexPicker";
@@ -29,13 +31,20 @@ export interface PlanFormProps {
 }
 
 /** Numbered form section: hairline above, small heading (marker + title) on the left at wide widths, on top when narrow. */
-function Section({ n, title, aside, children }: { n: number; title: string; aside?: ReactNode; children: ReactNode }) {
+function Section({ n, title, aside, done, last, children }: { n: number; title: string; aside?: ReactNode; done?: boolean; last?: boolean; children: ReactNode }) {
   return (
-    <section className="grid gap-4 border-t border-[var(--line)] py-6 first:border-t-0 first:pt-0 @2xl:grid-cols-[9.5rem_minmax(0,1fr)] @2xl:gap-8">
+    <section className="relative grid gap-4 border-t border-[var(--line)] py-6 first:border-t-0 first:pt-0 @2xl:grid-cols-[9.5rem_minmax(0,1fr)] @2xl:gap-8">
+      {!last && <span aria-hidden className={cn("absolute left-[9.5px] hidden w-px bg-[var(--line)] @2xl:block -bottom-[25px]", n === 1 ? "top-5" : "top-[44px]")} />}
       <header className="flex flex-col gap-1">
         <h3 className="flex items-center gap-2 t-label !text-[var(--ink)] !font-semibold">
-          <span aria-hidden className="num inline-flex size-5 items-center justify-center rounded-full border border-[var(--line)] text-xs font-medium text-[var(--ink-2)]">{n}</span>
+          <span aria-hidden className={cn("num relative z-10 inline-flex size-5 items-center justify-center rounded-full border text-xs font-medium transition-colors",
+            done ? "border-[var(--accent)] bg-[var(--accent)] text-[var(--accent-ink)]" : "border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)]")}>
+            {done
+              ? <motion.span key="done" initial={{ scale: 0.6 }} animate={{ scale: 1 }} transition={spring} className="inline-flex"><Check size={12} strokeWidth={3} /></motion.span>
+              : n}
+          </span>
           {title}
+          {done && <span className="sr-only"> (complete)</span>}
         </h3>
         {aside && <p className="t-caption @2xl:pl-7">{aside}</p>}
       </header>
@@ -86,7 +95,7 @@ function RangeTrack({ spot, down, up, code, onChange }: { spot: number | null; d
         onPointerDown={(e) => { const p = at(e.clientX); drag.current = Math.abs(p - down) <= Math.abs(p - up) ? "d" : "u"; e.currentTarget.setPointerCapture(e.pointerId); apply(p); }}
         onPointerMove={(e) => { if (drag.current) apply(at(e.clientX)); }}
         onPointerUp={() => { drag.current = null; }}>
-        {[-6, -4, -2, 2, 4, 6].map((t) => <span key={t} className="absolute bottom-0 flex flex-col items-center" style={{ left: `${pos(t)}%`, transform: "translateX(-50%)" }}><span className="num mb-0.5 text-[9px] text-[var(--ink-2)]">{t > 0 ? "+" : "−"}{Math.abs(t)}%</span><span className="h-2 w-px bg-[var(--axis)]" /></span>)}
+        {[-6, -4, -2, 2, 4, 6].map((t) => <span key={t} className="absolute bottom-0 flex flex-col items-center" style={{ left: `${pos(t)}%`, transform: "translateX(-50%)" }}><span className="num mb-0.5 text-[11px] text-[var(--ink-2)]">{t > 0 ? "+" : "−"}{Math.abs(t)}%</span><span className="h-2 w-px bg-[var(--axis)]" /></span>)}
         <div className="absolute inset-y-2 rounded-md bg-[var(--accent-soft)] ring-1 ring-[var(--accent)]" style={{ left: `${pos(down)}%`, width: `${Math.max(pos(up) - pos(down), 0)}%` }} />
         {[down, up].map((v, k) => (
           <span key={k} role="slider" tabIndex={0} aria-label={k === 0 ? "Range down, percent" : "Range up, percent"} aria-valuemin={k === 0 ? -span : 0} aria-valuemax={k === 0 ? 0 : span} aria-valuenow={v} aria-valuetext={pct(v)}
@@ -130,7 +139,7 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
   const step = info?.strike_step ?? 50;
   return (
     <div className="@container" onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT" && !busy && spot) onRun(); }}>
-      <Section n={1} title="Market" aside={info?.lot_size ? `Lot size ${req.lot_size ?? info.lot_size}` : undefined}>
+      <Section n={1} done={!!underlying && (chosen ? chosen.length > 0 : expiries.length > 0)} title="Market" aside={info?.lot_size ? `Lot size ${req.lot_size ?? info.lot_size}` : undefined}>
         <IndexPicker indices={indices} quotes={quotes} value={underlying} onChange={setUnderlying} />
         <div className="flex flex-col gap-2">
           <span className="t-label">Expiries to search</span>
@@ -138,7 +147,7 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
         </div>
       </Section>
 
-      <Section n={2} title="Your view" aside={`Where will ${underlying} be at expiry?`}>
+      <Section n={2} done={req.down_pct < 0 && req.up_pct > 0} title="Your view" aside={`Where will ${underlying} be at expiry?`}>
         <div className="flex flex-col gap-2">
         <span className="t-label">Risk profile</span>
         <div className="rounded-2xl bg-[var(--surface-2)] p-1.5">
@@ -166,7 +175,7 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
         <p className="t-caption">{histNote}</p>
       </Section>
 
-      <Section n={3} title="Goal and limits">
+      <Section n={3} last done={req.target_profit > 0 && !!req.capital} title="Goal and limits">
         <div className={FIELDS}>
           <Field label="Min profit in range" hint="Least you make at any index level in your range, after all costs."><NumberInput className={CONTROL} value={req.target_profit} step={1000} prefix="₹" onChange={(v) => set("target_profit", v ?? 0)} /></Field>
           <Field label="Capital" hint="Strategies needing more margin are skipped." presets={<Presets values={CAPITAL_PRESETS} current={req.capital} fmt={lakh} onPick={(v) => set("capital", v)} />}><NumberInput className={CONTROL} value={req.capital} step={50000} prefix="₹" allowEmpty onChange={(v) => set("capital", v)} /></Field>

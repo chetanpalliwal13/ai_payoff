@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Activity, Bookmark, History as HistoryIcon, Moon, Plug, Search, SlidersHorizontal, Sparkles, Sun, type LucideIcon } from "lucide-react";
+import { Activity, Bookmark, History as HistoryIcon, Moon, Plug, Rows3, Rows4, Search, SlidersHorizontal, Sparkles, Sun, type LucideIcon } from "lucide-react";
 import type { AdapterStatus, IndexQuote, LegIn } from "./api";
 import ErrorBoundary from "./components/ErrorBoundary";
 import CommandPalette, { openPalette } from "./components/CommandPalette";
@@ -62,9 +62,16 @@ function readHash(): Page {
   return PAGES.some((p) => p.id === h) ? h : "plan";
 }
 
+function readDensity(): string {
+  return localStorage.getItem("qd_density") === "compact" ? "compact" : "comfortable";
+}
+// Apply before first render so there is no flash of the wrong density.
+document.documentElement.dataset.density = readDensity();
+
 export default function App() {
   const [page, setPage] = useState<Page>(readHash);
   const [theme, setTheme] = useState<string>(() => localStorage.getItem("qd_theme") ?? "dark");
+  const [density, setDensity] = useState<string>(readDensity);
   const [planRange, setPlanRange] = useState<{ down: number; up: number } | null>(null);
   const [builderLegs, setBuilderLegs] = useState<LegIn[] | null>(null);
   const [backTo, setBackTo] = useState<Page | null>(null);
@@ -78,6 +85,7 @@ export default function App() {
   const [, tick] = useState(0);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem("qd_theme", theme); }, [theme]);
+  useEffect(() => { document.documentElement.dataset.density = density; localStorage.setItem("qd_density", density); }, [density]);
   useEffect(() => { const f = () => setPage(readHash()); addEventListener("hashchange", f); return () => removeEventListener("hashchange", f); }, []);
   useEffect(() => { const t = setInterval(() => tick((x) => x + 1), 1000); return () => clearInterval(t); }, []);
   const go = (p: Page) => { location.hash = p; setPage(p); };
@@ -144,6 +152,10 @@ export default function App() {
                 className="flex size-10 items-center justify-center rounded-lg bg-[var(--surface)] text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]">
                 {theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
               </button>
+              <button aria-label="Row density" title={density === "compact" ? "Row density: compact (click for comfortable)" : "Row density: comfortable (click for compact)"} onClick={() => setDensity(density === "compact" ? "comfortable" : "compact")}
+                className="flex size-10 items-center justify-center rounded-lg bg-[var(--surface)] text-[var(--ink-2)] transition hover:bg-[var(--surface-2)] hover:text-[var(--ink)]">
+                {density === "compact" ? <Rows4 className="size-[18px]" /> : <Rows3 className="size-[18px]" />}
+              </button>
               <button onClick={() => go("connect")} className="flex h-10 items-center gap-2.5 rounded-lg bg-[var(--surface)] pl-3 pr-3.5 hover:bg-[var(--surface-2)]" title={status?.message}>
                 <DataBadge status={socketUp ? status?.status : "UNAVAILABLE"} className="border-0 bg-transparent p-0" />
                 <span className="num t-caption hidden min-[1800px]:inline">{ago(status?.spot_updated_at)}</span>
@@ -173,7 +185,7 @@ export default function App() {
           <div hidden={page !== "plan"}><Plan /></div>
           <AnimatePresence mode="wait" initial={false}>
             {page !== "plan" && (
-              <motion.div key={page} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.2, ease: "easeOut" }}>
+              <motion.div key={page} initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: -6 }} transition={{ duration: 0.18, ease: "easeOut" }}>
                 {page === "build" && <ErrorBoundary key="build" onReset={() => go("plan")}><Builder /></ErrorBoundary>}
                 {page === "static" && <StaticBuilder />}
                 {page === "history" && <History />}

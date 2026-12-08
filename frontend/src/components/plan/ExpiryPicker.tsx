@@ -76,13 +76,13 @@ export default function ExpiryPicker({ expiries, chosen, setChosen, auto, setAut
                   const on = current.includes(e), m = isMonthly(e), d = new Date(e + "T00:00:00"), dte = Math.round(daysTo(e));
                   return (
                     <button key={e} type="button" aria-pressed={on} onClick={() => toggle(e)} title={`${label(e)} · ${m ? "monthly" : "weekly"} expiry · ${dte} day${dte === 1 ? "" : "s"} left`}
-                      className={cn("relative flex w-[3.25rem] snap-start flex-col items-center rounded-lg px-1 pb-1.5 pt-1.5 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)] active:scale-[0.97]",
+                      className={cn("relative flex w-[3.75rem] snap-start flex-col items-center rounded-lg px-1 pb-1.5 pt-1.5 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)] active:scale-[0.97]",
                         on ? "bg-[var(--accent-soft)] shadow-[0_0_0_1.5px_var(--accent)]" : "bg-[var(--surface-2)] hover:bg-[color-mix(in_srgb,var(--surface-2)_70%,var(--line))]")}>
                       {on && <span aria-hidden className="absolute -right-1 -top-1 grid size-3.5 place-items-center rounded-full bg-[var(--accent)] text-[var(--accent-ink)]"><Check className="size-2.5" strokeWidth={3.5} /></span>}
-                      <span className="text-[10px] font-medium text-[var(--ink-2)]">{WD[d.getDay()]}</span>
+                      <span className="text-[11px] font-medium text-[var(--ink-2)]">{WD[d.getDay()]}</span>
                       <span className="num font-display text-[17px] font-semibold leading-5">{d.getDate()}</span>
-                      <span className="num text-[10px] text-[var(--ink-2)]">{dte <= 0 ? "Today" : `${dte}d`}</span>
-                      <span className={cn("mt-0.5 rounded px-1 text-[9px] font-semibold leading-4", m ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--line)] text-[var(--ink-2)]")}>{m ? "Monthly" : "Weekly"}</span>
+                      <span className="num text-[11px] text-[var(--ink-2)]">{dte <= 0 ? "Today" : `${dte}d`}</span>
+                      <span className={cn("mt-0.5 rounded px-1 text-[11px] font-semibold leading-4", m ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--line)] text-[var(--ink-2)]")}>{m ? "Monthly" : "Weekly"}</span>
                     </button>
                   );
                 })}

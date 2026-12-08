@@ -1,4 +1,5 @@
 import { ChevronDown } from "lucide-react";
+import { AnimatePresence, motion } from "framer-motion";
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
@@ -10,8 +11,8 @@ import AllLegsLots from "../components/AllLegsLots";
 import { useVersions } from "../hooks/useVersions";
 import { describeLegs, describeParams, joinLabel } from "../lib/versionLabels";
 import ManualLegForm from "../components/ManualLegForm";
-import StrategyGallery, { PayoffThumb } from "../components/StrategyGallery";
-import { TEMPLATES, templateByName } from "../lib/templates";
+import StrategyGallery from "../components/StrategyGallery";
+import { templateByName } from "../lib/templates";
 import { StrategyDetail } from "../components/Strategy";
 import Explorer from "../components/Explorer";
 import { UnderlyingCtx } from "../lib/underlying";
@@ -19,7 +20,9 @@ import { Button, Card, Chip, DataBadge, ErrorNote, Field, NumberInput, Spinner }
 import { useMarket } from "../hooks/useMarket";
 import { ago, daysTo, fmtDate, inr, lvl, pct } from "../lib/format";
 import { cn } from "@/lib/utils";
-import { Level, Px } from "../components/Live";
+import { GreekTiles, Level, Px } from "../components/Live";
+import { fadeSwap, spring } from "../lib/motion";
+
 
 const fmtOI = (x: number | null) => (x === null ? "—" : x >= 1e5 ? `${(x / 1e5).toFixed(1)}L` : x.toLocaleString("en-IN"));
 
@@ -151,7 +154,6 @@ function IndexBar({ infos, quotes, value, onChange, chain, spot, info }: {
 /** Advanced read of the position: greeks, break-evens, risk and margin. Model values (Black-Scholes), labelled as such. */
 function PositionPanel({ a, busy }: { a: Analysis | null; busy: boolean }) {
   if (!a) return <div className="rounded-lg bg-[var(--surface-2)] p-4 text-[13px] text-[var(--ink-2)]">{busy ? "Pricing…" : "Add legs to see greeks, break-evens and margin."}</div>;
-  const g = a.greeks;
   const tile = (name: string, v: string, sub: string, tone?: string) => (
     <div className="rounded-lg bg-[var(--surface-2)] px-3 py-2.5">
       <div className="text-xs text-[var(--ink-2)]">{name}</div>
@@ -159,18 +161,11 @@ function PositionPanel({ a, busy }: { a: Analysis | null; busy: boolean }) {
       <div className="t-caption leading-4">{sub}</div>
     </div>
   );
-  const sg = (n: number, d = 2) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(d)}`;
-  const delta = g.delta_units;
   return (
     <div className="flex min-w-0 flex-col gap-3">
       <div>
         <div className="mb-1.5 flex items-baseline justify-between"><span className="t-label !text-[var(--ink)] !font-semibold">Greeks</span><span className="t-caption">model estimate</span></div>
-        <div className="grid grid-cols-2 gap-2">
-          {tile("Delta", sg(delta, 1), delta > 0 ? "gains if market rises" : delta < 0 ? "gains if market falls" : "direction neutral", delta === 0 ? "" : delta > 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
-          {tile("Theta / day", `${g.theta_per_day >= 0 ? "+" : "−"}${inr(Math.abs(g.theta_per_day))}`, g.theta_per_day >= 0 ? "time decay earns you" : "time decay costs you", g.theta_per_day >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
-          {g.vega_per_pct !== undefined && tile("Vega / 1% IV", `${g.vega_per_pct >= 0 ? "+" : "−"}${inr(Math.abs(g.vega_per_pct))}`, g.vega_per_pct >= 0 ? "gains if volatility rises" : "gains if volatility falls", g.vega_per_pct >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
-          {g.gamma_units !== undefined && tile("Gamma", g.gamma_units.toFixed(4), Math.abs(g.gamma_units) < 1e-9 ? "stable delta" : g.gamma_units > 0 ? "delta grows with the move" : "delta works against a big move", g.gamma_units > 0 ? "text-[var(--good-ink)]" : g.gamma_units < 0 ? "text-[var(--bad-ink)]" : "")}
-        </div>
+        <GreekTiles g={a.greeks} />
       </div>
       <div>
         <div className="mb-1.5"><span className="t-label !text-[var(--ink)] !font-semibold">Break-evens</span></div>
@@ -218,6 +213,8 @@ export default function Builder() {
   const [addOpen, setAddOpen] = useState(false);
   const [histOpen, setHistOpen] = useState(false);
   const [setOpen, setSetOpen] = useState(false);
+  const [leftTab, setLeftTab] = useState<"legs" | "ready">("ready");
+  const tabInit = useRef(false);
   const [saveName, setSaveName] = useState("");
   const [saving, setSaving] = useState(false);
   const adoptIndex = (c: string) => { setIndexState(c); localStorage.setItem("qd_live_index", c); };
@@ -270,6 +267,8 @@ export default function Builder() {
     if (st.legs[0]) setExpiry(st.legs[0].expiry);
   };
 
+  // default tab: Ready-made while empty, Legs once there are legs (until the user chooses)
+  useEffect(() => { if (legs.length && !tabInit.current) { tabInit.current = true; setLeftTab("legs"); } if (!legs.length) tabInit.current = false; }, [legs.length]);
   const originalItem = ver.items.find((v) => v.original) ?? null;
   const isOriginalShown = originalItem !== null && ver.currentId === originalItem.id;
   const fromPlan = !!originalItem?.label.includes("from Plan");
@@ -403,7 +402,7 @@ export default function Builder() {
       <button disabled={!quote?.ask && !quote?.ltp} onClick={() => add(k, r, 1)} {...hoverProps(k, r, 1, quote?.ask)} title="Buy at ask" aria-label={`Buy 1 lot ${k} ${r === "C" ? "call" : "put"} at ask ${quote?.ask ?? "n/a"}${bought ? ", currently bought" : ""}`}
         className={cn("num w-full rounded px-1.5 py-1 text-right text-[12px] font-medium transition-colors max-sm:py-2.5 hover:bg-[var(--accent-soft)] disabled:opacity-40", bought && `${BUY_CLS} font-semibold`)}><Px value={quote?.ask} /></button>
     );
-    const bg = itm ? "bg-[#fffee5] dark:bg-[color-mix(in_srgb,var(--warn)_8%,transparent)]" : "";
+    const bg = itm ? "bg-[var(--itm-fill)]" : "";
     const oiPct = quote?.open_interest ? Math.min(100, (quote.open_interest / maxOI[r]) * 100) : 0;
     const oiBar = { backgroundImage: `linear-gradient(to ${r === "C" ? "right" : "left"}, color-mix(in srgb, var(${r === "C" ? "--bad" : "--good"}) 24%, transparent) ${oiPct}%, transparent ${oiPct}%)` };
     const cols = [
@@ -455,8 +454,8 @@ export default function Builder() {
           <div ref={chainBox} className="absolute inset-0 overflow-auto rounded-md border border-[var(--line)]">
             <table className="w-full text-sm" aria-label={`${index} option chain`}>
               <thead className="t-caption sticky top-0 z-10 bg-[var(--surface)] shadow-[0_1px_0_var(--line)]">
-                <tr><th colSpan={5} className="bg-[var(--bad-fill)] py-1 text-center text-[11px] font-semibold tracking-wide text-[var(--bad-ink)]">CALLS</th><th className="bg-[var(--surface)]" /><th colSpan={5} className="bg-[var(--good-fill)] py-1 text-center text-[11px] font-semibold tracking-wide text-[var(--good-ink)]">PUTS</th></tr>
-                <tr className="text-right">
+                <tr><th colSpan={5} className="bg-[var(--bad-soft)] py-1 text-center text-[11px] font-semibold tracking-wide text-[var(--bad-ink)]">CALLS</th><th className="bg-[var(--surface)]" /><th colSpan={5} className="bg-[var(--good-soft)] py-1 text-center text-[11px] font-semibold tracking-wide text-[var(--good-ink)]">PUTS</th></tr>
+                <tr className="bg-[var(--surface)] text-right shadow-[0_1px_0_var(--line)]">
                   <th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">OI</th><th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">IV</th><th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">LTP</th><th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">Bid</th><th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">Ask</th>
                   <th className="px-2 py-1 text-center text-[11px] font-semibold text-[var(--ink)]">Strike</th>
                   <th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">Ask</th><th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">Bid</th><th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">LTP</th><th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">IV</th><th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">OI</th>
@@ -469,9 +468,9 @@ export default function Builder() {
                   const p = cell(q(k, "P"), k, "P");
                   return (
                     <Fragment key={k}>
-                    <tr data-atm={k === atmStrike ? "" : undefined} className={cn("border-t border-[var(--line-soft)] transition-colors hover:bg-[var(--surface-2)]", k === atmStrike && "bg-[color-mix(in_srgb,var(--accent-soft)_55%,transparent)]")}>
+                    <tr data-atm={k === atmStrike ? "" : undefined} className={cn("border-t border-[var(--line-soft)] transition-colors hover:bg-[var(--surface-2)] [&:hover_td.strike]:font-bold", k === atmStrike && "border-t-2 border-t-[var(--atm-line)] bg-[color-mix(in_srgb,var(--accent-soft)_55%,transparent)]")}>
                       {c.cells}
-                      <td className={cn("num px-2 py-1 text-center text-[12px] font-semibold whitespace-nowrap border-x border-[var(--line)]", k === atmStrike ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--surface)]")}><span className="inline-flex items-center justify-center gap-1.5">{c.tag}{k}{p.tag}</span></td>
+                      <td className={cn("strike num px-2 py-1 text-center text-[12px] font-semibold whitespace-nowrap border-x border-[var(--line)]", k === atmStrike ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--surface)]")}><span className="inline-flex items-center justify-center gap-1.5">{c.tag}{k}{p.tag}</span></td>
                       {p.cells}
                     </tr>
                     {spot !== null && k <= spot && strikes[i + 1] > spot && (
@@ -500,19 +499,14 @@ export default function Builder() {
       <div className="flex min-w-0 flex-col gap-4">
         {analysis?.priced_legs?.length ? (
           <Card title={<span className="flex items-center gap-2">Payoff {busy && <Spinner />}</span>} right={<span className="num t-caption">{analysis.lot_size ? `lot ${analysis.lot_size}` : ""}</span>}>
-            <Explorer compact legs={analysis.priced_legs} reference={analysis.reference_spot} range={[analysis.range.low, analysis.range.high]} sigma={sigma} lotSize={analysis.lot_size} />
+            <Explorer compact greeks={analysis.greeks} summary={{ maxProfit: analysis.max_profit_unlimited ? null : analysis.max_profit ?? analysis.max_profit_in_range, maxLoss: analysis.max_loss, lossUnlimited: analysis.max_loss_unlimited, breakevens: analysis.breakevens.map((b) => b.level), net: analysis.net_premium, margin: analysis.margin?.estimate ?? null }} legs={analysis.priced_legs} reference={analysis.reference_spot} range={[analysis.range.low, analysis.range.high]} sigma={sigma} lotSize={analysis.lot_size} />
           </Card>
         ) : (
           <Card title="Payoff"><div className="grid min-h-[22rem] place-items-center text-center"><div><div className="t-title">Your payoff appears here</div><p className="t-body muted mt-1 max-w-xs">Click a bid or ask in the option chain, or pick an idea in the strategy builder below.</p></div></div></Card>
         )}
       </div>
     </div>
-        <Card title={<span className="flex items-center gap-2">Strategy builder {busy && <Spinner />}</span>} right={<div className="flex flex-wrap justify-end gap-1.5">
-          <Button size="sm" kind="primary" onClick={startSave} disabled={!analysis?.priced_legs?.length || busy} title="Keep this strategy on the Saved page">Save</Button>
-          {originalItem && <Button size="sm" onClick={() => restore(originalItem.id)} disabled={isOriginalShown} title="Load the strategy exactly as we gave it to you, without your additions">↺ {fromPlan ? "Reset to ours" : "Reset"}</Button>}
-          <Button size="sm" onClick={recalc} disabled={!legs.length || busy} title="Re-run every section for the strategy as it is now">{busy ? <><Spinner /> Recalculating</> : "⟳ Recalculate"}</Button>
-          <Button size="sm" kind="ghost" onClick={() => setLegs([])} disabled={!legs.length}>Clear</Button>
-        </div>}>
+        <Card title={<span className="flex items-center gap-2">Strategy builder {busy && <Spinner />}</span>}>
           <div className="grid gap-6 xl:grid-cols-[minmax(0,1.6fr)_minmax(0,1fr)]">
           <div className="min-w-0">
           {saveOpen && (
@@ -524,24 +518,26 @@ export default function Builder() {
               <Button size="sm" kind="ghost" onClick={() => setSaveOpen(false)}>Cancel</Button>
             </form>
           )}
-          {legs.length === 0 ? (
-            <div className="mb-3">
-              <StrategyGallery compact onPick={template} title="Start from an idea, or click prices in the chain" />
-            </div>
+          <div role="tablist" aria-label="Strategy builder view" className="mb-3 flex w-fit gap-1 rounded-xl bg-[var(--surface-2)] p-1">
+            {([["legs", `Legs (${legs.length})`], ["ready", "Ready-made"]] as const).map(([v, l]) => (
+              <button key={v} role="tab" aria-selected={leftTab === v} onClick={() => setLeftTab(v)}
+                className={cn("h-8 rounded-lg px-3.5 text-[13px] font-medium transition-all", leftTab === v ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_0_0_1px_var(--line),0_1px_3px_rgba(16,24,40,.12)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]")}>{l}</button>
+            ))}
+          </div>
+          <AnimatePresence mode="wait" initial={false}>
+          {leftTab === "ready" ? (
+            <motion.div key="ready" {...fadeSwap} role="tabpanel">
+              <StrategyGallery onPick={(n) => { template(n); setLeftTab("legs"); }} title="Start from an idea, or click prices in the chain" />
+            </motion.div>
           ) : (
-            <div className="no-scrollbar -mx-1 mb-3 flex gap-1 overflow-x-auto px-1 pb-1">
-              <span className="t-caption shrink-0 self-center pr-1">Swap to</span>
-              {TEMPLATES.map((t) => (
-                <Chip key={t.name} onClick={() => template(t.name)} title={t.hint} className="pl-1.5" icon={<PayoffThumb legs={t.legs} className="h-6 w-11 rounded-full bg-[var(--surface-2)]" />}>{t.name}</Chip>
-              ))}
-            </div>
-          )}
+          <motion.div key="legs" {...fadeSwap} role="tabpanel">
           <AllLegsLots lots={legs.map((l) => Math.abs(l.lots))} maxLots={maxLots} onStep={(d) => {
             touch(...legs.map(legKey));
             ver.setNote(`All legs ${d > 0 ? "+" : "−"}1 lot`);
             setLegs((ls) => ls.map((x) => ({ ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.max(1, Math.abs(x.lots) + d)) })));
           }} />
           <div className="flex flex-col gap-2">
+          <AnimatePresence initial={false}>
           {legs.map((l, i) => {
             const pl = analysis?.priced_legs?.find((x) => x.strike === l.strike && x.right === l.right && x.expiry === l.expiry);
             const px = l.price ?? pl?.entry_price ?? null;
@@ -550,7 +546,7 @@ export default function Builder() {
             const buy = l.lots > 0;
             const dte = Math.max(0, Math.round(daysTo(l.expiry)));
             return (
-            <div key={`${l.expiry}${l.strike}${l.right}`} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-l-[3px] bg-[var(--surface-2)] py-2 pl-3 pr-2", buy ? "border-l-[var(--good)]" : "border-l-[var(--bad)]")}>
+            <motion.div key={`${l.expiry}${l.strike}${l.right}`} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -12 }} transition={spring} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-l-[3px] bg-[var(--surface-2)] py-2 pl-3 pr-2", buy ? "border-l-[var(--good)]" : "border-l-[var(--bad)]")}>
               <button onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: -x.lots } : x))); }}
                 className={cn("grid size-8 place-items-center rounded text-sm font-bold text-white transition-colors", buy ? "bg-[var(--good)] hover:brightness-95" : "bg-[var(--bad)] hover:brightness-95")} title={`${buy ? "Bought" : "Sold"}: click to flip`} aria-label={`${buy ? "Buy" : "Sell"}, click to flip`}>
                 {buy ? "B" : "S"}
@@ -581,9 +577,10 @@ export default function Builder() {
                 </label>
                 <button className="flex size-8 items-center justify-center rounded text-[var(--ink-2)] transition-colors hover:bg-[var(--bad-fill)] hover:text-[var(--bad-ink)]" onClick={() => setLegs((ls) => ls.filter((_, j) => j !== i))} aria-label="Remove leg">✕</button>
               </div>
-            </div>
+            </motion.div>
             );
           })}
+          </AnimatePresence>
           </div>
           <div className="mt-3 flex flex-wrap gap-2">
             <Button size="sm" aria-expanded={addOpen} onClick={() => setAddOpen((v) => !v)}>{addOpen ? "− Hide manual leg" : "+ Add leg manually"}</Button>
@@ -601,6 +598,9 @@ export default function Builder() {
             <Field label="Max lots / strike"><NumberInput value={maxLots} min={1} onChange={(v) => setMaxLots(Math.max(1, v ?? 1))} /></Field>
             <Field label="Trading capital" hint="stress test shows P&L as % of this"><NumberInput value={capital} prefix="₹" step={50000} allowEmpty onChange={setCapital} /></Field>
           </div>}
+          </motion.div>
+          )}
+          </AnimatePresence>
           {busy ? <div className="t-caption mt-3 flex items-center gap-2"><Spinner /> Recalculating every section…</div>
             : okAt && analysis ? <div className="t-caption mt-3 !text-[var(--good-ink)]">✓ All sections are up to date for the legs above ({new Date(okAt).toLocaleTimeString("en-IN")}){manual.length ? ` · ${manual.length} manual change${manual.length > 1 ? "s" : ""}` : ""}</div> : null}
           {err && <div className="mt-2"><ErrorNote>{err}</ErrorNote></div>}
@@ -609,6 +609,24 @@ export default function Builder() {
               {analysis.meets_target ? "✓ Meets" : "✕ Does not meet"} your target across the whole range.
             </p>
           )}
+          {(() => {
+            const n = analysis?.net_premium ?? null;
+            return (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 rounded-lg bg-[var(--surface-2)] px-4 py-3">
+                <div className="num flex flex-wrap items-baseline gap-x-5 gap-y-1 text-[14px]">
+                  {n === null ? <span className="text-[var(--ink-2)]">{busy ? "Pricing…" : "No position yet"}</span>
+                    : <span className={cn("font-semibold", n >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{n >= 0 ? "You get" : "You pay"} {inr(Math.abs(n))}</span>}
+                  {analysis?.margin && <span><span className="text-[var(--ink-2)]">Margin</span> <b>{inr(analysis.margin.estimate)}</b></span>}
+                </div>
+                <div className="flex flex-wrap justify-end gap-1.5">
+                  <Button size="sm" kind="primary" onClick={startSave} disabled={!analysis?.priced_legs?.length || busy} title="Keep this strategy on the Saved page">Save</Button>
+                  {originalItem && <Button size="sm" onClick={() => restore(originalItem.id)} disabled={isOriginalShown} title="Load the strategy exactly as we gave it to you, without your additions">↺ {fromPlan ? "Reset to ours" : "Reset"}</Button>}
+                  <Button size="sm" onClick={recalc} disabled={!legs.length || busy} title="Re-run every section for the strategy as it is now">{busy ? <><Spinner /> Recalculating</> : "⟳ Recalculate"}</Button>
+                  <Button size="sm" kind="ghost" onClick={() => setLegs([])} disabled={!legs.length}>Clear</Button>
+                </div>
+              </div>
+            );
+          })()}
           </div>
           <aside className="min-w-0 xl:border-l xl:border-[var(--line)] xl:pl-6"><PositionPanel a={analysis} busy={busy} /></aside>
           </div>

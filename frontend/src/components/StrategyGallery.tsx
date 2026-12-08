@@ -61,7 +61,7 @@ export default function StrategyGallery({ onPick, title = "What do you think NIF
             <span className="min-w-0">
               <span className="flex flex-wrap items-center gap-1.5 text-[13px] font-semibold">
                 {t.name}
-                {t.naked && <span className="rounded border border-[var(--bad)] px-1 text-[10px] font-bold text-[var(--bad-ink)]">HIGH RISK</span>}
+                {t.naked && <span className="rounded border border-[var(--bad)] px-1 text-[11px] font-bold text-[var(--bad-ink)]">HIGH RISK</span>}
               </span>
               <span className="mt-0.5 line-clamp-2 block text-xs leading-snug text-[var(--ink-2)]">{t.hint}</span>
             </span>
