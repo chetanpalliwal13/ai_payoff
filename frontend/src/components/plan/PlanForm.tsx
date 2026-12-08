@@ -128,15 +128,17 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
       </Section>
 
       <Section n={2} title="Your view" aside={`Where will ${underlying} be at expiry?`}>
-        <CardSeg label="Risk profile" value={profile} onChange={applyProfile} options={[
+        <div className="flex flex-col gap-1 rounded-2xl bg-[var(--surface-2)] p-1.5">
+        <CardSeg flat label="Risk profile" value={profile} onChange={applyProfile} options={[
           { value: "conservative", label: "Conservative", hint: "Defined risk", title: "Wider range, defined risk only", icon: <ShieldCheck /> },
           { value: "balanced", label: "Balanced", hint: "Middle ground", icon: <Scale /> },
           { value: "aggressive", label: "Aggressive", hint: "More legs", title: "Narrower range, more legs; still within your limits", icon: <Zap /> },
           { value: "custom", label: "Custom", hint: "Your range", icon: <SlidersHorizontal /> },
         ]} />
-        <CardSeg label="Quick views" value={QUICK_VIEWS.find((v) => req.down_pct === v.down && req.up_pct === v.up)?.label ?? null}
+        <CardSeg flat label="Quick views" value={QUICK_VIEWS.find((v) => req.down_pct === v.down && req.up_pct === v.up)?.label ?? null}
           onChange={(l) => { const v = QUICK_VIEWS.find((x) => x.label === l)!; set("down_pct", v.down); set("up_pct", v.up); setProfile("custom"); }}
           options={QUICK_VIEWS.map((v) => ({ value: v.label, label: v.label, hint: `${v.down}% … +${v.up}%`, title: v.title, icon: v.icon }))} />
+        </div>
         <RangeInput downPct={req.down_pct} upPct={req.up_pct} spot={spot} step={step}
           onChange={(d, u) => { set("down_pct", d); set("up_pct", u); setProfile("custom"); }}>
           <RangeTrack spot={spot} down={req.down_pct} up={req.up_pct} code={underlying}

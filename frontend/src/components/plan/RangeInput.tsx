@@ -39,20 +39,20 @@ export function Seg<T extends string | number>({ options, value, onChange, cols,
 }
 
 /** Choice cards: icon tile, label and a one-line hint on a light tinted card; the selected card gets an accent tint and ring. Arrow keys move between them. */
-export function CardSeg<T extends string | number>({ options, value, onChange, label, cols = 4 }: {
-  options: { value: T; label: string; hint?: string; title?: string; icon: ReactNode }[]; value: T | null; onChange: (v: T) => void; label: string; cols?: 2 | 3 | 4;
+export function CardSeg<T extends string | number>({ options, value, onChange, label, cols = 4, flat }: {
+  flat?: boolean; options: { value: T; label: string; hint?: string; title?: string; icon: ReactNode }[]; value: T | null; onChange: (v: T) => void; label: string; cols?: 2 | 3 | 4;
 }) {
   const move = (dir: number) => { const i = options.findIndex((o) => o.value === value); onChange(options[(i + dir + options.length) % options.length].value); };
   return (
     <div role="radiogroup" aria-label={label}
-      className={cn("grid grid-cols-2 gap-2", cols === 4 && "sm:grid-cols-4", cols === 3 && "sm:grid-cols-3")}
+      className={cn("grid grid-cols-2", flat ? "gap-1" : "gap-2", cols === 4 && "sm:grid-cols-4", cols === 3 && "sm:grid-cols-3")}
       onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); move(1); } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); move(-1); } }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <button key={String(o.value)} type="button" role="radio" aria-checked={on} tabIndex={on || (value === null && o === options[0]) ? 0 : -1} title={o.title} onClick={() => onChange(o.value)}
             className={cn("flex min-w-0 items-center gap-2.5 rounded-xl px-3 py-2.5 text-left transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)] active:scale-[0.98]",
-              on ? "bg-[var(--accent-soft)] shadow-[0_0_0_1.5px_var(--accent)]" : "bg-[var(--surface-2)] hover:bg-[color-mix(in_srgb,var(--surface-2)_70%,var(--line))]")}>
+              on ? (flat ? "bg-[var(--surface)] shadow-[0_0_0_1.5px_var(--accent),0_2px_8px_-3px_rgba(16,24,40,.18)]" : "bg-[var(--accent-soft)] shadow-[0_0_0_1.5px_var(--accent)]") : (flat ? "hover:bg-[var(--line)]" : "bg-[var(--surface-2)] hover:bg-[color-mix(in_srgb,var(--surface-2)_70%,var(--line))]"))}>
             <span aria-hidden className={cn("grid size-8 shrink-0 place-items-center rounded-lg [&_svg]:size-4", on ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "bg-[var(--surface)] text-[var(--ink-2)] shadow-[0_0_0_1px_var(--line)]")}>{o.icon}</span>
             <span className="min-w-0">
               <span className="block truncate text-[13px] font-semibold">{o.label}</span>
