@@ -1,8 +1,8 @@
 import { useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Info } from "lucide-react";
+import { ChevronDown, Info, MoveHorizontal, Scale, ShieldCheck, SlidersHorizontal, TrendingDown, TrendingUp, Waves, Zap } from "lucide-react";
 import type { IndexInfo, IndexQuote, OptimizeRequest } from "../../api";
 import IndexPicker from "./IndexPicker";
-import RangeInput, { CONTROL, Seg } from "./RangeInput";
+import RangeInput, { CONTROL, CardSeg, Seg } from "./RangeInput";
 import ExpiryPicker, { chipCls } from "./ExpiryPicker";
 import { Button, Kbd, NumberInput, Toggle } from "../ui";
 import { lvl, pct } from "../../lib/format";
@@ -11,11 +11,11 @@ import { cn } from "@/lib/utils";
 export type Profile = "conservative" | "balanced" | "aggressive" | "custom";
 
 /** One-click ranges in plain words, so nobody has to know what "-1.5 / +3" means. */
-export const QUICK_VIEWS: { label: string; title: string; down: number; up: number }[] = [
-  { label: "Sideways", title: "Index stays near today's level: -1.5% to +1.5%", down: -1.5, up: 1.5 },
-  { label: "Leaning up", title: "Index drifts higher: -1% to +3%", down: -1, up: 3 },
-  { label: "Leaning down", title: "Index drifts lower: -3% to +1%", down: -3, up: 1 },
-  { label: "Wide swings", title: "Index could move a lot either way: -3% to +3%", down: -3, up: 3 },
+export const QUICK_VIEWS: { label: string; title: string; down: number; up: number; icon: ReactNode }[] = [
+  { label: "Sideways", title: "Index stays near today's level: -1.5% to +1.5%", down: -1.5, up: 1.5, icon: <MoveHorizontal /> },
+  { label: "Leaning up", title: "Index drifts higher: -1% to +3%", down: -1, up: 3, icon: <TrendingUp /> },
+  { label: "Leaning down", title: "Index drifts lower: -3% to +1%", down: -3, up: 1, icon: <TrendingDown /> },
+  { label: "Wide swings", title: "Index could move a lot either way: -3% to +3%", down: -3, up: 3, icon: <Waves /> },
 ];
 
 export interface PlanFormProps {
@@ -128,21 +128,15 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
       </Section>
 
       <Section n={2} title="Your view" aside={`Where will ${underlying} be at expiry?`}>
-        <Seg label="Risk profile" stackOnMobile value={profile} onChange={applyProfile} cols={4} options={[
-          { value: "conservative", label: "Conservative", title: "Wider range, defined risk only" },
-          { value: "balanced", label: "Balanced" },
-          { value: "aggressive", label: "Aggressive", title: "Narrower range, more legs; still within your limits" },
-          { value: "custom", label: "Custom" },
+        <CardSeg label="Risk profile" value={profile} onChange={applyProfile} options={[
+          { value: "conservative", label: "Conservative", hint: "Defined risk", title: "Wider range, defined risk only", icon: <ShieldCheck /> },
+          { value: "balanced", label: "Balanced", hint: "Middle ground", icon: <Scale /> },
+          { value: "aggressive", label: "Aggressive", hint: "More legs", title: "Narrower range, more legs; still within your limits", icon: <Zap /> },
+          { value: "custom", label: "Custom", hint: "Your range", icon: <SlidersHorizontal /> },
         ]} />
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Quick views">
-          {QUICK_VIEWS.map((v) => {
-            const on = req.down_pct === v.down && req.up_pct === v.up;
-            return (
-              <button key={v.label} type="button" title={v.title} aria-pressed={on} className={chipCls(on)}
-                onClick={() => { set("down_pct", v.down); set("up_pct", v.up); setProfile("custom"); }}>{v.label}</button>
-            );
-          })}
-        </div>
+        <CardSeg label="Quick views" value={QUICK_VIEWS.find((v) => req.down_pct === v.down && req.up_pct === v.up)?.label ?? null}
+          onChange={(l) => { const v = QUICK_VIEWS.find((x) => x.label === l)!; set("down_pct", v.down); set("up_pct", v.up); setProfile("custom"); }}
+          options={QUICK_VIEWS.map((v) => ({ value: v.label, label: v.label, hint: `${v.down}% … +${v.up}%`, title: v.title, icon: v.icon }))} />
         <RangeInput downPct={req.down_pct} upPct={req.up_pct} spot={spot} step={step}
           onChange={(d, u) => { set("down_pct", d); set("up_pct", u); setProfile("custom"); }}>
           <RangeTrack spot={spot} down={req.down_pct} up={req.up_pct} code={underlying}
