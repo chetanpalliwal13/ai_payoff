@@ -11,6 +11,7 @@ import { useIndexQuotes } from "./hooks/useIndexQuotes";
 import Ticker from "./components/Ticker";
 import { ago } from "./lib/format";
 import { spring } from "./lib/motion";
+import { BookmarkSimple, ChartLineUp, ClockCounterClockwise, PlugsConnected, Sliders, Sparkle, type Icon as PhIcon } from "@phosphor-icons/react";
 import Builder from "./pages/Builder";
 import Connect from "./pages/Connect";
 import History from "./pages/History";
@@ -20,6 +21,7 @@ import StaticBuilder from "./pages/StaticBuilder";
 
 type Page = "plan" | "build" | "static" | "history" | "saved" | "connect";
 type Group = "Build" | "Library" | "Settings";
+const NAV_ICONS: Record<string, PhIcon> = { plan: Sparkle, build: ChartLineUp, static: Sliders, history: ClockCounterClockwise, saved: BookmarkSimple, connect: PlugsConnected };
 const PAGES: { id: Page; label: string; short: string; nav: string; hint: string; icon: LucideIcon; group: Group }[] = [
   { id: "plan", nav: "Plan", short: "Plan", label: "Plan", hint: "Tell us your view; get 5 validated strategies", icon: Sparkles, group: "Build" },
   { id: "build", nav: "Live builder", short: "Live", label: "Live builder", hint: "Option chain + strategy builder with live prices", icon: Activity, group: "Build" },
@@ -151,26 +153,30 @@ export default function App() {
         </nav>
         <div className="flex min-h-full min-w-0 flex-1 flex-col pb-16 md:pb-0">
         <header ref={headerRef} className="sticky top-0 z-30">
-          <div className="flex h-14 items-center gap-6 border-b border-[var(--line)] bg-[var(--surface)] px-4">
-            <a href="#plan" onClick={() => go("plan")} aria-label="QuantDrift home" className="flex shrink-0 items-center gap-2">
-              <img src="/favicon.svg" alt="" className="size-7 shrink-0" />
-              <span className="text-[15px] font-bold">QuantDrift</span>
-            </a>
-            <span aria-hidden className="h-5 w-px shrink-0 bg-[var(--line)]" />
-            <div className="shrink-0 text-[14px] font-semibold text-[var(--ink-2)] md:hidden">{PAGES.find((p) => p.id === page)?.label}</div>
-            <nav aria-label="Pages" className="hidden h-14 items-center gap-1 md:flex">
+          <div className="grid h-14 grid-cols-[auto_1fr] items-center gap-4 border-b border-[var(--line)] bg-[var(--surface)] px-4 md:grid-cols-[1fr_auto_1fr]">
+            <div className="flex min-w-0 items-center gap-3">
+              <a href="#plan" onClick={() => go("plan")} aria-label="QuantDrift home" className="flex shrink-0 items-center gap-2">
+                <img src="/favicon.svg" alt="" className="size-7 shrink-0" />
+                <span className="text-[15px] font-bold">QuantDrift</span>
+              </a>
+              <span aria-hidden className="h-5 w-px shrink-0 bg-[var(--line)] md:hidden" />
+              <div className="truncate text-[14px] font-semibold text-[var(--ink-2)] md:hidden">{PAGES.find((p) => p.id === page)?.label}</div>
+            </div>
+            <nav aria-label="Pages" className="hidden h-14 items-center justify-center gap-1 md:flex">
               {PAGES.map((p, i) => {
                 const on = page === p.id;
+                const NavIcon = NAV_ICONS[p.id];
                 return (
                   <button key={p.id} title={`${p.hint} (${i + 1})`} onClick={() => go(p.id)} aria-current={on ? "page" : undefined}
-                    className={`relative h-14 whitespace-nowrap px-3 text-[13.5px] transition-colors ${on ? "font-semibold text-[var(--accent)]" : "font-medium text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
+                    className={`relative flex h-14 items-center gap-2 whitespace-nowrap px-3.5 text-[13.5px] transition-colors ${on ? "font-semibold text-[var(--accent)]" : "font-medium text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
+                    <NavIcon className="size-[19px]" weight={on ? "fill" : "duotone"} aria-hidden />
                     {p.nav}
-                    {on && <motion.span layoutId="nav-underline" transition={spring} className="absolute inset-x-3 bottom-0 h-[2px] rounded-full bg-[var(--accent)]" />}
+                    {on && <motion.span layoutId="nav-underline" transition={spring} className="absolute inset-x-2 bottom-0 h-[2.5px] rounded-full bg-[var(--accent)]" />}
                   </button>
                 );
               })}
             </nav>
-            <div className="ml-auto flex items-center gap-2">
+            <div className="flex items-center justify-end gap-2">
               <button onClick={openPalette} aria-label="Jump to page or action" className="flex h-9 shrink-0 items-center gap-2 rounded-[6px] border border-[var(--line)] bg-[var(--surface-2)] px-2.5 text-[var(--ink-3)] transition hover:bg-[var(--hover)] lg:w-56 lg:pr-2">
                 <Search className="size-4" /> <span className="hidden flex-1 text-left text-[13px] lg:block">Search or jump to…</span> <span className="hidden lg:block"><Kbd>Ctrl K</Kbd></span>
               </button>

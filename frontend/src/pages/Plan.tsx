@@ -1,3 +1,4 @@
+import { Sparkle } from "@phosphor-icons/react";
 import { useEffect, useRef, useState } from "react";
 import { api, riskOf, type HistoryReport, type IndexInfo, type OptimizeRequest, type OptimizeResult } from "../api";
 import { useApp } from "../App";
@@ -137,18 +138,18 @@ export default function Plan() {
   const wide = "mx-auto w-full max-w-[1920px]";
 
   const landing = (
-    <div className="mx-auto flex w-full min-w-0 max-w-[1320px] flex-col gap-6">
-      <Reveal><header className="flex flex-col gap-2 pt-2">
-        <h1 className="t-hero">Plan a trade</h1>
-        <p className="t-body muted max-w-3xl">Tell us where the index is going. We search every strike, side and lot size within your limits and show 5 strategies that hold across your range.</p>
+    <div className="mx-auto flex w-full min-w-0 max-w-[1440px] flex-col gap-5">
+      <Reveal><header className="flex items-center gap-4 pt-1">
+        <span aria-hidden className="inline-flex size-11 shrink-0 items-center justify-center rounded-[10px] bg-[var(--accent)] text-white"><Sparkle weight="fill" className="size-6" /></span>
+        <div className="min-w-0">
+          <h1 className="text-[22px] font-bold leading-tight tracking-tight">Plan a trade</h1>
+          <p className="t-body muted mt-0.5 max-w-3xl">Tell us where the index is going. We search every strike, side and lot size within your limits and show 5 strategies that hold across your range.</p>
+        </div>
       </header></Reveal>
       {err && <ErrorNote>{err}</ErrorNote>}
-      <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_380px]">
-        <Reveal i={1}><section className="card min-w-0 p-6 sm:p-8">
-          <h2 className="t-title mb-5">Your view</h2>
-          {form}
-        </section></Reveal>
-        <Reveal i={2} className="lg:sticky lg:top-[84px]"><PlanSidePanel index={planIndex} spot={spot} feed={status?.status} expiries={expiries} examples={examples}
+      <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
+        <Reveal i={1}><div className="min-w-0">{form}</div></Reveal>
+        <Reveal i={2} className="lg:sticky lg:top-[132px]"><PlanSidePanel index={planIndex} spot={spot} feed={status?.status} expiries={expiries} examples={examples}
           down={req.down_pct} up={req.up_pct} onExample={applyExample}
           req={req} expiriesChosen={chosen && chosen.length ? chosen : expiries.slice(0, req.auto_expiries)} onRun={run} busy={busy} canRun={!!spot} /></Reveal>
       </div>

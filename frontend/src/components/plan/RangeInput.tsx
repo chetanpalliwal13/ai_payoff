@@ -38,22 +38,36 @@ export function Seg<T extends string | number>({ options, value, onChange, cols,
   );
 }
 
-/** Choice chips with an inline icon: rounded-full, solid accent when selected. Arrow keys move between them. */
-export function CardSeg<T extends string | number>({ options, value, onChange, label }: {
-  flat?: boolean; options: { value: T; label: string; hint?: string; title?: string; icon: ReactNode }[]; value: T | null; onChange: (v: T) => void; label: string; cols?: 2 | 3 | 4;
+/** Colour per meaning. Used as a CSS variable (--t) so the selected tint, icon and border all follow one value. */
+export type Tone = "accent" | "good" | "bad" | "warn" | "violet" | "teal" | "rose" | "cyan" | "slate";
+export const TONE_COLOR: Record<Tone, string> = {
+  accent: "var(--accent)", good: "var(--good)", bad: "var(--bad)", warn: "var(--warn)",
+  violet: "hsl(262 62% 58%)", teal: "hsl(174 62% 36%)", rose: "hsl(336 68% 54%)", cyan: "hsl(197 78% 42%)", slate: "var(--ink-2)",
+};
+export const toneStyle = (t: Tone) => ({ ["--t" as string]: TONE_COLOR[t] });
+
+/** Choice tiles: a tinted icon, label and one-line hint. The selected tile takes the colour of its meaning. Arrow keys move between them. */
+export function CardSeg<T extends string | number>({ options, value, onChange, label, cols = 4 }: {
+  flat?: boolean; options: { value: T; label: string; hint?: string; title?: string; icon: ReactNode; tone?: Tone }[]; value: T | null; onChange: (v: T) => void; label: string; cols?: 2 | 3 | 4;
 }) {
   const move = (dir: number) => { const i = options.findIndex((o) => o.value === value); onChange(options[(i + dir + options.length) % options.length].value); };
+  const grid = cols === 2 ? "grid-cols-2" : cols === 3 ? "grid-cols-2 @xl:grid-cols-3" : "grid-cols-2 @xl:grid-cols-4";
   return (
-    <div role="radiogroup" aria-label={label} className="flex flex-wrap gap-2"
+    <div role="radiogroup" aria-label={label} className={cn("grid gap-2", grid)}
       onKeyDown={(e) => { if (e.key === "ArrowRight" || e.key === "ArrowDown") { e.preventDefault(); move(1); } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") { e.preventDefault(); move(-1); } }}>
       {options.map((o) => {
         const on = o.value === value;
         return (
           <button key={String(o.value)} type="button" role="radio" aria-checked={on} tabIndex={on || (value === null && o === options[0]) ? 0 : -1} title={o.title ?? o.hint} onClick={() => onChange(o.value)}
-            className={cn("inline-flex h-8 min-w-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3.5 text-[13px] font-medium transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)] [&_svg]:size-4",
-              on ? selectedCls : idleCls)}>
-            <span aria-hidden className="inline-flex shrink-0">{o.icon}</span>
-            <span className="truncate">{o.label}</span>
+            style={toneStyle(o.tone ?? "accent")}
+            className={cn("flex min-w-0 items-center gap-2.5 rounded-[8px] border px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)]",
+              on ? "border-[var(--t)] bg-[color-mix(in_srgb,var(--t)_9%,var(--surface))] shadow-[0_0_0_1px_var(--t)]" : "border-[var(--line)] bg-[var(--surface)] hover:border-[color-mix(in_srgb,var(--t)_45%,var(--line))] hover:bg-[var(--hover)]")}>
+            <span aria-hidden className={cn("inline-flex size-8 shrink-0 items-center justify-center rounded-[7px] [&_svg]:size-[18px]",
+              on ? "bg-[var(--t)] text-white" : "bg-[color-mix(in_srgb,var(--t)_13%,transparent)] text-[var(--t)]")}>{o.icon}</span>
+            <span className="min-w-0">
+              <span className="block truncate text-[13px] font-semibold leading-tight text-[var(--ink)]">{o.label}</span>
+              {o.hint && <span className="mt-0.5 block truncate text-[11.5px] leading-tight text-[var(--ink-3)]">{o.hint}</span>}
+            </span>
           </button>
         );
       })}
