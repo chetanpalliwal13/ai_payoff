@@ -16,7 +16,7 @@ import Explorer from "../components/Explorer";
 import { UnderlyingCtx } from "../lib/underlying";
 import { Button, Card, Chip, DataBadge, ErrorNote, Field, NumberInput, Spinner } from "../components/ui";
 import { useMarket } from "../hooks/useMarket";
-import { ago, daysTo, fmtDate, inr, lvl } from "../lib/format";
+import { ago, daysTo, fmtDate, inr, lvl, pct } from "../lib/format";
 import { cn } from "@/lib/utils";
 import { Level, Px } from "../components/Live";
 
@@ -174,6 +174,8 @@ export default function Builder() {
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
+  const [addOpen, setAddOpen] = useState(false);
+  const [setOpen, setSetOpen] = useState(false);
   const [saveName, setSaveName] = useState("");
   const [saving, setSaving] = useState(false);
   const adoptIndex = (c: string) => { setIndexState(c); localStorage.setItem("qd_live_index", c); };
@@ -479,8 +481,8 @@ export default function Builder() {
               <StrategyGallery compact onPick={template} title="Start from an idea, or click prices in the chain" />
             </div>
           ) : (
-            <div className="mb-3 flex flex-wrap gap-1">
-              <span className="t-caption self-center pr-1">Swap to</span>
+            <div className="no-scrollbar -mx-1 mb-3 flex gap-1 overflow-x-auto px-1 pb-1">
+              <span className="t-caption shrink-0 self-center pr-1">Swap to</span>
               {TEMPLATES.map((t) => (
                 <Chip key={t.name} onClick={() => template(t.name)} title={t.hint} className="pl-1.5" icon={<PayoffThumb legs={t.legs} className="h-6 w-11 rounded-full bg-[var(--surface-2)]" />}>{t.name}</Chip>
               ))}
@@ -491,35 +493,66 @@ export default function Builder() {
             ver.setNote(`All legs ${d > 0 ? "+" : "−"}1 lot`);
             setLegs((ls) => ls.map((x) => ({ ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.max(1, Math.abs(x.lots) + d)) })));
           }} />
-          {legs.map((l, i) => (
-            <div key={`${l.expiry}${l.strike}${l.right}`} className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-[var(--line-soft)] py-1.5">
+          <div className="flex flex-col gap-2">
+          {legs.map((l, i) => {
+            const pl = analysis?.priced_legs?.find((x) => x.strike === l.strike && x.right === l.right && x.expiry === l.expiry);
+            const px = l.price ?? pl?.entry_price ?? null;
+            const lot = analysis?.lot_size ?? chain?.lot_size ?? 0;
+            const cash = px !== null && lot ? px * lot * Math.abs(l.lots) : null;
+            const buy = l.lots > 0;
+            const dte = Math.max(0, Math.round(daysTo(l.expiry)));
+            return (
+            <div key={`${l.expiry}${l.strike}${l.right}`} className={cn("flex flex-wrap items-center gap-x-3 gap-y-2 rounded-lg border-l-[3px] bg-[var(--surface-2)] py-2 pl-3 pr-2", buy ? "border-l-[var(--good)]" : "border-l-[var(--bad)]")}>
               <button onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: -x.lots } : x))); }}
-                className={cn("grid size-7 place-items-center rounded text-sm font-bold text-white transition-colors", l.lots > 0 ? "bg-[var(--good)] hover:brightness-95" : "bg-[var(--bad)] hover:brightness-95")} title={`${l.lots > 0 ? "Bought" : "Sold"}: click to flip`} aria-label={`${l.lots > 0 ? "Buy" : "Sell"}, click to flip`}>
-                {l.lots > 0 ? "B" : "S"}
+                className={cn("grid size-8 place-items-center rounded text-sm font-bold text-white transition-colors", buy ? "bg-[var(--good)] hover:brightness-95" : "bg-[var(--bad)] hover:brightness-95")} title={`${buy ? "Bought" : "Sold"}: click to flip`} aria-label={`${buy ? "Buy" : "Sell"}, click to flip`}>
+                {buy ? "B" : "S"}
               </button>
-              <div className="flex h-7 items-center overflow-hidden rounded border border-[var(--line)]">
+              <div className="min-w-0">
+                <div className="flex items-center gap-1.5">
+                  <span className="num text-[15px] font-semibold">{l.strike}</span>
+                  <span className="inline-flex h-5 items-center rounded border border-[var(--warn)] bg-[color-mix(in_srgb,var(--warn)_12%,transparent)] px-1.5 text-xs font-bold text-[var(--warn-ink)]">{l.right}E</span>
+                  {manual.includes(legKey(l)) && <span className="size-1.5 rounded-full bg-[var(--warn)]" title="Added or changed by you" aria-label="Added or changed by you" />}
+                </div>
+                <div className="num t-caption">{fmtDate(l.expiry)} · {dte}d</div>
+              </div>
+              <div className="flex h-8 items-center overflow-hidden rounded border border-[var(--line)] bg-[var(--surface)]">
                 <button className="h-full px-2.5 transition-colors hover:bg-[var(--line)]" aria-label="One lot fewer" onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.max(1, Math.abs(x.lots) - 1) } : x))); }}>−</button>
-                <span className="num w-7 text-center text-[13px] font-medium">{Math.abs(l.lots)}</span>
+                <span className="num w-9 text-center text-[13px] font-medium">{Math.abs(l.lots)} lot{Math.abs(l.lots) > 1 ? "s" : ""}</span>
                 <button className="h-full px-2.5 transition-colors hover:bg-[var(--line)] disabled:opacity-30" aria-label="One lot more" disabled={Math.abs(l.lots) >= maxLots} onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.abs(x.lots) + 1) } : x))); }}>+</button>
               </div>
-              <span className="num t-body font-semibold">{l.strike}</span>
-              <span className="inline-flex h-5 items-center rounded border border-[var(--warn)] bg-[color-mix(in_srgb,var(--warn)_12%,transparent)] px-2 text-xs font-bold text-[var(--warn-ink)]">{l.right}E</span>
-              <span className="num t-caption">{l.expiry}</span>
-              {manual.includes(legKey(l)) && <span className="t-caption rounded-md border border-[var(--warn)] px-1.5 font-medium !text-[var(--warn-ink)]" title="Added or changed by you">Manual</span>}
-              <input className="num ml-auto h-7 w-24 rounded px-2 text-[12px]" placeholder="auto price" title="Manual price override (marks the result indicative)"
-                value={l.price ?? ""} onChange={(e) => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, price: e.target.value === "" ? null : Number(e.target.value) } : x))); }} />
-              <button className="flex size-7 items-center justify-center rounded text-[var(--ink-2)] transition-colors hover:bg-[var(--bad-fill)] hover:text-[var(--bad-ink)]" onClick={() => setLegs((ls) => ls.filter((_, j) => j !== i))} aria-label="Remove leg">✕</button>
+              <div className="ml-auto flex items-center gap-2">
+                <div className="text-right leading-tight">
+                  <div className={cn("num text-[13px] font-semibold", buy ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]")}>{cash === null ? "…" : `${buy ? "−" : "+"}${inr(cash)}`}</div>
+                  <div className="t-caption">{buy ? "you pay" : "you receive"}</div>
+                </div>
+                <label className="relative">
+                  <span className="sr-only">Price override for {l.strike} {l.right}E</span>
+                  <span aria-hidden className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 text-xs text-[var(--ink-2)]">₹</span>
+                  <input className="num h-8 w-24 rounded bg-[var(--surface)] pl-5 pr-2 text-[13px] shadow-[0_0_0_1px_var(--line)]" inputMode="decimal" placeholder={px !== null ? px.toFixed(2) : "auto"} title="Manual price override (marks the result indicative); empty = live bid/ask"
+                    value={l.price ?? ""} onChange={(e) => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, price: e.target.value === "" ? null : Number(e.target.value) } : x))); }} />
+                </label>
+                <button className="flex size-8 items-center justify-center rounded text-[var(--ink-2)] transition-colors hover:bg-[var(--bad-fill)] hover:text-[var(--bad-ink)]" onClick={() => setLegs((ls) => ls.filter((_, j) => j !== i))} aria-label="Remove leg">✕</button>
+              </div>
             </div>
-          ))}
+            );
+          })}
+          </div>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Button size="sm" aria-expanded={addOpen} onClick={() => setAddOpen((v) => !v)}>{addOpen ? "− Hide manual leg" : "+ Add leg manually"}</Button>
+            <Button size="sm" kind="ghost" aria-expanded={setOpen} onClick={() => setSetOpen((v) => !v)}>{setOpen ? "Hide assumptions" : "Assumptions"}</Button>
+          </div>
+          {addOpen && <div className="mt-2">
           <ManualLegForm expiries={expiries} defaultExpiry={expiry} defaultStrike={atmStrike} maxLots={maxLots} existing={legs}
             onAdd={(leg) => { touch(legKey(leg)); ver.setNote(`Manual leg: ${leg.lots > 0 ? "BUY" : "SELL"} ${Math.abs(leg.lots)} lot${Math.abs(leg.lots) > 1 ? "s" : ""} ${leg.strike} ${leg.right}E`); setLegs((ls) => [...ls, leg]); }} />
-          <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-5">
+          </div>}
+          <p className="t-caption mt-2">Range {pct(down)} … {pct(up)} · target {target === null ? "none" : inr(target)} · max {maxLots} lots/strike · capital {capital ? inr(capital) : "no limit"}</p>
+          {setOpen && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-3 2xl:grid-cols-5">
             <Field label="Range down"><NumberInput value={down} step={0.25} suffix="%" onChange={(v) => setDown(Math.min(0, v ?? 0))} /></Field>
             <Field label="Range up"><NumberInput value={up} step={0.25} suffix="%" onChange={(v) => setUp(Math.max(0, v ?? 0))} /></Field>
             <Field label="Target profit"><NumberInput value={target} prefix="₹" step={1000} allowEmpty onChange={setTarget} /></Field>
             <Field label="Max lots / strike"><NumberInput value={maxLots} min={1} onChange={(v) => setMaxLots(Math.max(1, v ?? 1))} /></Field>
             <Field label="Trading capital" hint="stress test shows P&L as % of this"><NumberInput value={capital} prefix="₹" step={50000} allowEmpty onChange={setCapital} /></Field>
-          </div>
+          </div>}
           {busy ? <div className="t-caption mt-3 flex items-center gap-2"><Spinner /> Recalculating every section…</div>
             : okAt && analysis ? <div className="t-caption mt-3 !text-[var(--good-ink)]">✓ All sections are up to date for the legs above ({new Date(okAt).toLocaleTimeString("en-IN")}){manual.length ? ` · ${manual.length} manual change${manual.length > 1 ? "s" : ""}` : ""}</div> : null}
           {err && <div className="mt-2"><ErrorNote>{err}</ErrorNote></div>}
