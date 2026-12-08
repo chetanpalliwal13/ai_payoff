@@ -1,4 +1,6 @@
-import { useState, type ReactNode } from "react";
+import { useState, type CSSProperties, type ReactNode } from "react";
+import { ChartLineUp, Coins, ListChecks, Percent, Scales, Skull, TrendUp } from "@phosphor-icons/react";
+import { toneStyle, type Tone } from "./RangeInput";
 import { Copy, Download, Pencil, Save, ShieldCheck, Star, TriangleAlert } from "lucide-react";
 import { useApp } from "../../App";
 import { api, toPricedLegs, type Analysis, type RepairLeg } from "../../api";
@@ -27,14 +29,17 @@ function Tag({ children, tone, title }: { children: ReactNode; tone?: "bad" | "w
 }
 
 /** One card: title row, hairline, content. The only container style on this screen. */
-function Panel({ title, right, children, className = "" }: { title: ReactNode; right?: ReactNode; children: ReactNode; className?: string }) {
+function Panel({ title, right, children, className = "", icon, tone = "accent" }: { title: ReactNode; right?: ReactNode; children: ReactNode; className?: string; icon?: ReactNode; tone?: Tone }) {
   return (
     <section className={cn("card overflow-hidden", className)}>
-      <header className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-6 py-4">
-        <h3 className="t-title">{title}</h3>
+      <header className="flex items-center justify-between gap-3 border-b border-[var(--line)] px-5 py-3.5">
+        <h3 className="t-title flex items-center gap-2.5">
+          {icon && <span style={toneStyle(tone) as CSSProperties} className="grid size-8 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--t)_14%,transparent)] text-[var(--t)]">{icon}</span>}
+          {title}
+        </h3>
         {right}
       </header>
-      <div className="p-6">{children}</div>
+      <div className="p-5">{children}</div>
     </section>
   );
 }
@@ -48,7 +53,7 @@ function OrdersTable({ a }: { a: Analysis }) {
   const th = "";
   const r = "text-right";
   return (
-    <Panel title="Orders to place" right={
+    <Panel title="Orders to place" tone="violet" icon={<ListChecks weight="fill" className="size-[18px]" />} right={
       <Button size="sm" icon={<Copy className="size-3.5" />} onClick={() => navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}>
         {copied ? "Copied" : "Copy orders"}
       </Button>}>
@@ -130,28 +135,33 @@ function StatStrip({ a }: { a: Analysis }) {
   const ok = a.min_profit_in_range >= 0;
   const loss = a.max_loss_unlimited || a.max_loss === null ? null : Math.abs(a.max_loss);
   const rr = a.reward_risk === null ? "—" : `1 : ${(1 / a.reward_risk).toFixed(2)}`;
-  const cell = "flex min-w-0 flex-col gap-1 px-4 py-4 sm:px-6 sm:py-5";
+  const cell = "flex min-w-0 flex-col gap-1 px-4 py-4 sm:px-5 sm:py-5";
+  const lab = (icon: ReactNode, tone: Tone, text: string) => (
+    <span className="t-label flex items-center gap-2">
+      <span style={toneStyle(tone) as CSSProperties} className="grid size-6 place-items-center rounded-md bg-[color-mix(in_srgb,var(--t)_14%,transparent)] text-[var(--t)]">{icon}</span>{text}
+    </span>
+  );
   return (
     <section className="card grid grid-cols-2 divide-x divide-[var(--line)] sm:grid-cols-4 [&>div:nth-child(n+3)]:max-sm:border-t [&>div:nth-child(n+3)]:max-sm:border-[var(--line)]" aria-label="Key figures">
       <div className={cell}>
-        <span className="t-label">Min profit in your range</span>
+        {lab(<TrendUp weight="fill" className="size-3.5" />, ok ? "good" : "bad", "Min profit in your range")}
         <span className={cn("font-display text-[30px] font-semibold leading-[40px] tracking-[-0.035em] sm:text-[40px] sm:leading-[44px]", ok ? good : bad)}>
           <CountUp value={a.min_profit_in_range} format={(n) => inr(n, { sign: true })} />
         </span>
         <span className="num t-caption">{a.target !== null ? `target ${inr(a.target)}` : `at ${lvl(a.min_profit_at)}`}</span>
       </div>
       <div className={cell}>
-        <span className="t-label">Worst case</span>
+        {lab(<Skull weight="fill" className="size-3.5" />, "bad", "Worst case")}
         <span className={cn("font-display text-[22px] font-semibold leading-[40px] tracking-[-0.03em] sm:text-[28px] sm:leading-[44px]", bad)}>{loss === null ? "Unlimited" : inr(-loss)}</span>
         <span className="num t-caption">reward : risk {rr}</span>
       </div>
       <div className={cell}>
-        <span className="t-label">Return on margin</span>
+        {lab(<Percent weight="bold" className="size-3.5" />, "violet", "Return on margin")}
         <span className="font-display text-[22px] font-semibold leading-[40px] tracking-[-0.03em] sm:text-[28px] sm:leading-[44px]">{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</span>
         <span className="num t-caption">margin {inr(a.margin.estimate)}</span>
       </div>
       <div className={cell}>
-        <span className="t-label">Breakevens</span>
+        {lab(<Scales weight="fill" className="size-3.5" />, "warn", "Breakevens")}
         <span className="font-display text-[22px] font-semibold leading-[40px] tracking-[-0.03em] sm:text-[28px] sm:leading-[44px] num">{a.breakevens.length ? a.breakevens.map((b) => lvl(b.level)).join(" · ") : "None"}</span>
         <span className="num t-caption">{a.breakevens.length ? a.breakevens.map((b) => pct(b.pct)).join(" · ") : "no loss region"}</span>
       </div>
@@ -170,8 +180,8 @@ function RiskReward({ a, capital }: { a: Analysis; capital: number | null | unde
   const tn = (v: number) => (v >= 0 ? "good" as const : "bad" as const);
   const used = capital ? a.margin.estimate / capital : null;
   return (
-    <section className="card flex flex-col gap-5 p-6">
-      <h3 className="t-title">Risk and reward</h3>
+    <section className="card flex flex-col gap-5 p-5">
+      <h3 className="t-title flex items-center gap-2.5"><span style={toneStyle("good") as CSSProperties} className="grid size-8 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--t)_14%,transparent)] text-[var(--t)]"><Coins weight="fill" className="size-[18px]" /></span>Risk and reward</h3>
       <RiskBar a={a} />
       <dl className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
         <Row k="Margin (est.)" v={inr(a.margin.estimate)} />
@@ -258,7 +268,7 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
 
       {/* 12-col grid: chart 8 / risk and reward 4 */}
       <div className="grid items-start gap-6 xl:grid-cols-12">
-        <Panel className="min-w-0 xl:col-span-8" title="Payoff at expiry" right={<span className="t-caption hidden md:block">Click the chart or drag the slider to test any level</span>}>
+        <Panel className="min-w-0 xl:col-span-8" title="Payoff at expiry" icon={<ChartLineUp weight="fill" className="size-[18px]" />} right={<span className="t-caption hidden md:block">Click the chart or drag the slider to test any level</span>}>
           <Explorer hero legs={legs} reference={a.reference_spot} range={[a.range.low, a.range.high]} lotSize={a.lot_size} />
         </Panel>
         <aside className="min-w-0 xl:col-span-4"><RiskReward a={a} capital={capital} /></aside>

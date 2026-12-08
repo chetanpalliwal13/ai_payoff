@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
+import { ShieldCheck, Trophy, Warning } from "@phosphor-icons/react";
 import type { Analysis } from "../../api";
 import { inr, lvl, pct } from "../../lib/format";
 
@@ -75,7 +76,7 @@ export default function CompareTable({ rows, selected, bestRank, onSelect, flat 
                 className="cursor-pointer">
                 <td>
                   <div className="flex items-center gap-3">
-                    <span className="num grid size-6 shrink-0 place-items-center rounded-md bg-[var(--surface-2)] text-xs font-medium text-[var(--ink-2)]">{r.rank}</span>
+                    <span className={`num grid size-7 shrink-0 place-items-center rounded-lg text-xs font-bold ${r.rank === bestRank ? "bg-[var(--good-soft)] text-[var(--good-ink)]" : "bg-[var(--accent-soft)] text-[var(--accent)]"}`}>{r.rank === bestRank ? <Trophy weight="fill" className="size-3.5" /> : r.rank}</span>
                     <div className="min-w-0">
                       <div className="t-body font-medium">{a.name}{r.rank === bestRank && <span className="t-caption ml-2 font-medium !text-[var(--good-ink)]">Best on risk</span>}</div>
                       <div className="t-caption">{r.title}</div>
@@ -88,7 +89,7 @@ export default function CompareTable({ rows, selected, bestRank, onSelect, flat 
                 <td className="text-right">{inr(Math.abs(a.net_premium))} <span className="t-caption">{a.net_premium >= 0 ? "cr" : "dr"}</span></td>
                 <td className="text-right">{inr(a.margin.estimate)}</td>
                 <td className="text-right font-medium">{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</td>
-                <td><span className={`inline-flex h-6 items-center rounded-full px-2.5 text-xs font-medium ${a.naked ? "bg-[var(--bad-fill)] text-[var(--bad-ink)]" : "bg-[var(--surface-2)] text-[var(--ink-2)]"}`}>{a.naked ? "High risk" : "Defined"}</span></td>
+                <td><span className={`inline-flex h-6 items-center gap-1 rounded-full px-2.5 text-xs font-medium ${a.naked ? "bg-[var(--bad-soft)] text-[var(--bad-ink)]" : "bg-[var(--good-soft)] text-[var(--good-ink)]"}`}>{a.naked ? <Warning weight="fill" className="size-3" /> : <ShieldCheck weight="fill" className="size-3" />}{a.naked ? "High risk" : "Defined"}</span></td>
               </motion.tr>
             );
           })}
