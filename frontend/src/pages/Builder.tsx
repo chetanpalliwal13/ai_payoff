@@ -350,23 +350,23 @@ export default function Builder() {
     const sold = !!pos && pos.lots < 0, bought = !!pos && pos.lots > 0;
     const bidBtn = (
       <button disabled={!quote?.bid && !quote?.ltp} onClick={() => add(k, r, -1)} {...hoverProps(k, r, -1, quote?.bid)} title="Sell at bid" aria-label={`Sell 1 lot ${k} ${r === "C" ? "call" : "put"} at bid ${quote?.bid ?? "n/a"}${sold ? ", currently sold" : ""}`}
-        className={cn("num w-full rounded-md px-2 py-2 text-right text-[14px] font-medium transition-colors max-sm:py-3 hover:bg-[var(--bad-fill)] disabled:opacity-40", sold && `${SELL_CLS} font-semibold`)}><Px value={quote?.bid} /></button>
+        className={cn("num w-full rounded px-1.5 py-1 text-right text-[12px] font-medium transition-colors max-sm:py-2.5 hover:bg-[var(--bad-fill)] disabled:opacity-40", sold && `${SELL_CLS} font-semibold`)}><Px value={quote?.bid} /></button>
     );
     const askBtn = (
       <button disabled={!quote?.ask && !quote?.ltp} onClick={() => add(k, r, 1)} {...hoverProps(k, r, 1, quote?.ask)} title="Buy at ask" aria-label={`Buy 1 lot ${k} ${r === "C" ? "call" : "put"} at ask ${quote?.ask ?? "n/a"}${bought ? ", currently bought" : ""}`}
-        className={cn("num w-full rounded-md px-2 py-2 text-right text-[14px] font-medium transition-colors max-sm:py-3 hover:bg-[var(--accent-soft)] disabled:opacity-40", bought && `${BUY_CLS} font-semibold`)}><Px value={quote?.ask} /></button>
+        className={cn("num w-full rounded px-1.5 py-1 text-right text-[12px] font-medium transition-colors max-sm:py-2.5 hover:bg-[var(--accent-soft)] disabled:opacity-40", bought && `${BUY_CLS} font-semibold`)}><Px value={quote?.ask} /></button>
     );
-    const bg = itm ? "bg-[var(--surface-2)]/60" : "";
+    const bg = itm ? "bg-[#fffee5] dark:bg-[color-mix(in_srgb,var(--warn)_8%,transparent)]" : "";
     const oiPct = quote?.open_interest ? Math.min(100, (quote.open_interest / maxOI[r]) * 100) : 0;
     const oiBar = { backgroundImage: `linear-gradient(to ${r === "C" ? "right" : "left"}, color-mix(in srgb, var(${r === "C" ? "--bad" : "--good"}) 24%, transparent) ${oiPct}%, transparent ${oiPct}%)` };
     const cols = [
-      <td key="oi" className={`num px-2.5 py-2 text-right text-[13px] text-[var(--ink-2)] ${bg}`} style={oiBar}>{fmtOI(quote?.open_interest ?? null)}</td>,
-      <td key="iv" className={`num px-2 py-2 text-right text-[13px] text-[var(--ink-2)] ${bg}`}>{quote?.iv ? (quote.iv * 100).toFixed(1) : "—"}</td>,
-      <td key="ltp" className={`num px-2 py-2 text-right text-[14px] font-semibold ${bg}`}><Px value={quote?.ltp} /></td>,
+      <td key="oi" className={`num px-2 py-1 text-right text-[12px] text-[var(--ink-2)] ${bg}`} style={oiBar}>{fmtOI(quote?.open_interest ?? null)}</td>,
+      <td key="iv" className={`num px-2 py-1 text-right text-[12px] text-[var(--ink-2)] ${bg}`}>{quote?.iv ? (quote.iv * 100).toFixed(1) : "—"}</td>,
+      <td key="ltp" className={`num px-2 py-1 text-right text-[12px] font-semibold ${bg}`}><Px value={quote?.ltp} /></td>,
       <td key="bid" className={`px-0.5 ${bg}`}>{bidBtn}</td>,
       <td key="ask" className={`px-0.5 ${bg}`}>{askBtn}</td>,
     ];
-    const tag = pos ? <span className={cn("rounded-md px-1.5 py-0.5 text-xs font-semibold", pos.lots > 0 ? BUY_CLS : SELL_CLS)}>{pos.lots > 0 ? "B" : "S"}{Math.abs(pos.lots)}</span> : null;
+    const tag = pos ? <span className={cn("rounded px-1 text-[11px] font-semibold", pos.lots > 0 ? BUY_CLS : SELL_CLS)}>{pos.lots > 0 ? "B" : "S"}{Math.abs(pos.lots)}</span> : null;
     return { cells: r === "C" ? cols : [...cols].reverse(), tag };
   };
 
@@ -387,7 +387,7 @@ export default function Builder() {
     )}
     {tip && createPortal(<TipCard tip={tip} a={tipA} base={legs.length ? analysis : null} />, document.body)}
     <IndexBar infos={infos} quotes={quotes} value={index} onChange={switchIndex} chain={chain} spot={spot} info={info} />
-    <div className="grid gap-5 xl:grid-cols-2">
+    <div className="grid gap-4 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
       <div className="flex min-w-0 flex-col gap-4 xl:sticky xl:top-[calc(var(--header-h,68px)+64px)] xl:self-start">
         <Card className="flex flex-col" bodyClassName="flex min-h-0 flex-col"
           title={<span className="flex items-center gap-2">Option chain <DataBadge status={chain?.status} /></span>}
@@ -408,11 +408,11 @@ export default function Builder() {
           <div ref={chainBox} className="absolute inset-0 overflow-auto rounded-md border border-[var(--line)]">
             <table className="w-full text-sm" aria-label={`${index} option chain`}>
               <thead className="t-caption sticky top-0 z-10 bg-[var(--surface)] shadow-[0_1px_0_var(--line)]">
-                <tr><th colSpan={5} className="t-label py-2 text-center">Calls</th><th /><th colSpan={5} className="t-label py-2 text-center">Puts</th></tr>
+                <tr><th colSpan={5} className="bg-[var(--bad-fill)] py-1 text-center text-[11px] font-semibold tracking-wide text-[var(--bad-ink)]">CALLS</th><th className="bg-[var(--surface)]" /><th colSpan={5} className="bg-[var(--good-fill)] py-1 text-center text-[11px] font-semibold tracking-wide text-[var(--good-ink)]">PUTS</th></tr>
                 <tr className="text-right">
-                  <th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">OI</th><th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">IV</th><th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">LTP</th><th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">Bid</th><th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">Ask</th>
-                  <th className="px-3 py-2 text-center text-xs font-semibold text-[var(--ink)]">Strike</th>
-                  <th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">Ask</th><th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">Bid</th><th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">LTP</th><th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">IV</th><th className="px-2.5 py-2 text-xs font-medium text-[var(--ink-2)]">OI</th>
+                  <th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">OI</th><th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">IV</th><th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">LTP</th><th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">Bid</th><th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">Ask</th>
+                  <th className="px-2 py-1 text-center text-[11px] font-semibold text-[var(--ink)]">Strike</th>
+                  <th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">Ask</th><th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">Bid</th><th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">LTP</th><th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">IV</th><th className="px-2 py-1 text-[11px] font-medium text-[var(--ink-2)]">OI</th>
                 </tr>
               </thead>
               <tbody>
@@ -422,15 +422,15 @@ export default function Builder() {
                   const p = cell(q(k, "P"), k, "P");
                   return (
                     <Fragment key={k}>
-                    <tr data-atm={k === atmStrike ? "" : undefined} className={cn("border-t border-[color-mix(in_srgb,var(--line)_60%,transparent)] transition-colors hover:bg-[var(--surface-2)]", k === atmStrike && "bg-[color-mix(in_srgb,var(--accent-soft)_55%,transparent)]")}>
+                    <tr data-atm={k === atmStrike ? "" : undefined} className={cn("border-t border-[var(--line-soft)] transition-colors hover:bg-[var(--surface-2)]", k === atmStrike && "bg-[color-mix(in_srgb,var(--accent-soft)_55%,transparent)]")}>
                       {c.cells}
-                      <td className={cn("num px-3 py-2 text-center text-[15px] font-bold tracking-tight whitespace-nowrap", k === atmStrike ? "text-[var(--accent)]" : "bg-[var(--surface-2)]")}><span className="inline-flex items-center justify-center gap-1.5">{c.tag}{k}{p.tag}</span></td>
+                      <td className={cn("num px-2 py-1 text-center text-[12px] font-semibold whitespace-nowrap border-x border-[var(--line)]", k === atmStrike ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--surface)]")}><span className="inline-flex items-center justify-center gap-1.5">{c.tag}{k}{p.tag}</span></td>
                       {p.cells}
                     </tr>
                     {spot !== null && k <= spot && strikes[i + 1] > spot && (
                       <tr aria-hidden><td colSpan={11} className="relative h-0 p-0">
                         <span className="absolute inset-x-0 top-0 h-px bg-[var(--accent)] opacity-60" />
-                        <span className="num absolute left-1/2 top-0 z-[5] flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 whitespace-nowrap rounded-full bg-[var(--accent)] px-3 py-1 text-xs font-semibold text-white shadow-lg">
+                        <span className="num absolute left-1/2 top-0 z-[5] flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 whitespace-nowrap rounded bg-[var(--accent)] px-2 py-0.5 text-[11px] font-semibold text-white">
                           {index} <Level value={spot} />
                           {(() => { const c = quotes.find((x) => x.code === index)?.change_pct; return c === null || c === undefined ? null : <span className="opacity-90">{c >= 0 ? "+" : "−"}{Math.abs(c).toFixed(2)}%</span>; })()}
                         </span>
@@ -489,22 +489,22 @@ export default function Builder() {
             setLegs((ls) => ls.map((x) => ({ ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.max(1, Math.abs(x.lots) + d)) })));
           }} />
           {legs.map((l, i) => (
-            <div key={`${l.expiry}${l.strike}${l.right}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--line)] py-3">
+            <div key={`${l.expiry}${l.strike}${l.right}`} className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 border-t border-[var(--line-soft)] py-1.5">
               <button onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: -x.lots } : x))); }}
-                className={cn("h-8 w-16 rounded-lg text-[13px] font-semibold transition-colors", l.lots > 0 ? BUY_CLS : SELL_CLS)} title="Flip buy/sell">
+                className={cn("h-7 w-14 rounded text-[12px] font-semibold transition-colors", l.lots > 0 ? BUY_CLS : SELL_CLS)} title="Flip buy/sell">
                 {l.lots > 0 ? "Buy" : "Sell"}
               </button>
-              <div className="flex h-8 items-center overflow-hidden rounded-lg bg-[var(--surface-2)]">
+              <div className="flex h-7 items-center overflow-hidden rounded border border-[var(--line)]">
                 <button className="h-full px-2.5 transition-colors hover:bg-[var(--line)]" aria-label="One lot fewer" onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.max(1, Math.abs(x.lots) - 1) } : x))); }}>−</button>
                 <span className="num w-7 text-center text-[13px] font-medium">{Math.abs(l.lots)}</span>
                 <button className="h-full px-2.5 transition-colors hover:bg-[var(--line)] disabled:opacity-30" aria-label="One lot more" disabled={Math.abs(l.lots) >= maxLots} onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.abs(x.lots) + 1) } : x))); }}>+</button>
               </div>
-              <span className="num t-title">{l.strike} {l.right}E</span>
+              <span className="num t-body font-semibold">{l.strike} {l.right}E</span>
               <span className="num t-caption">{l.expiry}</span>
               {manual.includes(legKey(l)) && <span className="t-caption rounded-md border border-[var(--warn)] px-1.5 font-medium !text-[var(--warn-ink)]" title="Added or changed by you">Manual</span>}
-              <input className="num ml-auto h-8 w-28 rounded-lg px-2.5 text-[13px]" placeholder="auto price" title="Manual price override (marks the result indicative)"
+              <input className="num ml-auto h-7 w-24 rounded px-2 text-[12px]" placeholder="auto price" title="Manual price override (marks the result indicative)"
                 value={l.price ?? ""} onChange={(e) => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, price: e.target.value === "" ? null : Number(e.target.value) } : x))); }} />
-              <button className="flex size-8 items-center justify-center rounded-lg text-[var(--ink-2)] transition-colors hover:bg-[var(--bad-fill)] hover:text-[var(--bad-ink)]" onClick={() => setLegs((ls) => ls.filter((_, j) => j !== i))} aria-label="Remove leg">✕</button>
+              <button className="flex size-7 items-center justify-center rounded text-[var(--ink-2)] transition-colors hover:bg-[var(--bad-fill)] hover:text-[var(--bad-ink)]" onClick={() => setLegs((ls) => ls.filter((_, j) => j !== i))} aria-label="Remove leg">✕</button>
             </div>
           ))}
           <ManualLegForm expiries={expiries} defaultExpiry={expiry} defaultStrike={atmStrike} maxLots={maxLots} existing={legs}
@@ -519,13 +519,6 @@ export default function Builder() {
           {busy ? <div className="t-caption mt-3 flex items-center gap-2"><Spinner /> Recalculating every section…</div>
             : okAt && analysis ? <div className="t-caption mt-3 !text-[var(--good-ink)]">✓ All sections are up to date for the legs above ({new Date(okAt).toLocaleTimeString("en-IN")}){manual.length ? ` · ${manual.length} manual change${manual.length > 1 ? "s" : ""}` : ""}</div> : null}
           {err && <div className="mt-2"><ErrorNote>{err}</ErrorNote></div>}
-          {analysis && (
-            <dl className="num mt-4 grid grid-cols-3 divide-x divide-[var(--line)] rounded-md bg-[var(--surface-2)]">
-              <div className="px-4 py-3"><dt className="t-caption">{analysis.net_premium >= 0 ? "Net credit" : "Net debit"}</dt><dd className={cn("t-title", analysis.net_premium >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{inr(Math.abs(analysis.net_premium))}</dd></div>
-              <div className="px-4 py-3"><dt className="t-caption">Min profit in range</dt><dd className={cn("t-title", analysis.min_profit_in_range >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{inr(analysis.min_profit_in_range, { sign: true })}</dd></div>
-              <div className="px-4 py-3"><dt className="t-caption">Max loss</dt><dd className="t-title text-[var(--bad-ink)]">{analysis.max_loss_unlimited || analysis.max_loss === null ? "Unlimited" : inr(-Math.abs(analysis.max_loss))}</dd></div>
-            </dl>
-          )}
           {analysis && analysis.target !== null && (
             <p className={`mt-3 text-sm font-medium ${analysis.meets_target ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>
               {analysis.meets_target ? "✓ Meets" : "✕ Does not meet"} your target across the whole range.

@@ -5,12 +5,12 @@ import { daysTo, inr, lvl, pct } from "../lib/format";
 import { interp, snapPct } from "../lib/interp";
 import PayoffChart, { type Series } from "./PayoffChart";
 import { Button, ErrorNote, Spinner } from "./ui";
+import { chipCls } from "./plan/ExpiryPicker";
 
-/** Quiet 8px-radius toggle chip: selected = ink outline + faint fill (not a solid pill). */
+/** Toggle chip; shares its look with every other selected-state chip in the app. */
 function QChip({ on, onClick, title, children }: { on?: boolean; onClick?: () => void; title?: string; children: React.ReactNode }) {
   return (
-    <button type="button" aria-pressed={on} title={title} onClick={onClick}
-      className={`t-small inline-flex h-8 items-center gap-1 whitespace-nowrap rounded-lg border px-3 font-medium transition-colors ${on ? "border-[var(--ink)] bg-[var(--surface-2)] text-[var(--ink)]" : "border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"}`}>
+    <button type="button" aria-pressed={on} title={title} onClick={onClick} className={`${chipCls(!!on)} gap-1 border border-[var(--line)] ${on ? "!border-transparent" : ""}`}>
       {children}
     </button>
   );
@@ -18,6 +18,7 @@ function QChip({ on, onClick, title, children }: { on?: boolean; onClick?: () =>
 
 const ZOOMS = [15, 10, 7, 5, 3, 2, 1];   // visible half-width in % (smaller = zoomed in)
 const QUICK = [-10, -5, -3, -2, 0, 2, 3, 5, 10];
+const QUICK_MAIN = [-5, -2, 0, 2, 5];
 const LEG_COLORS = ["var(--series-3)", "var(--series-4)", "var(--series-5)", "var(--series-2)"];
 
 interface Props {
@@ -121,10 +122,11 @@ export default function Explorer({ legs, reference, range, compact, lotSize, her
   const expAt = curve ? interp(curve.x, curve.expiry, level) : null;
   const mtmAt = curve?.mtm ? interp(curve.x, curve.mtm, level) : null;
 
-  const tile = "flex flex-col gap-0.5 rounded-md bg-[var(--surface-2)] px-4 py-3";
-  const pnlTile = `flex flex-col gap-0.5 rounded-md px-4 py-3 ${expAt === null ? "bg-[var(--surface-2)]" : expAt < 0 ? "bg-[linear-gradient(135deg,var(--bad-fill),transparent_80%)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--bad)_28%,transparent)]" : "bg-[linear-gradient(135deg,var(--good-fill),transparent_80%)] shadow-[inset_0_0_0_1px_color-mix(in_srgb,var(--good)_30%,transparent)]"}`;
+  const tile = "flex flex-col gap-0.5 rounded-md border border-[var(--line)] px-3 py-2";
+  const pnlTile = `flex flex-col gap-0.5 rounded-md border px-3 py-2 ${expAt === null ? "border-[var(--line)]" : expAt < 0 ? "border-[var(--bad)]/30 bg-[var(--bad-fill)]" : "border-[var(--good)]/30 bg-[var(--good-fill)]"}`;
   const cap = "t-label";
   const tone = (v: number | null) => (v !== null && v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]");
+  const [more, setMore] = useState(false);
   const step = (d: number) => setMovePct((m) => Math.max(-15, Math.min(15, snapPct(m + d))));
 
   return (
@@ -175,7 +177,7 @@ export default function Explorer({ legs, reference, range, compact, lotSize, her
         <div role="radiogroup" className="flex flex-wrap gap-1.5">
           {[15, 10, 5, 3, 1].map((z) => (
             <button key={z} role="radio" aria-checked={zoom === z} title={`Show ±${z}% around the level`} onClick={() => setZoom(z)}
-              className={`num t-small h-8 whitespace-nowrap rounded-lg border px-3 font-medium transition-colors ${zoom === z ? "border-[var(--ink)] bg-[var(--surface-2)] text-[var(--ink)]" : "border-[var(--line)] text-[var(--ink-2)] hover:bg-[var(--surface-2)] hover:text-[var(--ink)]"}`}>±{z}%</button>
+              className={`num ${chipCls(zoom === z)}`}>±{z}%</button>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -203,12 +205,17 @@ export default function Explorer({ legs, reference, range, compact, lotSize, her
           <span className="num t-caption w-16">{lvl(center * 1.15)}</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
-          {QUICK.map((q) => {
+          {(more ? QUICK : QUICK_MAIN).map((q) => {
             const target = reference * (1 + q / 100);
             return <QChip key={q} on={Math.abs(level - target) < 0.5} onClick={() => goLevel(target)}><span className="num">{q > 0 ? `+${q}` : q}%</span></QChip>;
           })}
         </div>
         <div className="flex flex-wrap items-center gap-2">
+          <Button size="sm" kind="ghost" onClick={() => setMore((v) => !v)} aria-expanded={more}>{more ? "Fewer controls" : "More controls"}</Button>
+          {(center !== reference || movePct !== 0) && <Button size="sm" onClick={() => { setCenter(reference); setMovePct(0); }} title="Home">Reset</Button>}
+          {atEdge && <Button kind="primary" size="sm" onClick={() => { setCenter(level); setMovePct(0); }} title="Open a new ±15% window around this level; the original spot stays marked">Recentre here</Button>}
+        </div>
+        {more && <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" onClick={() => step(-0.25)} title="−0.25% (←)">−0.25%</Button>
           <Button size="sm" onClick={() => step(0.25)} title="+0.25% (→)">+0.25%</Button>
           <form className="flex items-center gap-1.5" onSubmit={(e) => { e.preventDefault(); const v = Number(typed); if (v > 0) goLevel(v); }}>
@@ -222,9 +229,7 @@ export default function Explorer({ legs, reference, range, compact, lotSize, her
               <span className="num w-16">{mtmDays === 0 ? "today" : `+${mtmDays}d`}</span>
             </label>
           )}
-          {atEdge && <Button kind="primary" size="sm" onClick={() => { setCenter(level); setMovePct(0); }} title="Open a new ±15% window around this level; the original spot stays marked">Recentre here</Button>}
-          {(center !== reference || movePct !== 0) && <Button size="sm" onClick={() => { setCenter(reference); setMovePct(0); }} title="Home">Reset</Button>}
-        </div>
+        </div>}
         {center !== reference && (
           <p className="t-caption">Window recentred on {lvl(center)} ({pct((center / reference - 1) * 100)}). Percentages and the spot line still refer to the original spot {lvl(reference)}.</p>
         )}
