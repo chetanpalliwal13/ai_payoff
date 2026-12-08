@@ -24,13 +24,14 @@ interface Props {
   legs: PricedLeg[];
   reference: number;
   range?: [number, number] | null;
+  sigma?: number | null;       // 1σ move in index points (implied vol): shown as bands on the chart
   compact?: boolean;
   lotSize?: number;            // static builder: lot size typed by the user
   hero?: boolean;              // strategy screen: readouts as a compact strip above a taller chart, no leg table
 }
 
 /** Interactive ±15% payoff explorer. Every number comes from the backend payoff engine. */
-export default function Explorer({ legs, reference, range, compact, lotSize, hero }: Props) {
+export default function Explorer({ legs, reference, range, sigma, compact, lotSize, hero }: Props) {
   const u = useUnderlying();
   const [center, setCenter] = useState(reference);
   const [movePct, setMovePct] = useState(0);         // slider, relative to `center`
@@ -188,7 +189,7 @@ export default function Explorer({ legs, reference, range, compact, lotSize, her
       <div className="relative -mx-1" ref={chartBox}>
         {curve && (
           <PayoffChart
-            series={series} reference={reference} range={range} breakevens={curve.breakevens}
+            series={series} reference={reference} range={range} sigma={sigma} breakevens={curve.breakevens}
             marker={level} domain={zoomDomain} onPick={goLevel} height={compact ? 300 : hero ? 480 : 440}
           />
         )}
@@ -199,7 +200,7 @@ export default function Explorer({ legs, reference, range, compact, lotSize, her
         <div className="flex items-center gap-3">
           <span className="num t-caption w-16 text-right">{lvl(center * 0.85)}</span>
           <input aria-label={`${u} move`} type="range" min={-15} max={15} step={0.25} value={movePct}
-            onChange={(e) => setMovePct(Number(e.target.value))} className="h-2 flex-1" />
+            onChange={(e) => setMovePct(Number(e.target.value))} className="h-2 flex-1 accent-[var(--warn)]" />
           <span className="num t-caption w-16">{lvl(center * 1.15)}</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">

@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from "react";
-import { ChevronDown, Info, MoveHorizontal, Scale, ShieldCheck, SlidersHorizontal, TrendingDown, TrendingUp, Waves, Zap } from "lucide-react";
+import { ChevronDown, Info } from "lucide-react";
+import { ArrowsLeftRight, Lightning, Scales, ShieldCheck, SlidersHorizontal, TrendDown, TrendUp, Waves } from "@phosphor-icons/react";
 import type { IndexInfo, IndexQuote, OptimizeRequest } from "../../api";
 import IndexPicker from "./IndexPicker";
 import RangeInput, { CONTROL, CardSeg, Seg } from "./RangeInput";
@@ -12,10 +13,10 @@ export type Profile = "conservative" | "balanced" | "aggressive" | "custom";
 
 /** One-click ranges in plain words, so nobody has to know what "-1.5 / +3" means. */
 export const QUICK_VIEWS: { label: string; title: string; down: number; up: number; icon: ReactNode }[] = [
-  { label: "Sideways", title: "Index stays near today's level: -1.5% to +1.5%", down: -1.5, up: 1.5, icon: <MoveHorizontal /> },
-  { label: "Leaning up", title: "Index drifts higher: -1% to +3%", down: -1, up: 3, icon: <TrendingUp /> },
-  { label: "Leaning down", title: "Index drifts lower: -3% to +1%", down: -3, up: 1, icon: <TrendingDown /> },
-  { label: "Wide swings", title: "Index could move a lot either way: -3% to +3%", down: -3, up: 3, icon: <Waves /> },
+  { label: "Sideways", title: "Index stays near today's level: -1.5% to +1.5%", down: -1.5, up: 1.5, icon: <ArrowsLeftRight weight="duotone" /> },
+  { label: "Leaning up", title: "Index drifts higher: -1% to +3%", down: -1, up: 3, icon: <TrendUp weight="duotone" /> },
+  { label: "Leaning down", title: "Index drifts lower: -3% to +1%", down: -3, up: 1, icon: <TrendDown weight="duotone" /> },
+  { label: "Wide swings", title: "Index could move a lot either way: -3% to +3%", down: -3, up: 3, icon: <Waves weight="duotone" /> },
 ];
 
 export interface PlanFormProps {
@@ -132,10 +133,10 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
         <span className="t-label">Risk profile</span>
         <div className="rounded-2xl bg-[var(--surface-2)] p-1.5">
         <CardSeg flat label="Risk profile" value={profile} onChange={applyProfile} options={[
-          { value: "conservative", label: "Conservative", hint: "Defined risk", title: "Wider range, defined risk only", icon: <ShieldCheck /> },
-          { value: "balanced", label: "Balanced", hint: "Middle ground", icon: <Scale /> },
-          { value: "aggressive", label: "Aggressive", hint: "More legs", title: "Narrower range, more legs; still within your limits", icon: <Zap /> },
-          { value: "custom", label: "Custom", hint: "Your range", icon: <SlidersHorizontal /> },
+          { value: "conservative", label: "Conservative", hint: "Defined risk", title: "Wider range, defined risk only", icon: <ShieldCheck weight="duotone" /> },
+          { value: "balanced", label: "Balanced", hint: "Middle ground", icon: <Scales weight="duotone" /> },
+          { value: "aggressive", label: "Aggressive", hint: "More legs", title: "Narrower range, more legs; still within your limits", icon: <Lightning weight="duotone" /> },
+          { value: "custom", label: "Custom", hint: "Your range", icon: <SlidersHorizontal weight="duotone" /> },
         ]} />
         </div>
         </div>

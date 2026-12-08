@@ -71,6 +71,7 @@ function LiveSummary({ a, legs, busy, index }: { a: Analysis | null; legs: numbe
         {a ? <>
           {item(a.net_premium >= 0 ? "Net credit" : "Net debit", inr(Math.abs(a.net_premium)), a.net_premium >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
           {item("Min profit in range", inr(a.min_profit_in_range, { sign: true }), a.min_profit_in_range >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
+          {a.margin && item("Margin (est.)", inr(a.margin.estimate))}
           {item("Max loss", a.max_loss_unlimited || a.max_loss === null ? "Unlimited" : inr(-Math.abs(a.max_loss)), "text-[var(--bad-ink)]")}
           {a.target !== null && item("Target", a.meets_target ? "✓ Met" : "✕ Not met", a.meets_target ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}
         </> : <div className="px-4 py-2 text-[13px] text-[var(--ink-2)]">Pricing…</div>}
@@ -257,6 +258,8 @@ export default function Builder() {
   }, [JSON.stringify(legs), down, up, target, maxLots, tick, JSON.stringify(manual), index]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const spot = chain?.spot ?? quotes.find((x) => x.code === index)?.spot ?? (index === "NIFTY" ? status?.spot : null) ?? null;
+  const atmIv = chainStats(chain, spot)?.iv ?? null;
+  const sigma = atmIv && spot && expiry ? spot * (atmIv / 100) * Math.sqrt(Math.max(daysTo(expiry), 1) / 365) : null;
   const strikes = useMemo(() => {
     if (!chain) return [];
     const all = [...new Set(chain.quotes.map((q) => q.strike))].sort((a, b) => a - b);
@@ -453,7 +456,7 @@ export default function Builder() {
       <div className="flex min-w-0 flex-col gap-4">
         {analysis?.priced_legs?.length ? (
           <Card title={<span className="flex items-center gap-2">Payoff {busy && <Spinner />}</span>} right={<span className="num t-caption">{analysis.lot_size ? `lot ${analysis.lot_size}` : ""}</span>}>
-            <Explorer compact legs={analysis.priced_legs} reference={analysis.reference_spot} range={[analysis.range.low, analysis.range.high]} lotSize={analysis.lot_size} />
+            <Explorer compact legs={analysis.priced_legs} reference={analysis.reference_spot} range={[analysis.range.low, analysis.range.high]} sigma={sigma} lotSize={analysis.lot_size} />
           </Card>
         ) : null}
         <Card title="Your strategy" right={<div className="flex flex-wrap justify-end gap-1.5">
@@ -491,15 +494,16 @@ export default function Builder() {
           {legs.map((l, i) => (
             <div key={`${l.expiry}${l.strike}${l.right}`} className="flex flex-wrap items-center gap-x-3 gap-y-2 border-t border-[var(--line)] py-3">
               <button onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: -x.lots } : x))); }}
-                className={cn("h-8 w-16 rounded-lg text-[13px] font-semibold transition-colors", l.lots > 0 ? BUY_CLS : SELL_CLS)} title="Flip buy/sell">
-                {l.lots > 0 ? "Buy" : "Sell"}
+                className={cn("grid size-8 place-items-center rounded-lg text-sm font-bold text-white transition-colors", l.lots > 0 ? "bg-[var(--good)] hover:brightness-95" : "bg-[var(--bad)] hover:brightness-95")} title={`${l.lots > 0 ? "Bought" : "Sold"}: click to flip`} aria-label={`${l.lots > 0 ? "Buy" : "Sell"}, click to flip`}>
+                {l.lots > 0 ? "B" : "S"}
               </button>
               <div className="flex h-8 items-center overflow-hidden rounded-lg bg-[var(--surface-2)]">
                 <button className="h-full px-2.5 transition-colors hover:bg-[var(--line)]" aria-label="One lot fewer" onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.max(1, Math.abs(x.lots) - 1) } : x))); }}>−</button>
                 <span className="num w-7 text-center text-[13px] font-medium">{Math.abs(l.lots)}</span>
                 <button className="h-full px-2.5 transition-colors hover:bg-[var(--line)] disabled:opacity-30" aria-label="One lot more" disabled={Math.abs(l.lots) >= maxLots} onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.abs(x.lots) + 1) } : x))); }}>+</button>
               </div>
-              <span className="num t-title">{l.strike} {l.right}E</span>
+              <span className="num t-title">{l.strike}</span>
+              <span className="inline-flex h-6 items-center rounded-md border border-[var(--warn)] bg-[color-mix(in_srgb,var(--warn)_12%,transparent)] px-2 text-xs font-bold text-[var(--warn-ink)]">{l.right}E</span>
               <span className="num t-caption">{l.expiry}</span>
               {manual.includes(legKey(l)) && <span className="t-caption rounded-md border border-[var(--warn)] px-1.5 font-medium !text-[var(--warn-ink)]" title="Added or changed by you">Manual</span>}
               <input className="num ml-auto h-8 w-28 rounded-lg px-2.5 text-[13px]" placeholder="auto price" title="Manual price override (marks the result indicative)"

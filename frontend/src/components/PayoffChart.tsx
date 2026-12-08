@@ -17,6 +17,7 @@ interface Props {
   series: Series[];
   reference: number;                 // original reference spot (never changes on recentre)
   range?: [number, number] | null;   // user's expected range
+  sigma?: number | null;             // one standard move in index points (from implied vol): draws 1σ / 2σ bands
   breakevens?: number[];
   marker?: number | null;            // slider position (NIFTY level)
   domain?: [number, number];         // visible x window (zoom)
@@ -54,7 +55,7 @@ function withCrossings(x: number[], y: number[]) {
   return { X, Y };
 }
 
-export default function PayoffChart({ series, reference, range, breakevens = [], marker, domain, onPick, height = 340, label = "Payoff chart" }: Props) {
+export default function PayoffChart({ series, reference, range, sigma, breakevens = [], marker, domain, onPick, height = 340, label = "Payoff chart" }: Props) {
   const wrap = useRef<HTMLDivElement>(null);
   const [w, setW] = useState(800);
   const [hover, setHover] = useState<number | null>(null);
@@ -145,6 +146,18 @@ export default function PayoffChart({ series, reference, range, breakevens = [],
             <text x={sx(v)} y={M.t + ih + 40} textAnchor="middle" fontSize="12" fill="var(--ink-2)" opacity={0.75} className="num">{pct((v / reference - 1) * 100, 1)}</text>
           </g>
         ))}
+
+        {/* statistical bands from implied vol: darker = 1σ, lighter = 2σ */}
+        {sigma && sigma > 0 && [2, 1].map((n) => {
+          const lo = Math.max(reference - n * sigma, x0), hi = Math.min(reference + n * sigma, x1);
+          return hi > lo ? (
+            <g key={`sg${n}`}>
+              <rect x={sx(lo)} width={sx(hi) - sx(lo)} y={M.t} height={ih} fill="var(--series-1, #3b82f6)" opacity={n === 1 ? 0.09 : 0.05} />
+              {reference + n * sigma <= x1 && <text x={sx(reference + n * sigma) - 4} y={M.t + ih - 6} textAnchor="end" fontSize="11" fill="var(--ink-2)">{n}σ</text>}
+              {reference - n * sigma >= x0 && <text x={sx(reference - n * sigma) + 4} y={M.t + ih - 6} fontSize="11" fill="var(--ink-2)">{n}σ</text>}
+            </g>
+          ) : null;
+        })}
 
         {/* user's expected range */}
         {range && (
