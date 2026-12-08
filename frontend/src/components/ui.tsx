@@ -90,7 +90,7 @@ export function Pill({ children, tone = "neutral", title }: { children: ReactNod
 export function Field({ label, hint, children, className = "" }: { label: string; hint?: string; children: ReactNode; className?: string }) {
   return (
     <label className={`flex flex-col gap-1 ${className}`}>
-      <span className="text-[12px] font-medium text-[var(--ink-2)]">{label}</span>
+      <span className="text-[13.5px] font-semibold text-[var(--ink)]">{label}</span>
       {children}
       {hint && <span className="text-[12px] text-[var(--ink-3)]">{hint}</span>}
     </label>

@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { ChartLineUp, Coins, ListChecks, Percent, Scales, Skull, TrendUp } from "@phosphor-icons/react";
+import { CheckCircle, ChartLineUp, Coins, Database, ShieldCheck as PhShield, Target, Warning, WarningCircle, Info, ListChecks, Percent, Scales, Skull, TrendUp } from "@phosphor-icons/react";
 import { toneStyle, type Tone } from "./RangeInput";
 import { Copy, Download, Pencil, Save, ShieldCheck, Star, TriangleAlert } from "lucide-react";
 import { useApp } from "../../App";
@@ -21,10 +21,34 @@ const good = "text-[var(--good-ink)]";
 const bad = "text-[var(--bad-ink)]";
 
 /** Quiet outlined 8px tag: status, never a coloured pill. Only risk tones tint the text. */
-function Tag({ children, tone, title }: { children: ReactNode; tone?: "bad" | "warn"; title?: string }) {
+function Tag({ children, tone, title, icon }: { children: ReactNode; tone?: "bad" | "warn" | "good"; title?: string; icon?: ReactNode }) {
   return (
-    <span title={title} className={cn("t-caption inline-flex items-center gap-1 rounded-lg border border-[var(--line)] px-2 py-0.5 font-medium",
-      tone === "bad" ? "border-[var(--bad)] !text-[var(--bad-ink)]" : tone === "warn" ? "!text-[var(--warn-ink)]" : "!text-[var(--ink)]")}>{children}</span>
+    <span title={title} className={cn("inline-flex h-7 items-center gap-1.5 rounded-full border px-2.5 text-[12.5px] font-medium",
+      tone === "bad" ? "border-[color-mix(in_srgb,var(--bad)_35%,var(--line))] bg-[var(--bad-soft)] text-[var(--bad-ink)]"
+        : tone === "warn" ? "border-[color-mix(in_srgb,var(--warn)_35%,var(--line))] bg-[var(--warn-soft,var(--sunken))] text-[var(--warn-ink)]"
+        : tone === "good" ? "border-[color-mix(in_srgb,var(--good)_35%,var(--line))] bg-[var(--good-soft)] text-[var(--good-ink)]"
+        : "border-[var(--line)] bg-[var(--sunken)] text-[var(--ink)]")}>{icon}{children}</span>
+  );
+}
+
+/** The plain-English summary, one sentence per row with a status icon, instead of a wall of text. */
+function SummaryList({ text }: { text: string }) {
+  const parts = text.split(/(?<=\.)\s+(?=[A-Z])/).map((x) => x.trim()).filter(Boolean);
+  return (
+    <ul className="card grid overflow-hidden p-0 md:grid-cols-2 xl:grid-cols-4">
+      {parts.map((t, i) => {
+        const gain = /^Makes|^Profit|^Earns/i.test(t), worst = /^Worst/i.test(t);
+        const tone = gain ? "good" : worst ? "bad" : "warn";
+        return (
+          <li key={i} className="relative flex items-start gap-3 bg-[var(--surface)] px-4 py-3.5 xl:[&:not(:first-child)]:before:absolute xl:[&:not(:first-child)]:before:left-0 xl:[&:not(:first-child)]:before:top-[22%] xl:[&:not(:first-child)]:before:h-[56%] xl:[&:not(:first-child)]:before:w-px xl:[&:not(:first-child)]:before:bg-[var(--line)]">
+            <span style={toneStyle(tone as Tone) as CSSProperties} className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--t)_14%,transparent)] text-[var(--t)]">
+              {gain ? <CheckCircle weight="fill" className="size-[18px]" /> : worst ? <WarningCircle weight="fill" className="size-[18px]" /> : <Warning weight="fill" className="size-[18px]" />}
+            </span>
+            <span className="num t-body leading-snug text-[var(--ink-2)]">{t}</span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -135,14 +159,14 @@ function StatStrip({ a }: { a: Analysis }) {
   const ok = a.min_profit_in_range >= 0;
   const loss = a.max_loss_unlimited || a.max_loss === null ? null : Math.abs(a.max_loss);
   const rr = a.reward_risk === null ? "—" : `1 : ${(1 / a.reward_risk).toFixed(2)}`;
-  const cell = "flex min-w-0 flex-col gap-1 px-4 py-4 sm:px-5 sm:py-5";
+  const cell = "relative flex min-w-0 flex-col gap-1 px-4 py-4 sm:px-5 sm:py-5 " + "sm:[&:not(:first-child)]:before:absolute sm:[&:not(:first-child)]:before:left-0 sm:[&:not(:first-child)]:before:top-[22%] sm:[&:not(:first-child)]:before:h-[56%] sm:[&:not(:first-child)]:before:w-px sm:[&:not(:first-child)]:before:bg-[var(--line)]";
   const lab = (icon: ReactNode, tone: Tone, text: string) => (
     <span className="t-label flex items-center gap-2">
       <span style={toneStyle(tone) as CSSProperties} className="grid size-6 place-items-center rounded-md bg-[color-mix(in_srgb,var(--t)_14%,transparent)] text-[var(--t)]">{icon}</span>{text}
     </span>
   );
   return (
-    <section className="card grid grid-cols-2 divide-x divide-[var(--line)] sm:grid-cols-4 [&>div:nth-child(n+3)]:max-sm:border-t [&>div:nth-child(n+3)]:max-sm:border-[var(--line)]" aria-label="Key figures">
+    <section className="card grid grid-cols-2 sm:grid-cols-4 [&>div:nth-child(n+3)]:max-sm:border-t [&>div:nth-child(n+3)]:max-sm:border-[var(--line)]" aria-label="Key figures">
       <div className={cell}>
         {lab(<TrendUp weight="fill" className="size-3.5" />, ok ? "good" : "bad", "Min profit in your range")}
         <span className={cn("font-display text-[30px] font-semibold leading-[40px] tracking-[-0.035em] sm:text-[40px] sm:leading-[44px]", ok ? good : bad)}>
@@ -162,8 +186,21 @@ function StatStrip({ a }: { a: Analysis }) {
       </div>
       <div className={cell}>
         {lab(<Scales weight="fill" className="size-3.5" />, "warn", "Breakevens")}
-        <span className="font-display text-[22px] font-semibold leading-[40px] tracking-[-0.03em] sm:text-[28px] sm:leading-[44px] num">{a.breakevens.length ? a.breakevens.map((b) => lvl(b.level)).join(" · ") : "None"}</span>
-        <span className="num t-caption">{a.breakevens.length ? a.breakevens.map((b) => pct(b.pct)).join(" · ") : "no loss region"}</span>
+        {a.breakevens.length ? (
+          <div className="flex flex-col gap-1 pt-1">
+            {a.breakevens.map((b, k) => (
+              <div key={k} className="flex items-baseline gap-3">
+                <span className="num font-display text-[22px] font-semibold leading-[30px] tracking-[-0.03em] sm:text-[26px] sm:leading-[34px]">{lvl(b.level)}</span>
+                <span className={cn("num text-[14px] font-semibold", b.pct < 0 ? bad : good)}>{pct(b.pct)}</span>
+              </div>
+            ))}
+          </div>
+        ) : (
+          <>
+            <span className="font-display text-[22px] font-semibold leading-[40px] sm:text-[28px] sm:leading-[44px]">None</span>
+            <span className="num t-caption">no loss region</span>
+          </>
+        )}
       </div>
     </section>
   );
@@ -189,7 +226,7 @@ function RiskReward({ a, capital }: { a: Analysis; capital: number | null | unde
         {low !== undefined && <Row k={`At ${lvl(a.range.low)} (range low)`} v={inr(low, { sign: true })} tone={tn(low)} />}
         {high !== undefined && <Row k={`At ${lvl(a.range.high)} (range high)`} v={inr(high, { sign: true })} tone={tn(high)} />}
         <Row k="Best in range" v={inr(a.max_profit_in_range, { sign: true })} tone={tn(a.max_profit_in_range)} />
-        <Row k="Delta · theta/day" v={`${a.greeks.delta_units} · ${inr(a.greeks.theta_per_day)}`} />
+        <Row k="Delta, theta/day" v={`${a.greeks.delta_units}, ${inr(a.greeks.theta_per_day)}`} />
       </dl>
     </section>
   );
@@ -237,13 +274,13 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
           </div>
         </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          {a.naked ? <Tag tone="bad">High risk, uncovered</Tag> : <Tag>Defined risk</Tag>}
-          {a.target !== null && (a.meets_target ? <Tag>Meets target</Tag> : <Tag tone="warn">Target not met</Tag>)}
+          {a.naked ? <Tag tone="bad" icon={<Warning weight="fill" className="size-3.5" />}>High risk, uncovered</Tag> : <Tag tone="good" icon={<PhShield weight="fill" className="size-3.5" />}>Defined risk</Tag>}
+          {a.target !== null && (a.meets_target ? <Tag tone="good" icon={<Target weight="fill" className="size-3.5" />}>Meets target</Tag> : <Tag tone="warn" icon={<Target weight="fill" className="size-3.5" />}>Target not met</Tag>)}
           <DataBadge status={a.data_status?.split("/")[0]} className="t-caption rounded-lg px-2 font-medium tracking-normal" />
-          {!a.executable && <Tag tone="warn" title={a.pricing_label}>Indicative</Tag>}
-          <span className="num t-small text-[var(--ink-2)]">{a.legs.length} legs · {a.expiries.join(", ")} · spot {lvl(a.reference_spot)}</span>
+          {!a.executable && <Tag tone="warn" title={a.pricing_label} icon={<Info weight="fill" className="size-3.5" />}>Indicative</Tag>}
+          <span className="num t-small inline-flex items-center gap-1.5 text-[var(--ink-2)]"><Database weight="fill" className="size-3.5 text-[var(--ink-3)]" />{a.legs.length} legs, {a.expiries.join(", ")}, spot {lvl(a.reference_spot)}</span>
         </div>
-        {a.summary && <p className="t-body max-w-4xl leading-relaxed text-[var(--ink-2)]">{a.summary}</p>}
+        {a.summary && <SummaryList text={a.summary} />}
       </header>
 
       <StatStrip a={a} />
@@ -257,7 +294,7 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
                 title={c.legs.map((l) => `${l.side === "BUY" ? "+" : "−"}${l.lots}×${l.strike}${l.right}`).join(" ")}
                 className={cn("num t-small h-8 whitespace-nowrap rounded-lg border px-3 font-medium transition-colors",
                   i === comboIdx ? "border-[var(--ink)] bg-[var(--surface-2)] text-[var(--ink)]" : "border-[var(--line)] text-[var(--ink-2)] hover:text-[var(--ink)]")}>
-                Combo {i + 1} · {inr(c.min_profit_in_range)}
+                Combo {i + 1}: {inr(c.min_profit_in_range)}
               </button>
             ))}
           </div>

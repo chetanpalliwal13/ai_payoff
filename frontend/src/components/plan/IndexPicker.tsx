@@ -45,7 +45,7 @@ export default function IndexPicker({ indices, quotes, value, onChange }: { indi
         const on = i.code === value, qq = q(i.code), look = indexLook(i.code);
         return (
           <button key={i.code} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} disabled={!i.available} style={toneStyle(look.tone)}
-            title={i.available ? `${i.name} · lot ${i.lot_size ?? "?"} · ${i.weekly ? "weekly" : "monthly"} expiry` : unavailableWhy(i)}
+            title={i.available ? `${i.name}, lot ${i.lot_size ?? "?"}, ${i.weekly ? "weekly" : "monthly"} expiry` : unavailableWhy(i)}
             onClick={() => onChange(i.code)}
             className={cn("relative flex min-w-0 items-center gap-2.5 rounded-[10px] border px-2.5 py-2 text-left shadow-[0_1px_2px_rgba(16,24,40,.06)] transition-all duration-150 hover:-translate-y-px hover:shadow-[0_6px_14px_-6px_rgba(16,24,40,.22)] active:scale-[0.98] focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-45",
               on ? "border-[var(--t)] bg-[color-mix(in_srgb,var(--t)_9%,var(--surface))] shadow-[0_0_0_1px_var(--t)]" : "border-[var(--line)] bg-[var(--surface)] hover:border-[color-mix(in_srgb,var(--t)_45%,var(--line))] hover:bg-[var(--hover)]")}>

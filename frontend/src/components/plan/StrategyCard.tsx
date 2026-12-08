@@ -91,7 +91,7 @@ export default function StrategyCard({ rank, featured, a, title, emptyReason, be
             <span className={cn("inline-flex items-center gap-1 font-medium", a.naked ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]")}>
               {a.naked ? <Warning weight="fill" className="size-3.5" /> : <ShieldCheck weight="fill" className="size-3.5" />}{a.naked ? "High risk" : "Defined risk"}
             </span>
-            <span className="num">{a.expiries.map(fmtDate).join(" · ")} · {a.legs.length} legs</span>
+            <span className="num">{a.expiries.map(fmtDate).join(", ")}, {a.legs.length} legs</span>
           </div>
         </div>
       </div>

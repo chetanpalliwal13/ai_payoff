@@ -153,20 +153,20 @@ export default function Plan() {
     <div className={`${wide} flex min-w-0 flex-col gap-6`}>
       <ViewBar expiries={chosen ?? expiries.slice(0, req.auto_expiries)} req={req} index={planIndex} lotSize={res?.lot_size} busy={busy} canRun={!!spot} onEdit={() => setEditing(true)} onRerun={run} />
       {err && <ErrorNote>{err}</ErrorNote>}
-      {res && (
+      {res && !busy && (
         <div className={`card flex flex-wrap items-center gap-3 px-4 py-3 ${res.found_qualifying ? "!border-[color-mix(in_srgb,var(--good)_35%,var(--line))] bg-[var(--good-soft)]" : "!border-[color-mix(in_srgb,var(--warn)_40%,var(--line))] bg-[var(--warn-soft,var(--sunken))]"}`}>
           <span className={`grid size-8 shrink-0 place-items-center rounded-lg ${res.found_qualifying ? "bg-[var(--good)] text-white" : "bg-[var(--warn)] text-white"}`}>
             {res.found_qualifying ? <CheckCircle weight="fill" className="size-5" /> : <WarningCircle weight="fill" className="size-5" />}
           </span>
           <b className="t-body min-w-0 flex-1 text-[var(--ink)]">{res.headline}</b>
           {res.data_status.map((d) => <DataBadge key={d} status={d} />)}
-          <span className="num t-caption inline-flex items-center gap-1"><Timer weight="fill" className="size-3.5" />{res.stats.candidates_validated} candidates in {res.stats.seconds}s · spot {lvl(res.reference_spot)}</span>
+          <span className="num t-caption inline-flex items-center gap-1"><Timer weight="fill" className="size-3.5" />{res.stats.candidates_validated} candidates in {res.stats.seconds}s, spot {lvl(res.reference_spot)}</span>
         </div>
       )}
-      <div className="flex flex-wrap items-center gap-3">
+      {!busy && <div className="flex flex-wrap items-center gap-3">
         <Seg value={view} onChange={setView} label="Result view" options={[{ value: "cards", label: "Cards" }, { value: "table", label: "Table" }]} />
         {bestRank !== null && <span className="t-caption inline-flex items-center gap-1"><Trophy weight="fill" className="size-3.5 text-[var(--good)]" /> Best on risk: #{bestRank}</span>}
-      </div>
+      </div>}
       {busy ? (
         <OptimizeProgress index={planIndex} onCancel={cancel} />
       ) : view === "cards" ? (

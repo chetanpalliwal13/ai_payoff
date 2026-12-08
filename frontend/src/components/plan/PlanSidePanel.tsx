@@ -79,7 +79,7 @@ export default function PlanSidePanel({ index, spot, feed, expiries, examples, d
 
       <div>
         <Button kind="primary" size="lg" loading={busy} onClick={onRun} disabled={!canRun || busy} className="!h-10 w-full !rounded-[6px]">
-          {busy ? "Searching…" : <>Find my 5 best strategies <Kbd>↵</Kbd></>}
+          {busy ? "Searching" : <>Find my 5 best strategies <Kbd>↵</Kbd></>}
         </Button>
         {!canRun && <p className="t-caption mt-2 !text-[var(--bad-ink)]">No {index} price yet. Check the connection.</p>}
       </div>

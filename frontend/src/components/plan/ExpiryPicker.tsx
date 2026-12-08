@@ -75,7 +75,7 @@ export default function ExpiryPicker({ expiries, chosen, setChosen, auto, setAut
                 {g.items.map((e) => {
                   const on = current.includes(e), m = isMonthly(e), d = new Date(e + "T00:00:00"), dte = Math.round(daysTo(e));
                   return (
-                    <button key={e} type="button" aria-pressed={on} onClick={() => toggle(e)} title={`${label(e)} · ${m ? "monthly" : "weekly"} expiry · ${dte} day${dte === 1 ? "" : "s"} left`}
+                    <button key={e} type="button" aria-pressed={on} onClick={() => toggle(e)} title={`${label(e)}, ${m ? "monthly" : "weekly"} expiry, ${dte} day${dte === 1 ? "" : "s"} left`}
                       className={cn("relative flex w-[3.75rem] snap-start flex-col items-center rounded-lg px-1 pb-1.5 pt-1.5 transition-all focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--ink)] active:scale-[0.97]",
                         on ? "bg-[var(--accent-soft)] shadow-[0_0_0_1.5px_var(--accent)]" : "bg-[var(--surface-2)] hover:bg-[color-mix(in_srgb,var(--surface-2)_70%,var(--line))]")}>
                       {on && <span aria-hidden className="absolute -right-1 -top-1 grid size-3.5 place-items-center rounded-full bg-[var(--accent)] text-[var(--accent-ink)]"><Check className="size-2.5" strokeWidth={3.5} /></span>}

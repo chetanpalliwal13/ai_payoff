@@ -30,7 +30,7 @@ export default function ViewBar({ req, index, lotSize, busy, canRun, onEdit, onR
         {expiries && expiries.length > 0 && <Chip tone="cyan" icon={<CalendarCheck weight="fill" className={ic} />}>{expiries.length} expir{expiries.length > 1 ? "ies" : "y"}</Chip>}
         <Chip tone="good" icon={<Coins weight="fill" className={ic} />}>Min profit {inr(req.target_profit)}</Chip>
         <Chip tone="violet" icon={<Wallet weight="fill" className={ic} />}>{req.capital ? `Capital ${inr(req.capital)}` : "No capital limit"}</Chip>
-        <Chip tone="warn" icon={<Stack weight="fill" className={ic} />}>{lotSize ? `Lot ${lotSize} · ` : ""}{req.max_lots_per_strike} lots · {req.max_legs} legs</Chip>
+        <Chip tone="warn" icon={<Stack weight="fill" className={ic} />}>{lotSize ? `Lot ${lotSize}, ` : ""}{req.max_lots_per_strike} lots, {req.max_legs} legs</Chip>
         {req.defined_risk_only && <Chip tone="teal" icon={<ShieldCheck weight="fill" className={ic} />}>Defined risk</Chip>}
       </div>
       <div className="flex shrink-0 gap-2">

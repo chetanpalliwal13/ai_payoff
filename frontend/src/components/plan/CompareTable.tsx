@@ -21,14 +21,15 @@ const val = (r: CompareRow, k: SortKey): number => {
 };
 
 function Th({ k, children, right, cur, dir, onSort }: { k?: SortKey; children: string; right?: boolean; cur: SortKey; dir: 1 | -1; onSort: (k: SortKey) => void }) {
+  const body = children;
   return (
     <th scope="col" aria-sort={k && k === cur ? (dir === 1 ? "ascending" : "descending") : undefined}
-      className={right ? "text-right" : undefined}>
+      className={`!border-b-2 !border-[var(--line)] !bg-[linear-gradient(180deg,var(--sunken),color-mix(in_srgb,var(--sunken)_55%,var(--surface)))] !py-3.5 !text-[13.5px] !font-semibold !tracking-[0.01em] !text-[var(--ink)] first:rounded-tl-[9px] last:rounded-tr-[9px] ${right ? "text-right" : ""}`}>
       {k ? (
-        <button onClick={() => onSort(k)} className={`inline-flex items-center gap-1 transition-colors hover:text-[var(--ink)] ${right ? "flex-row-reverse" : ""} ${k === cur ? "font-semibold text-[var(--ink)]" : ""}`}>
-          {children}<span aria-hidden className="w-2 text-[11px]">{k === cur ? (dir === 1 ? "▲" : "▼") : ""}</span>
+        <button onClick={() => onSort(k)} className={`inline-flex items-center gap-1.5 rounded-md transition-colors hover:text-[var(--ink)] ${k === cur ? "text-[var(--ink)]" : ""}`}>
+          {body}<span aria-hidden className={`text-[10px] ${k === cur ? "text-[var(--accent)]" : "text-[var(--ink-3)] opacity-60"}`}>{k === cur ? (dir === 1 ? "▲" : "▼") : "⇅"}</span>
         </button>
-      ) : children}
+      ) : body}
     </th>
   );
 }
@@ -51,7 +52,7 @@ export default function CompareTable({ rows, selected, bestRank, onSelect, flat 
   };
   const th = { cur: key, dir, onSort: sortBy };
   return (
-    <div className={flat ? "max-h-[32rem] overflow-auto" : "card max-h-[32rem] overflow-auto p-2"}>
+    <div className={flat ? "max-h-[32rem] overflow-auto" : "card max-h-[32rem] overflow-auto"}>
       <table className="tbl min-w-[960px]">
         <thead>
           <tr>
@@ -85,7 +86,7 @@ export default function CompareTable({ rows, selected, bestRank, onSelect, flat 
                 </td>
                 <td className="text-right font-medium text-[var(--good-ink)]">{a.max_profit_unlimited ? "Unlimited" : inr(a.max_profit)}</td>
                 <td className="text-right font-medium text-[var(--bad-ink)]">{a.max_loss_unlimited ? "Unlimited" : inr(a.max_loss)}</td>
-                <td className="text-[var(--ink-2)]">{a.breakevens.length ? a.breakevens.map((b) => `${lvl(b.level)} (${pct(b.pct)})`).join(" · ") : "none"}</td>
+                <td>{a.breakevens.length ? <div className="flex flex-col gap-0.5">{a.breakevens.map((b, j) => <div key={j} className="flex items-baseline gap-2"><span className="font-medium">{lvl(b.level)}</span><span className={`text-xs ${b.pct < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{pct(b.pct)}</span></div>)}</div> : <span className="text-[var(--ink-3)]">none</span>}</td>
                 <td className="text-right">{inr(Math.abs(a.net_premium))} <span className="t-caption">{a.net_premium >= 0 ? "cr" : "dr"}</span></td>
                 <td className="text-right">{inr(a.margin.estimate)}</td>
                 <td className="text-right font-medium">{a.return_on_margin === null ? "—" : `${(a.return_on_margin * 100).toFixed(1)}%`}</td>

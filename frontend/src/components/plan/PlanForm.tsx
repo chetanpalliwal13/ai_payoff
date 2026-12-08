@@ -80,7 +80,7 @@ function Field({ label, hint, tip, presets, children }: { label: string; hint?: 
   return (
     <div className="flex min-w-0 flex-col gap-1.5" title={hint}>
       <label className="flex flex-col gap-1.5">
-        <span className="flex items-center gap-1 text-[12px] font-medium text-[var(--ink-2)]">
+        <span className="flex items-center gap-1 text-[13.5px] font-semibold text-[var(--ink)]">
           {label}
           {tip && <span title={tip} aria-label={tip} tabIndex={0} className="inline-flex cursor-help text-[var(--ink-2)] hover:text-[var(--ink)]"><Info className="size-3.5" weight="bold" /></span>}
         </span>
@@ -172,17 +172,17 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
   const step = info?.strike_step ?? 50;
   return (
     <div className="@container" onKeyDown={(e) => { if (e.key === "Enter" && (e.target as HTMLElement).tagName === "INPUT" && !busy && spot) onRun(); }}>
-      <Section icon={<ChartLineUp weight="fill" />} tone="accent" open={open.market} onToggle={() => flip("market")} next={{ label: "Next: your view", go: () => move("market", "view") }} summary={`${underlying} · ${chosen?.length ?? req.auto_expiries} expir${(chosen?.length ?? req.auto_expiries) === 1 ? "y" : "ies"}`} done={!!underlying && (chosen ? chosen.length > 0 : expiries.length > 0)} title="Market" aside={info?.lot_size ? `Lot size ${req.lot_size ?? info.lot_size}` : undefined}>
+      <Section icon={<ChartLineUp weight="fill" />} tone="accent" open={open.market} onToggle={() => flip("market")} next={{ label: "Next: your view", go: () => move("market", "view") }} summary={`${underlying}, ${chosen?.length ?? req.auto_expiries} expir${(chosen?.length ?? req.auto_expiries) === 1 ? "y" : "ies"}`} done={!!underlying && (chosen ? chosen.length > 0 : expiries.length > 0)} title="Market" aside={info?.lot_size ? `Lot size ${req.lot_size ?? info.lot_size}` : undefined}>
         <IndexPicker indices={indices} quotes={quotes} value={underlying} onChange={(c) => { setUnderlying(c); reveal("view"); }} />
         <div className="flex flex-col gap-2">
-          <span className="text-[12px] font-medium text-[var(--ink-2)]">Expiries to search</span>
+          <span className="text-[13.5px] font-semibold text-[var(--ink)]">Expiries to search</span>
           <ExpiryPicker expiries={expiries} chosen={chosen} setChosen={(c) => { setChosen(c); reveal("view"); }} auto={req.auto_expiries} setAuto={(n) => { set("auto_expiries", n); reveal("view"); }} />
         </div>
       </Section>
 
       <Section icon={<Crosshair weight="fill" />} tone="violet" open={open.view} onToggle={() => flip("view")} next={{ label: "Next: goal and limits", go: () => move("view", "goal") }} summary={`${sgn(req.down_pct)}% to ${sgn(req.up_pct)}%`} done={req.down_pct < 0 && req.up_pct > 0} title="Your view" aside={`Where will ${underlying} be at expiry?`}>
         <div className="flex flex-col gap-2">
-        <span className="text-[12px] font-medium text-[var(--ink-2)]">Risk profile</span>
+        <span className="text-[13.5px] font-semibold text-[var(--ink)]">Risk profile</span>
         <div>
         <CardSeg flat label="Risk profile" value={profile} onChange={(p) => { applyProfile(p); reveal("goal"); }} options={[
           { value: "conservative", tone: "good" as Tone, label: "Conservative", hint: "Defined risk", title: "Wider range, defined risk only", icon: <ShieldCheck weight="fill" /> },
@@ -193,7 +193,7 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
         </div>
         </div>
         <div className="flex flex-col gap-2">
-        <span className="text-[12px] font-medium text-[var(--ink-2)]">Where do you expect the index to go?</span>
+        <span className="text-[13.5px] font-semibold text-[var(--ink)]">Where do you expect the index to go?</span>
         <div>
         <CardSeg flat label="Quick views" value={QUICK_VIEWS.find((v) => req.down_pct === v.down && req.up_pct === v.up)?.label ?? null}
           onChange={(l) => { const v = QUICK_VIEWS.find((x) => x.label === l)!; set("down_pct", v.down); set("up_pct", v.up); setProfile("custom"); reveal("goal"); }}
@@ -208,7 +208,7 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
         <p className="t-caption">{histNote}</p>
       </Section>
 
-      <Section icon={<Flag weight="fill" />} tone="good" last open={open.goal} onToggle={() => flip("goal")} summary={`₹${req.target_profit.toLocaleString("en-IN")} min profit · ${req.capital ? lakh(req.capital) : "no cap"}`} done={req.target_profit > 0 && !!req.capital} title="Goal and limits">
+      <Section icon={<Flag weight="fill" />} tone="good" last open={open.goal} onToggle={() => flip("goal")} summary={`₹${req.target_profit.toLocaleString("en-IN")} min profit, ${req.capital ? lakh(req.capital) : "no cap"}`} done={req.target_profit > 0 && !!req.capital} title="Goal and limits">
         <div className={FIELDS}>
           <Field label="Min profit in range" hint="Least you make at any index level in your range, after all costs."><NumberInput className={CONTROL} value={req.target_profit} step={1000} prefix="₹" onChange={(v) => set("target_profit", v ?? 0)} /></Field>
           <Field label="Capital" hint="Strategies needing more margin are skipped." presets={<Presets values={CAPITAL_PRESETS} current={req.capital} fmt={lakh} onPick={(v) => set("capital", v)} />}><NumberInput className={CONTROL} value={req.capital} step={50000} prefix="₹" allowEmpty onChange={(v) => set("capital", v)} /></Field>
@@ -242,7 +242,7 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
 
       {!hideRun && <div>
         <Button kind="primary" size="lg" loading={busy} onClick={onRun} disabled={!spot} className="!h-10 w-full !rounded-[6px]">
-          {busy ? "Searching…" : <>Find my 5 best strategies <Kbd>↵</Kbd></>}
+          {busy ? "Searching" : <>Find my 5 best strategies <Kbd>↵</Kbd></>}
         </Button>
         {!spot && <p className="t-caption mt-2 !text-[var(--bad-ink)]">No {underlying} price yet. Check the connection.</p>}
       </div>}

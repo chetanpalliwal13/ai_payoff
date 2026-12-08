@@ -109,7 +109,7 @@ export default function RangeInput({ downPct, upPct, spot, step, onChange, child
   return (
     <div className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-[13px] font-medium">Range at expiry</span>
+        <span className="text-[13.5px] font-semibold text-[var(--ink)]">Range at expiry</span>
         <div className="flex items-center gap-2">
           {!usable && <span className="t-caption">Points and levels need a live price</span>}
           <Seg label="Range unit" value={m} onChange={setMode} options={[
