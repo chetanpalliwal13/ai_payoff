@@ -124,6 +124,23 @@ export default function PayoffChart({ series, reference, range, sigma, breakeven
   const hoverY = hover !== null ? interp(primary.x, primary.y, hover) : null;
   const markerY = marker != null ? interp(primary.x, primary.y, marker) : null;
   const inView = (x: number) => x >= x0 && x <= x1;
+  // Highest and lowest P&L visible on the main curve: drawn as labelled guide lines.
+  const extremes = useMemo(() => {
+    const pts = clip(primary);
+    const ys = pts.map((p) => p[1]);
+    return { hi: Math.max(...ys), lo: Math.min(...ys) };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [primary, x0, x1]);
+  // A flat top (or bottom) means the P&L is capped there; a sloped end means it keeps growing.
+  const guide = (v: number, kind: "max" | "min") => {
+    const flat = Math.abs(v) > 1 && (kind === "max" ? v > 0 : v < 0);
+    return flat && sy(v) > M.t + 2 && sy(v) < M.t + ih - 2;
+  };
+  const edgePnl = range ? ([range[0], range[1]] as const).filter(inView).map((x) => ({ x, y: interp(primary.x, primary.y, x) })) : [];
+  const pointerX = (clientX: number, svg: SVGSVGElement) => {
+    const x = inv(clientX - svg.getBoundingClientRect().left);
+    setHover(x >= x0 && x <= x1 ? x : null);
+  };
 
   return (
     <div ref={wrap} className="relative w-full select-none">
@@ -135,6 +152,8 @@ export default function PayoffChart({ series, reference, range, sigma, breakeven
           setHover(x >= x0 && x <= x1 ? x : null);
         }}
         onMouseLeave={() => setHover(null)}
+        onTouchStart={(e) => pointerX(e.touches[0].clientX, e.currentTarget as SVGSVGElement)}
+        onTouchMove={(e) => pointerX(e.touches[0].clientX, e.currentTarget as SVGSVGElement)}
         onClick={() => hover !== null && onPick?.(hover)}
         className={onPick ? "cursor-crosshair" : ""}
       >
@@ -173,8 +192,28 @@ export default function PayoffChart({ series, reference, range, sigma, breakeven
         )}
 
         {/* profit & loss zones: low-opacity fills, labelled (never colour alone) */}
-        <path d={zones.pos} fill="var(--good)" opacity={0.12} />
-        <path d={zones.neg} fill="var(--bad)" opacity={0.12} />
+        <defs>
+          <linearGradient id={`${cid}-gp`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={sy(0)} y2={sy(extremes.hi > 0 ? extremes.hi : 1)}>
+            <stop offset="0" stopColor="var(--good)" stopOpacity={0.04} /><stop offset="1" stopColor="var(--good)" stopOpacity={0.3} />
+          </linearGradient>
+          <linearGradient id={`${cid}-gn`} gradientUnits="userSpaceOnUse" x1="0" x2="0" y1={sy(0)} y2={sy(extremes.lo < 0 ? extremes.lo : -1)}>
+            <stop offset="0" stopColor="var(--bad)" stopOpacity={0.04} /><stop offset="1" stopColor="var(--bad)" stopOpacity={0.3} />
+          </linearGradient>
+        </defs>
+        <path d={zones.pos} fill={`url(#${cid}-gp)`} />
+        <path d={zones.neg} fill={`url(#${cid}-gn)`} />
+        {guide(extremes.hi, "max") && (
+          <g>
+            <line x1={M.l} x2={w - M.r} y1={sy(extremes.hi)} y2={sy(extremes.hi)} stroke="var(--good)" strokeDasharray="5 4" opacity={0.7} />
+            <text x={M.l + 6} y={sy(extremes.hi) - 6} fontSize="11.5" fontWeight={600} fill="var(--good-ink)" className="num" stroke="var(--surface)" strokeWidth={3} paintOrder="stroke">Best in view {inr(extremes.hi, { sign: true })}</text>
+          </g>
+        )}
+        {guide(extremes.lo, "min") && (
+          <g>
+            <line x1={M.l} x2={w - M.r} y1={sy(extremes.lo)} y2={sy(extremes.lo)} stroke="var(--bad)" strokeDasharray="5 4" opacity={0.7} />
+            <text x={M.l + 6} y={sy(extremes.lo) + 15} fontSize="11.5" fontWeight={600} fill="var(--bad-ink)" className="num" stroke="var(--surface)" strokeWidth={3} paintOrder="stroke">Worst in view {inr(extremes.lo)}</text>
+          </g>
+        )}
         <text x={w - M.r - 6} y={M.t + 15} textAnchor="end" fontSize="12" fill="var(--good-ink)">▲ Profit</text>
         <text x={w - M.r - 6} y={M.t + ih - 6} textAnchor="end" fontSize="12" fill="var(--bad-ink)">▼ Loss</text>
 
@@ -216,11 +255,23 @@ export default function PayoffChart({ series, reference, range, sigma, breakeven
           </g>
         ))}
 
+        {/* P&L at the two edges of your range */}
+        {edgePnl.map((e, k) => (
+          <g key={`re${k}`} pointerEvents="none">
+            <circle cx={sx(e.x)} cy={sy(e.y)} r={3.5} fill="var(--surface)" stroke="var(--accent)" strokeWidth={1.5} />
+            <text x={sx(e.x) + (k === 0 ? -7 : 7)} y={sy(e.y) + (e.y >= 0 ? -8 : 15)} textAnchor={k === 0 ? "end" : "start"} fontSize="11" fontWeight={600} fill={e.y >= 0 ? "var(--good-ink)" : "var(--bad-ink)"} className="num" stroke="var(--surface)" strokeWidth={3} paintOrder="stroke">{inr(e.y, { sign: true })}</text>
+          </g>
+        ))}
+
         {/* slider marker */}
         {marker != null && inView(marker) && markerY !== null && (
           <g>
             <line x1={sx(marker)} x2={sx(marker)} y1={M.t} y2={M.t + ih} stroke="var(--accent)" strokeWidth={1.5} />
             <circle cx={sx(marker)} cy={sy(markerY)} r={5} fill="var(--accent)" stroke="var(--surface)" strokeWidth={2} />
+            <g transform={`translate(${Math.min(Math.max(sx(marker), M.l + 56), w - M.r - 56)},${M.t + 22})`} pointerEvents="none">
+              <rect x={-52} y={-1} width={104} height={17} rx={4} fill="var(--accent)" />
+              <text y={11.5} textAnchor="middle" fontSize="11" fontWeight={600} fill="#fff" className="num">{lvl(marker)} · {inr(markerY, { sign: true })}</text>
+            </g>
           </g>
         )}
 

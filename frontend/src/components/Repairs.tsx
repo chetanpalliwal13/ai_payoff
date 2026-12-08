@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { AnimatePresence, motion } from "framer-motion";
+import { ChevronDown } from "lucide-react";
 import type { Analysis, RepairLeg, RepairSuggestion } from "../api";
 import { inr } from "../lib/format";
 import { Button } from "./ui";
@@ -30,51 +32,100 @@ export function sortRepairIds(a: Analysis, keyName: string, ids: string[]): stri
 
 const fmtM = (v: number | null, unl: boolean) => (unl ? "Unlimited" : v === null ? "—" : inr(v, { sign: true }));
 
+/** Best fix for one stress level: how many there are and what the level becomes with the best one. */
+export function bestRepair(a: Analysis, keyName: string, ids: string[] | undefined): { n: number; after: number | null } {
+  const r = a.repairs;
+  const sorted = r && ids ? sortRepairIds(a, keyName, ids) : [];
+  if (!r || sorted.length === 0) return { n: 0, after: null };
+  return { n: sorted.length, after: measure(r.pool[sorted[0]], a, keyName).after };
+}
+
+function Metric({ label, children, tone }: { label: string; children: ReactNode; tone?: "good" | "bad" }) {
+  return (
+    <div className={`rounded-md px-3 py-2 ${tone === "good" ? "bg-[var(--good-soft)]" : tone === "bad" ? "bg-[var(--bad-soft)]" : "bg-[var(--sunken)]"}`}>
+      <div className="text-[12px] font-medium text-[var(--ink-2)]">{label}</div>
+      <div className="num mt-0.5 text-[14px] font-semibold leading-tight">{children}</div>
+    </div>
+  );
+}
+
+/** One expandable card per fix: result, cost and range impact always visible; legs and the Map button inside. */
 export function RepairList({ a, keyName, ids, onMap, heading }: {
   a: Analysis; keyName: string; ids: string[]; onMap?: (add: RepairLeg[], title?: string) => void; heading: ReactNode;
 }) {
   const r = a.repairs;
-  const [pick, setPick] = useState<string | null>(null);
+  const [open, setOpen] = useState<string | null>(null);
   if (!r) return null;
   const shown = sortRepairIds(a, keyName, ids).map((i) => r.pool[i]);
+  const openId = open ?? shown[0]?.id ?? null;
+  const measureLabel = keyName === "max" ? "Max loss" : "Result at this level";
   return (
-    <div className="flex flex-col gap-2">
+    <div className="flex flex-col gap-3">
       <div className="t-body font-semibold">{heading}</div>
       {shown.length === 0 ? (
         <p className="t-body text-[var(--ink-2)]">
-          No extra option(s) reduce this loss without pulling your range profit below {inr(r.floor)}. Best option: close or roll the position before NIFTY gets there.
+          No extra option(s) reduce this loss without pulling your range profit below {inr(r.floor)}. Best option: close or roll the position before {a.underlying ?? "NIFTY"} gets there.
         </p>
       ) : (
-        <ol className="flex flex-col divide-y divide-[var(--line)] border-y border-[var(--line)]">
+        <ol className="flex flex-col gap-2.5">
           {shown.map((s, i) => {
             const m = measure(s, a, keyName);
             const good = m.after !== null && m.after >= 0;
-            const open = pick === s.id;
+            const isOpen = openId === s.id;
+            const rangeBefore = r.before.min_profit_in_range, rangeAfter = s.after.min_profit_in_range;
             return (
-              <li key={s.id} className={`py-3 ${open ? "bg-[var(--surface-2)] px-3" : ""}`}>
-                <button className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 text-left" onClick={() => setPick(open ? null : s.id)}>
-                  <span className="t-caption rounded-lg border border-[var(--line)] px-1.5 py-0.5 font-medium !text-[var(--ink)]">Sug{i + 1}</span>
-                  {i === 0 && <span className="t-caption rounded-lg border border-[var(--good)] px-1.5 py-0.5 font-medium !text-[var(--good-ink)]">Best</span>}
-                  <span className="t-body font-medium">{s.title}</span>
-                  <span className={`num ml-auto font-semibold ${good ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>
-                    {m.unlimitedAfter ? "Unlimited" : `${good ? "profit" : "loss"} ${m.after !== null ? inr(m.after, { sign: true }) : "—"}`}
+              <li key={s.id} className={`overflow-hidden rounded-[10px] border bg-[var(--surface)] transition-colors ${isOpen ? "border-[var(--accent)]" : "border-[var(--line)] hover:border-[var(--ink-3)]"}`}>
+                <button onClick={() => setOpen(isOpen ? "" : s.id)} aria-expanded={isOpen} className="flex w-full items-center gap-3 px-3.5 py-3 text-left">
+                  <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[var(--surface-2)] text-[12px] font-bold">{i + 1}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-center gap-2">
+                      <span className="text-[14.5px] font-semibold">{s.title}</span>
+                      {i === 0 && <span className="inline-flex h-5 items-center rounded-md bg-[var(--good-fill)] px-1.5 text-[11px] font-semibold text-[var(--good-ink)]">Best</span>}
+                    </span>
+                    <span className="num mt-0.5 block text-[12.5px] text-[var(--ink-2)]">{s.add_legs.length} leg{s.add_legs.length > 1 ? "s" : ""} · {s.premium >= 0 ? "pay" : "receive"} {inr(Math.abs(s.premium))}</span>
                   </span>
+                  <span className="shrink-0 text-right">
+                    <span className="block text-[11.5px] text-[var(--ink-2)]">{good ? "Becomes profit" : "Loss reduced to"}</span>
+                    <span className={`num text-[16px] font-semibold ${good ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>{m.unlimitedAfter ? "Unlimited" : fmtM(m.after, false)}</span>
+                  </span>
+                  <ChevronDown aria-hidden className={`size-4 shrink-0 text-[var(--ink-2)] transition-transform ${isOpen ? "rotate-180" : ""}`} />
                 </button>
-                <div className="num t-small mt-1 text-[var(--ink-2)]">
-                  {fmtM(m.before, m.unlimitedBefore)} → <b className={good ? "text-[var(--good-ink)]" : "text-[var(--ink)]"}>{fmtM(m.after, m.unlimitedAfter)}</b>
-                  {" · "}{s.premium >= 0 ? "pay" : "receive"} {inr(Math.abs(s.premium))} premium · min profit in range stays {inr(s.after.min_profit_in_range)}
-                </div>
-                {open && (
-                  <div className="mt-3 t-small flex flex-col gap-2 border-t border-[var(--line)] pt-3">
-                    <ul className="list-disc pl-5">
-                      {s.add_legs.map((l, k) => (
-                        <li key={k}>{l.lots > 0 ? "BUY" : "SELL"} {Math.abs(l.lots)} lot{Math.abs(l.lots) > 1 ? "s" : ""} {l.strike} {l.right}E @ ₹{l.price.toFixed(2)}</li>
-                      ))}
-                    </ul>
-                    <div className="t-caption">Price: {s.pricing}. Re-checked with the payoff engine.</div>
-                    {onMap && <div><Button kind="primary" onClick={() => onMap(s.add_legs, s.title)}>Map it → open all legs in builder</Button></div>}
-                  </div>
-                )}
+                <AnimatePresence initial={false}>
+                  {isOpen && (
+                    <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: "auto", opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="overflow-hidden">
+                      <div className="flex flex-col gap-3 border-t border-[var(--line)] p-3.5">
+                        <div className="grid gap-2 sm:grid-cols-3">
+                          <Metric label={measureLabel} tone={good ? "good" : "bad"}>
+                            <span className="font-normal text-[var(--ink-2)] line-through">{fmtM(m.before, m.unlimitedBefore)}</span> → <span className={good ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}>{fmtM(m.after, m.unlimitedAfter)}</span>
+                          </Metric>
+                          <Metric label={s.premium >= 0 ? "Premium to pay" : "Premium received"}>{inr(Math.abs(s.premium))}</Metric>
+                          <Metric label="Min profit in your range" tone={rangeAfter >= rangeBefore ? "good" : undefined}>
+                            <span className="font-normal text-[var(--ink-2)]">{inr(rangeBefore)}</span> → {inr(rangeAfter)}
+                          </Metric>
+                        </div>
+                        <div className="tbl-wrap is-flat overflow-hidden rounded-md border border-[var(--line)]">
+                          <table className="tbl is-num">
+                            <thead><tr><th>Action</th><th>Contract</th><th className="text-right">Lots</th><th className="text-right">Price</th></tr></thead>
+                            <tbody>
+                              {s.add_legs.map((l, k) => (
+                                <tr key={k}>
+                                  <td><span className={`inline-flex h-6 min-w-[48px] items-center justify-center rounded px-2 text-[12px] font-bold text-white ${l.lots > 0 ? "bg-[var(--accent)]" : "bg-[var(--bad)]"}`}>{l.lots > 0 ? "BUY" : "SELL"}</span></td>
+                                  <td className="font-medium">{a.underlying ?? "NIFTY"} {l.strike} {l.right}E <span className="ml-1 font-normal text-[var(--ink-2)]">{l.expiry}</span></td>
+                                  <td className="text-right">{Math.abs(l.lots)}</td>
+                                  <td className="text-right">₹{l.price.toFixed(2)}</td>
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        </div>
+                        <div className="flex flex-wrap items-center justify-between gap-2">
+                          <span className="t-caption">Price: {s.pricing}. Re-checked with the payoff engine.</span>
+                          {onMap && <Button kind="primary" size="sm" onClick={() => onMap(s.add_legs, s.title)}>Open all legs in builder</Button>}
+                        </div>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </li>
             );
           })}
