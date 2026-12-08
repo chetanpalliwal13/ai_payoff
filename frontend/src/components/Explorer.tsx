@@ -43,6 +43,7 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
   const [err, setErr] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [typed, setTyped] = useState("");
+  const [view, setView] = useState<"payoff" | "table">("payoff");
 
   const legsKey = JSON.stringify(legs);
   const firstExpiry = useMemo(() => legs.map((l) => l.expiry).sort()[0], [legsKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -171,6 +172,20 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
       </div>
       )}
 
+      {/* chart views, like a trading terminal: Payoff chart or the same numbers as a P&L table */}
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div role="tablist" aria-label="Chart view" className="flex gap-1 rounded-xl bg-[var(--surface-2)] p-1">
+          {([["payoff", "Payoff"], ["table", "P&L table"]] as const).map(([v, l]) => (
+            <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
+              className={`h-8 rounded-lg px-3.5 text-[13px] font-medium transition-all ${view === v ? "bg-[var(--surface)] text-[var(--ink)] shadow-[0_0_0_1px_var(--line),0_1px_3px_rgba(16,24,40,.12)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>{l}</button>
+          ))}
+        </div>
+        <span className="num inline-flex h-8 items-center gap-2 rounded-full bg-[var(--surface-2)] px-3.5 text-[13px] shadow-[0_0_0_1px_var(--line)]">
+          <span className="text-[var(--ink-2)]">Spot</span><b>{lvl(reference)}</b>
+          {Math.abs(fromRef) > 0.004 && <><span className="text-[var(--ink-2)]">→ target</span><b className="text-[var(--warn-ink)]">{lvl(level)}</b><span className="text-[var(--ink-2)]">({pct(fromRef)})</span></>}
+        </span>
+      </div>
+
       {/* chart toolbar: zoom on the left, overlays on the right */}
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div role="radiogroup" className="flex flex-wrap gap-1.5">
@@ -186,7 +201,34 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
         </div>
       </div>
 
-      <div className="relative -mx-1" ref={chartBox}>
+      {view === "table" && curve && (() => {
+        const lv = [-10, -7, -5, -3, -2, -1, 0, 1, 2, 3, 5, 7, 10].map((q) => reference * (1 + q / 100));
+        const maxAbs = Math.max(1, ...lv.map((x) => Math.abs(interp(curve.x, curve.expiry, x))));
+        return (
+          <div className="tbl-wrap is-flat max-h-[28rem] overflow-y-auto">
+            <table className="tbl is-dense is-num">
+              <thead><tr><th>{u} level</th><th>Move</th><th>At expiry</th><th>{mtmDays ? `In ${mtmDays}d (est.)` : "Today (est.)"}</th></tr></thead>
+              <tbody>
+                {lv.map((x) => {
+                  const e = interp(curve.x, curve.expiry, x), m = curve.mtm ? interp(curve.x, curve.mtm, x) : null, mv = (x / reference - 1) * 100;
+                  return (
+                    <tr key={x} className={Math.abs(mv) < 1e-6 ? "bg-[var(--accent-soft)] font-semibold" : ""}>
+                      <td className="num">{lvl(x)}</td><td className="num">{Math.abs(mv) < 1e-6 ? "Spot" : pct(mv, 0)}</td>
+                      <td className={`${tone(e)}`}>
+                        <span aria-hidden className="mr-2 hidden h-1.5 w-14 overflow-hidden rounded-full bg-[var(--surface-2)] align-middle sm:inline-block"><span className={`block h-full rounded-full ${e < 0 ? "ml-auto bg-[var(--bad)]" : "bg-[var(--good)]"}`} style={{ width: `${Math.max(4, (Math.abs(e) / maxAbs) * 100)}%`, opacity: 0.75 }} /></span>
+                        {inr(e, { sign: true })}
+                      </td>
+                      <td className={m === null ? "" : tone(m)}>{m === null ? "—" : inr(m, { sign: true })}</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        );
+      })()}
+
+      <div className={`relative -mx-1 ${view === "table" ? "hidden" : ""}`} ref={chartBox}>
         {curve && (
           <PayoffChart
             series={series} reference={reference} range={range} sigma={sigma} breakevens={curve.breakevens}
@@ -197,10 +239,13 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
 
       {/* move the marker: slider, one-tap levels, exact entry */}
       <div className={hero ? "flex flex-col gap-3 border-t border-[var(--line)] pt-4" : "flex flex-col gap-3 rounded-xl bg-[var(--surface-2)] p-4"}>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 pt-6">
           <span className="num t-caption w-16 text-right">{lvl(center * 0.85)}</span>
-          <input aria-label={`${u} move`} type="range" min={-15} max={15} step={0.25} value={movePct}
-            onChange={(e) => setMovePct(Number(e.target.value))} className="h-2 flex-1 accent-[var(--warn)]" />
+          <div className="relative flex-1">
+            <span aria-hidden className="num pointer-events-none absolute -top-7 -translate-x-1/2 rounded-md bg-[var(--warn)] px-1.5 py-0.5 text-[11px] font-bold text-[#3a2600] shadow-sm after:absolute after:left-1/2 after:top-full after:-ml-1 after:border-4 after:border-transparent after:border-t-[var(--warn)]" style={{ left: `calc(${((movePct + 15) / 30) * 100}% + ${(0.5 - (movePct + 15) / 30) * 16}px)` }}>{lvl(level)}</span>
+            <input aria-label={`${u} target level`} type="range" min={-15} max={15} step={0.25} value={movePct}
+              onChange={(e) => setMovePct(Number(e.target.value))} className="block h-2 w-full accent-[var(--warn)]" />
+          </div>
           <span className="num t-caption w-16">{lvl(center * 1.15)}</span>
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -216,16 +261,19 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
             <input value={typed} onChange={(e) => setTyped(e.target.value)} placeholder={`Go to ${u} level`} inputMode="decimal" className="num t-body h-9 w-40 px-3" />
             <Button size="sm" type="submit">Go</Button>
           </form>
-          {showMtm && maxDays > 0 && (
-            <label className="t-body ml-auto flex items-center gap-2">
-              <span className="text-[var(--ink-2)]">Value on</span>
-              <input type="range" min={0} max={maxDays} step={1} value={mtmDays} onChange={(e) => setMtmDays(Number(e.target.value))} className="w-28" />
-              <span className="num w-16">{mtmDays === 0 ? "today" : `+${mtmDays}d`}</span>
-            </label>
-          )}
           {atEdge && <Button kind="primary" size="sm" onClick={() => { setCenter(level); setMovePct(0); }} title="Open a new ±15% window around this level; the original spot stays marked">Recentre here</Button>}
           {(center !== reference || movePct !== 0) && <Button size="sm" onClick={() => { setCenter(reference); setMovePct(0); }} title="Home">Reset</Button>}
         </div>
+        {showMtm && maxDays > 0 && (
+          <div className="flex items-center gap-3 pt-6">
+            <span className="t-caption w-16 text-right">Today</span>
+            <div className="relative flex-1">
+              <span aria-hidden className="num pointer-events-none absolute -top-7 -translate-x-1/2 whitespace-nowrap rounded-md bg-[var(--warn)] px-1.5 py-0.5 text-[11px] font-bold text-[#3a2600] shadow-sm after:absolute after:left-1/2 after:top-full after:-ml-1 after:border-4 after:border-transparent after:border-t-[var(--warn)]" style={{ left: `calc(${(mtmDays / maxDays) * 100}% + ${(0.5 - mtmDays / maxDays) * 16}px)` }}>{mtmDays === 0 ? "Today" : `+${mtmDays}d`}</span>
+              <input aria-label="Target date, days from today" type="range" min={0} max={maxDays} step={1} value={mtmDays} onChange={(e) => setMtmDays(Number(e.target.value))} className="block h-2 w-full accent-[var(--warn)]" />
+            </div>
+            <span className="t-caption w-16">Expiry {maxDays}d</span>
+          </div>
+        )}
         {center !== reference && (
           <p className="t-caption">Window recentred on {lvl(center)} ({pct((center / reference - 1) * 100)}). Percentages and the spot line still refer to the original spot {lvl(reference)}.</p>
         )}

@@ -134,7 +134,7 @@ function IndexBar({ infos, quotes, value, onChange, chain, spot, info }: {
   );
   return (
     <div className="card overflow-hidden">
-      <div className="p-3 sm:max-w-md"><IndexPicker indices={infos} quotes={quotes} value={value} onChange={onChange} /></div>
+      <div className="p-3"><IndexPicker indices={infos} quotes={quotes} value={value} onChange={onChange} /></div>
       <div className="grid grid-cols-2 divide-x divide-y divide-[var(--line)] border-t border-[var(--line)] sm:grid-cols-3 sm:divide-y xl:grid-cols-6 xl:divide-y-0">
         {cell("Lot size", String(chain?.lot_size ?? info?.lot_size ?? "—"), info ? `strike step ${info.strike_step}` : undefined)}
         {cell("ATM implied vol", st?.iv ? `${st.iv.toFixed(1)}%` : "—", st ? `strike ${st.atm}` : undefined)}
