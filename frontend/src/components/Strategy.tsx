@@ -1,6 +1,7 @@
 import { Fragment, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
+import { Coins, Crosshair, Receipt, TrendDown, TrendUp, Wallet } from "@phosphor-icons/react";
 import { useApp } from "../App";
 import { api, toPricedLegs, type Analysis, type RepairLeg } from "../api";
 import { inr, lvl, pct } from "../lib/format";
@@ -79,10 +80,24 @@ export function CostPanel({ a }: { a: Analysis }) {
     ["Stamp duty", c.entry.stamp + c.close_at_reference.stamp], ["GST", c.entry.gst + c.close_at_reference.gst],
   ];
   return (
-    <div className="t-small flex flex-col gap-3">
-      <dl className="num divide-y divide-[var(--line)] border-y border-[var(--line)]">
-        {[[a.net_premium >= 0 ? "Net credit" : "Net debit", inr(Math.abs(a.net_premium))] as [string, string], ["Orders / lots", `${c.orders} / ${c.lots}`], ...rows.map(([k, v]) => [k, inr(v)] as [string, string]), ["Slippage (inside prices)", inr(c.slippage_total)], ["Margin (est.)", inr(a.margin.estimate)]].map(([k, v]) => (
-          <div key={k} className="flex items-baseline justify-between gap-4 py-2"><dt className="t-caption">{k}</dt><dd className="text-right font-medium">{v}</dd></div>
+    <div className="t-small flex flex-col gap-4">
+      <div className="grid gap-3 sm:grid-cols-3">
+        <div className={`rounded-[10px] px-4 py-3 ${a.net_premium >= 0 ? "bg-[var(--good-soft)]" : "bg-[var(--bad-soft)]"}`}>
+          <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--ink-2)]"><Coins weight="fill" className="size-4" />{a.net_premium >= 0 ? "Net credit" : "Net debit"}</div>
+          <div className={`num mt-0.5 text-[22px] font-semibold leading-tight ${a.net_premium >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>{inr(Math.abs(a.net_premium))}</div>
+        </div>
+        <div className="rounded-[10px] bg-[var(--sunken)] px-4 py-3">
+          <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--ink-2)]"><Wallet weight="fill" className="size-4 text-[var(--accent)]" />Margin (est.)</div>
+          <div className="num mt-0.5 text-[22px] font-semibold leading-tight">{inr(a.margin.estimate)}</div>
+        </div>
+        <div className="rounded-[10px] bg-[var(--sunken)] px-4 py-3">
+          <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--ink-2)]"><Receipt weight="fill" className="size-4 text-[var(--accent)]" />Orders and lots</div>
+          <div className="num mt-0.5 text-[22px] font-semibold leading-tight">{c.orders} orders, {c.lots} lots</div>
+        </div>
+      </div>
+      <dl className="num overflow-hidden rounded-[10px] border border-[var(--line)]">
+        {[...rows, ["Slippage (inside prices)", c.slippage_total] as [string, number]].map(([k, v], i) => (
+          <div key={k} className={`flex items-center justify-between gap-4 px-4 py-2.5 ${i % 2 ? "bg-[var(--sunken)]" : ""}`}><dt className="text-[13.5px] font-medium text-[var(--ink-2)]">{k}</dt><dd className="text-right text-[14.5px] font-semibold">{inr(v)}</dd></div>
         ))}
       </dl>
       <p className="t-caption">Brokerage is per order. Closing charges shown if {a.underlying ?? "NIFTY"} settles at {lvl(a.reference_spot)}; the payoff chart recomputes them at every price. {c.note}</p>
@@ -109,19 +124,32 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
   return (
     <div className="relative">
       <div className="t-small mb-3 flex flex-wrap items-center gap-x-5 gap-y-1 text-[var(--ink-2)]">
-        <span className="flex items-center gap-2"><span className="inline-block h-3 w-3 rounded-sm border-l-4 border-[var(--accent)] bg-[var(--accent-soft)]" /> Your range {pct(dn)} … {pct(upp)}</span>
+        <span className="flex items-center gap-2"><span className="inline-block h-3.5 w-3.5 rounded bg-[var(--accent-soft)] shadow-[inset_3px_0_0_var(--accent)]" /> Your range {pct(dn)} to {pct(upp)}</span>
         <span className="flex items-center gap-2"><span className="inline-block h-2.5 w-2.5 rounded-full bg-[var(--accent)]" /> You are here: current {a.underlying ?? "NIFTY"} {lvl(a.reference_spot)}</span>
       </div>
-      <div className="t-small mb-4 flex flex-wrap items-center gap-x-5 gap-y-1 border-y border-[var(--line)] py-3">
-        <span className="font-semibold">Risk on your {baseLabel} {inr(base)}</span>
-        <span className="num" title="Worst result inside your range"><span className="text-[var(--ink-2)]">{worstIn < 0 ? "Worst in range" : "Lowest in range"}</span> <b className={worstIn < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}>{pct(pc(worstIn), 1)}</b></span>
-        <span className="num" title="Best result inside your range"><span className="text-[var(--ink-2)]">Best in range</span> <b className="text-[var(--good-ink)]">{pct(pc(bestIn), 1)}</b></span>
-        {a.max_loss !== null && !a.max_loss_unlimited && <span className="num" title="Largest possible loss at expiry, any index level"><span className="text-[var(--ink-2)]">Absolute worst</span> <b className="text-[var(--bad-ink)]">{pct(pc(a.max_loss), 1)}</b></span>}
-        {a.max_loss_unlimited && <b className="text-[var(--bad-ink)]">Loss unlimited</b>}
-        <span className="t-caption">Change it under “Trading capital” (Plan or builders).</span>
+      <div className="mb-4 flex flex-col gap-2">
+        <div className="grid gap-3 sm:grid-cols-4">
+          <div className="rounded-[10px] bg-[var(--sunken)] px-4 py-3">
+            <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--ink-2)]"><Wallet weight="fill" className="size-4 text-[var(--accent)]" />Risk measured on {baseLabel}</div>
+            <div className="num mt-0.5 text-[20px] font-semibold leading-tight">{inr(base)}</div>
+          </div>
+          <div className={`rounded-[10px] px-4 py-3 ${worstIn < 0 ? "bg-[var(--bad-soft)]" : "bg-[var(--good-soft)]"}`} title="Worst result inside your range">
+            <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--ink-2)]"><TrendDown weight="fill" className={`size-4 ${worstIn < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`} />{worstIn < 0 ? "Worst in range" : "Lowest in range"}</div>
+            <div className={`num mt-0.5 text-[20px] font-semibold leading-tight ${worstIn < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{pct(pc(worstIn), 1)}</div>
+          </div>
+          <div className="rounded-[10px] bg-[var(--good-soft)] px-4 py-3" title="Best result inside your range">
+            <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--ink-2)]"><TrendUp weight="fill" className="size-4 text-[var(--good-ink)]" />Best in range</div>
+            <div className="num mt-0.5 text-[20px] font-semibold leading-tight text-[var(--good-ink)]">{pct(pc(bestIn), 1)}</div>
+          </div>
+          <div className="rounded-[10px] bg-[var(--bad-soft)] px-4 py-3" title="Largest possible loss at expiry, any index level">
+            <div className="flex items-center gap-2 text-[13px] font-semibold text-[var(--ink-2)]"><Crosshair weight="fill" className="size-4 text-[var(--bad-ink)]" />Absolute worst</div>
+            <div className="num mt-0.5 text-[20px] font-semibold leading-tight text-[var(--bad-ink)]">{a.max_loss_unlimited ? "Unlimited" : a.max_loss !== null ? pct(pc(a.max_loss), 1) : "—"}</div>
+          </div>
+        </div>
+        <span className="t-caption">Change the capital under “Trading capital” (Plan or builders).</span>
       </div>
-      <div className="tbl-wrap is-flat">
-        <table className="tbl is-num min-w-[760px]">
+      <div className="tbl-wrap is-flat overflow-hidden rounded-[10px] border border-[var(--line)]">
+        <table className="tbl tbl-premium is-num min-w-[760px]">
           <thead>
             <tr><th>Move</th><th>{a.underlying ?? "NIFTY"}</th><th className="text-right">At expiry</th><th className="text-right" title={`At-expiry P&L as % of your ${baseLabel}`}>% of {baseLabel}</th><th className="text-right">If today (est.)</th><th className="text-right">Today, IV +5</th><th className="text-right">Reduce loss</th></tr>
           </thead>
@@ -135,8 +163,8 @@ export function StressTable({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg
                   onClick={(e) => loss && r && pop.toggle(key, e.currentTarget)}>
                   <td className={`border-l-[3px] ${inRange(row.pct) ? "border-l-[var(--accent)]" : "border-l-transparent"}`}>
                     {row.pct === 0 ? "0%" : pct(row.pct, Number.isInteger(row.pct) ? 0 : 2)}
-                    {row.pct === 0 && <span className="t-caption ml-2 rounded-lg border border-[var(--ink)] px-1.5 py-0.5 font-medium !text-[var(--ink)]">You are here</span>}
-                    {row.pct !== 0 && (Math.abs(row.pct - dn) < eps || Math.abs(row.pct - upp) < eps) && <span className="t-caption ml-2 rounded-lg border border-[var(--line)] px-1.5 py-0.5 font-medium">Range edge</span>}
+                    {row.pct === 0 && <span className="ml-2 inline-flex h-5 items-center rounded-full bg-[var(--accent)] px-2 text-[11px] font-bold !text-white">You are here</span>}
+                    {row.pct !== 0 && (Math.abs(row.pct - dn) < eps || Math.abs(row.pct - upp) < eps) && <span className="ml-2 inline-flex h-5 items-center rounded-full bg-[var(--accent-soft)] px-2 text-[11px] font-semibold text-[var(--accent)]">Range edge</span>}
                   </td><td>{lvl(row.nifty)}</td>
                   {[row.expiry_pnl, row.mtm_now_pnl, row.mtm_now_iv_plus5].map((v, i) => (
                     <Fragment key={i}>
@@ -182,8 +210,8 @@ function HedgeCard({ s, band, underlying, best, defaultOpen, onApply }: { s: Hed
   const scale = Math.max(before, after, 1);
   const buy = s.add_leg.lots > 0;
   const metric = (label: string, b: string, a: string, better: boolean | null) => (
-    <div className="rounded-md bg-[var(--surface-2)] px-3.5 py-3">
-      <div className="text-xs text-[var(--ink-2)]">{label}</div>
+    <div className="rounded-[10px] bg-[var(--sunken)] px-3.5 py-3">
+      <div className="text-[12.5px] font-semibold text-[var(--ink-2)]">{label}</div>
       <div className="num mt-1 flex items-baseline gap-2">
         {b && <><span className="text-[13px] text-[var(--ink-2)] line-through decoration-[var(--axis)]">{b}</span>
         <span className="text-[var(--ink-2)]" aria-hidden>→</span></>}
@@ -193,10 +221,10 @@ function HedgeCard({ s, band, underlying, best, defaultOpen, onApply }: { s: Hed
   );
   const ml = (m: HedgeSug["before"]) => (m.max_loss_unlimited ? "Unlimited" : inr(m.max_loss));
   return (
-    <div className={`rounded-md border transition-colors ${open ? "border-[var(--accent)] bg-[var(--surface)] shadow-[0_14px_32px_-22px_color-mix(in_srgb,var(--accent)_60%,transparent)]" : "border-[var(--line)] bg-[var(--surface)] hover:bg-[var(--surface-2)]"}`}>
+    <div className={`card rounded-[10px] transition-shadow ${open ? "ring-2 ring-[color-mix(in_srgb,var(--accent)_30%,transparent)] !border-[var(--accent)]" : "card-hover"}`}>
       <div className="flex flex-col gap-2.5 p-3.5">
         <button onClick={() => setOpen((v) => !v)} aria-expanded={open} className="flex min-w-0 items-center gap-3 rounded-md text-left">
-          <span className={`grid size-8 shrink-0 place-items-center rounded-lg text-xs font-semibold ${up ? "bg-[var(--good-fill)] text-[var(--good-ink)]" : "bg-[var(--bad-fill)] text-[var(--bad-ink)]"}`} aria-hidden>{up ? "▲" : "▼"}</span>
+          <span className={`grid size-9 shrink-0 place-items-center rounded-lg ${up ? "bg-[var(--good-soft)] text-[var(--good-ink)]" : "bg-[var(--bad-soft)] text-[var(--bad-ink)]"}`} aria-hidden>{up ? <TrendUp weight="fill" className="size-5" /> : <TrendDown weight="fill" className="size-5" />}</span>
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-2">
               <span className="text-[15px] font-semibold">{s.title}</span>
@@ -269,7 +297,7 @@ export function HedgePanel({ a, onApply }: { a: Analysis; onApply?: (leg: HedgeL
           const list = sorted.filter((x) => x.side === side);
           return (
             <section key={side} className="flex flex-col gap-2.5" aria-label={label}>
-              <h5 className="t-label text-[var(--ink-2)]">{label}</h5>
+              <h5 className="flex items-center gap-2 text-[14px] font-semibold text-[var(--ink)]"><span className={`grid size-6 place-items-center rounded-md ${side === "upside" ? "bg-[var(--good-soft)] text-[var(--good-ink)]" : "bg-[var(--bad-soft)] text-[var(--bad-ink)]"}`}>{side === "upside" ? <TrendUp weight="fill" className="size-3.5" /> : <TrendDown weight="fill" className="size-3.5" />}</span>{label}</h5>
               {list.length === 0 && <p className="rounded-md border border-dashed border-[var(--line)] p-4 text-[13px] text-[var(--ink-2)]">No {side === "upside" ? "bullish" : "bearish"} hedge needed.</p>}
               {list.map((s) => <HedgeCard key={s.title} s={s} band={h.band_pct} underlying={u} best={sorted.length > 1 && s === sorted[0]} defaultOpen={s === sorted[0]} onApply={onApply} />)}
             </section>

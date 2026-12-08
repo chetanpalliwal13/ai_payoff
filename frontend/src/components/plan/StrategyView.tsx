@@ -1,7 +1,7 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { CheckCircle, ChartLineUp, Coins, Database, ShieldCheck as PhShield, Target, Warning, WarningCircle, Info, ListChecks, Percent, Scales, Skull, TrendUp } from "@phosphor-icons/react";
+import { ChartBar, Receipt, SealCheck, ShieldPlus, ArrowLineDown, ArrowLineUp, ChartPieSlice, Gauge, Trophy, TrendDown, Wallet, CheckCircle, ChartLineUp, Coins, Database, ShieldCheck as PhShield, Target, Warning, WarningCircle, Info, ListChecks, Percent, Scales, Skull, TrendUp } from "@phosphor-icons/react";
 import { toneStyle, type Tone } from "./RangeInput";
-import { Copy, Download, Pencil, Save, ShieldCheck, Star, TriangleAlert } from "lucide-react";
+import { Copy, Download, Pencil, Save, Star } from "lucide-react";
 import { useApp } from "../../App";
 import { api, toPricedLegs, type Analysis, type RepairLeg } from "../../api";
 import { inr, lvl, pct } from "../../lib/format";
@@ -82,7 +82,7 @@ function OrdersTable({ a }: { a: Analysis }) {
         {copied ? "Copied" : "Copy orders"}
       </Button>}>
       <div className="tbl-wrap">
-        <table className="tbl min-w-[620px]">
+        <table className="tbl tbl-premium min-w-[620px]">
           <thead><tr>
             <th className={th}>Action</th><th className={th}>Contract</th><th className={cn(th, r)}>Lots</th><th className={cn(th, r)}>Qty</th>
             <th className={cn(th, r)}>Bid / Ask</th><th className={cn(th, r)}>Limit price</th><th className={cn(th, r)}>Cashflow</th>
@@ -90,8 +90,8 @@ function OrdersTable({ a }: { a: Analysis }) {
           <tbody>
             {a.legs.map((l, i) => (
               <tr key={i}>
-                <td><span className={cn("inline-flex h-6 items-center rounded-md px-2 text-xs font-semibold", l.side === "BUY" ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--bad-fill)] text-[var(--bad-ink)]")}>{l.side === "BUY" ? "Buy" : "Sell"}</span></td>
-                <td className="font-medium">{a.underlying ?? "NIFTY"} {l.strike} {l.right === "C" ? "CE" : "PE"} <span className="font-normal text-[var(--ink-2)]">{l.expiry}</span></td>
+                <td><span className={cn("inline-flex h-7 min-w-[52px] items-center justify-center rounded-md px-2.5 text-[12.5px] font-bold", l.side === "BUY" ? "bg-[var(--accent)] text-white" : "bg-[var(--bad)] text-white")}>{l.side === "BUY" ? "BUY" : "SELL"}</span></td>
+                <td className="font-semibold"><span className="mr-2">{a.underlying ?? "NIFTY"} {l.strike}</span><span className={cn("mr-2 inline-flex h-5 items-center rounded px-1.5 text-[11.5px] font-bold", l.right === "C" ? "bg-[var(--good-soft)] text-[var(--good-ink)]" : "bg-[var(--bad-soft)] text-[var(--bad-ink)]")}>{l.right === "C" ? "CE" : "PE"}</span><span className="font-normal text-[var(--ink-2)]">{l.expiry}</span></td>
                 <td className={r}>{l.lots}</td>
                 <td className={r}>{l.quantity}</td>
                 <td className={cn("text-[var(--ink-2)]", r)}>{l.bid?.toFixed(2) ?? "—"} / {l.ask?.toFixed(2) ?? "—"}</td>
@@ -100,19 +100,25 @@ function OrdersTable({ a }: { a: Analysis }) {
               </tr>
             ))}
           </tbody>
-          <tfoot>
-            <tr>
-              <td colSpan={6} className="font-medium">{credit ? "Net credit" : "Net debit"}</td>
-              <td className={cn("font-semibold", r, credit ? good : bad)}>{inr(a.net_premium, { sign: true })}</td>
-            </tr>
-            <tr className="text-[var(--ink-2)]">
-              <td colSpan={6}>Estimated charges to open (brokerage, taxes, fees)</td>
-              <td className={r}>{inr(charges)}</td>
-            </tr>
-          </tfoot>
+
         </table>
       </div>
-      <p className="t-caption mt-4">Manual execution. QuantDrift never sends orders.</p>
+      <div className="mt-4 grid gap-3 sm:grid-cols-3">
+        <div className={cn("rounded-[10px] px-4 py-3", credit ? "bg-[var(--good-soft)]" : "bg-[var(--bad-soft)]")}>
+          <div className="text-[13px] font-semibold text-[var(--ink-2)]">{credit ? "Net credit" : "Net debit"}</div>
+          <div className={cn("num text-[22px] font-semibold leading-tight", credit ? good : bad)}>{inr(a.net_premium, { sign: true })}</div>
+        </div>
+        <div className="rounded-[10px] bg-[var(--sunken)] px-4 py-3">
+          <div className="text-[13px] font-semibold text-[var(--ink-2)]">Estimated charges to open</div>
+          <div className="num text-[22px] font-semibold leading-tight">{inr(charges)}</div>
+          <div className="t-caption">Brokerage, taxes and fees</div>
+        </div>
+        <div className="rounded-[10px] bg-[var(--sunken)] px-4 py-3">
+          <div className="text-[13px] font-semibold text-[var(--ink-2)]">Legs to place</div>
+          <div className="num text-[22px] font-semibold leading-tight">{a.legs.length}</div>
+          <div className="t-caption">Manual execution. QuantDrift never sends orders.</div>
+        </div>
+      </div>
     </Panel>
   );
 }
@@ -132,24 +138,33 @@ function RiskBar({ a }: { a: Analysis }) {
   else if (p === null && l !== null) pw = 85;
   else if (l === null && p !== null) pw = 15;
   return (
-    <div>
-      <div className="flex h-2 gap-0.5 overflow-hidden rounded-full" role="img" aria-label="Maximum profit compared with maximum loss">
+    <div className="flex flex-col gap-3">
+      <div className="grid grid-cols-2 gap-2">
+        <div className="rounded-[10px] bg-[var(--good-soft)] px-3 py-2.5">
+          <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--ink-2)]"><TrendUp weight="fill" className={cn("size-4", good)} />Max profit</div>
+          <div className={cn("num mt-0.5 text-[20px] font-semibold leading-tight", good)}>{p === null ? "Unlimited" : inr(p)}</div>
+        </div>
+        <div className="rounded-[10px] bg-[var(--bad-soft)] px-3 py-2.5">
+          <div className="flex items-center gap-1.5 text-[12.5px] font-semibold text-[var(--ink-2)]"><TrendDown weight="fill" className={cn("size-4", bad)} />Max loss</div>
+          <div className={cn("num mt-0.5 text-[20px] font-semibold leading-tight", bad)}>{l === null ? "Unlimited" : inr(l)}</div>
+        </div>
+      </div>
+      <div className="flex h-2.5 gap-0.5 overflow-hidden rounded-full" role="img" aria-label="Maximum profit compared with maximum loss">
         <div className="h-full rounded-l-full bg-[var(--good)]" style={{ width: `${pw}%` }} />
         <div className="h-full flex-1 rounded-r-full bg-[var(--bad)]" />
-      </div>
-      <div className="mt-2 flex items-baseline justify-between gap-3">
-        <div><div className="t-caption">Max profit</div><div className={cn("num t-small font-medium", good)}>{p === null ? "Unlimited" : inr(p)}</div></div>
-        <div className="text-right"><div className="t-caption">Max loss</div><div className={cn("num t-small font-medium", bad)}>{l === null ? "Unlimited" : inr(l)}</div></div>
       </div>
     </div>
   );
 }
 
-function Row({ k, v, tone }: { k: ReactNode; v: ReactNode; tone?: "good" | "bad" }) {
+function Row({ k, v, tone, icon, c = "accent" }: { k: ReactNode; v: ReactNode; tone?: "good" | "bad"; icon?: ReactNode; c?: Tone }) {
   return (
-    <div className="flex items-baseline justify-between gap-4 py-2.5">
-      <dt className="t-caption shrink-0 whitespace-nowrap">{k}</dt>
-      <dd className={cn("num t-small text-right font-medium", tone === "good" && good, tone === "bad" && bad)}>{v}</dd>
+    <div className="flex items-center justify-between gap-4 py-2.5">
+      <dt className="flex shrink-0 items-center gap-2.5 whitespace-nowrap text-[13.5px] font-medium text-[var(--ink-2)]">
+        {icon && <span style={toneStyle(c) as CSSProperties} className="grid size-7 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--t)_14%,transparent)] text-[var(--t)]">{icon}</span>}
+        {k}
+      </dt>
+      <dd className={cn("num text-right text-[14.5px] font-semibold", tone === "good" && good, tone === "bad" && bad)}>{v}</dd>
     </div>
   );
 }
@@ -221,12 +236,12 @@ function RiskReward({ a, capital }: { a: Analysis; capital: number | null | unde
       <h3 className="t-title flex items-center gap-2.5"><span style={toneStyle("good") as CSSProperties} className="grid size-8 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--t)_14%,transparent)] text-[var(--t)]"><Coins weight="fill" className="size-[18px]" /></span>Risk and reward</h3>
       <RiskBar a={a} />
       <dl className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
-        <Row k="Margin (est.)" v={inr(a.margin.estimate)} />
-        {used !== null && <Row k="Share of your capital" v={`${(used * 100).toFixed(0)}%`} />}
-        {low !== undefined && <Row k={`At ${lvl(a.range.low)} (range low)`} v={inr(low, { sign: true })} tone={tn(low)} />}
-        {high !== undefined && <Row k={`At ${lvl(a.range.high)} (range high)`} v={inr(high, { sign: true })} tone={tn(high)} />}
-        <Row k="Best in range" v={inr(a.max_profit_in_range, { sign: true })} tone={tn(a.max_profit_in_range)} />
-        <Row k="Delta, theta/day" v={`${a.greeks.delta_units}, ${inr(a.greeks.theta_per_day)}`} />
+        <Row k="Margin (est.)" c="cyan" icon={<Wallet weight="fill" className="size-3.5" />} v={inr(a.margin.estimate)} />
+        {used !== null && <Row k="Share of your capital" c="violet" icon={<ChartPieSlice weight="fill" className="size-3.5" />} v={`${(used * 100).toFixed(0)}%`} />}
+        {low !== undefined && <Row k={`At ${lvl(a.range.low)} (range low)`} c="rose" icon={<ArrowLineDown weight="bold" className="size-3.5" />} v={inr(low, { sign: true })} tone={tn(low)} />}
+        {high !== undefined && <Row k={`At ${lvl(a.range.high)} (range high)`} c="teal" icon={<ArrowLineUp weight="bold" className="size-3.5" />} v={inr(high, { sign: true })} tone={tn(high)} />}
+        <Row k="Best in range" c="good" icon={<Trophy weight="fill" className="size-3.5" />} v={inr(a.max_profit_in_range, { sign: true })} tone={tn(a.max_profit_in_range)} />
+        <Row k="Delta, theta/day" c="warn" icon={<Gauge weight="fill" className="size-3.5" />} v={`${a.greeks.delta_units}, ${inr(a.greeks.theta_per_day)}`} />
       </dl>
     </section>
   );
@@ -252,7 +267,8 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
     URL.revokeObjectURL(url);
   };
   const u = a.underlying ?? "NIFTY";
-  const tab = "t-body h-auto flex-none rounded-none px-1 py-3 font-medium group-data-[orientation=horizontal]/tabs:after:bottom-[-1px]";
+  const tab = "h-auto flex-none gap-2 rounded-none px-1 py-3.5 text-[14.5px] font-semibold group-data-[orientation=horizontal]/tabs:after:bottom-[-1px]";
+  const ti = "size-[18px]";
   return (
     <UnderlyingCtx.Provider value={u}>
     <Reveal className="flex flex-col gap-6">
@@ -317,22 +333,33 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
 
       <Tabs defaultValue="stress" className="gap-0">
         <TabsList variant="line" className="h-auto w-full justify-start gap-6 rounded-none border-b border-[var(--line)] p-0">
-          <TabsTrigger className={tab} value="stress">Stress test</TabsTrigger>
-          {a.hedges && <TabsTrigger className={tab} value="hedges">Hedges</TabsTrigger>}
-          <TabsTrigger className={tab} value="costs">Costs and margin</TabsTrigger>
-          <TabsTrigger className={tab} value="check">Validation</TabsTrigger>
-          {all && all.length > 1 && <TabsTrigger className={tab} value="compare">Compare {all.length}</TabsTrigger>}
+          <TabsTrigger className={tab} value="stress"><ChartBar weight="fill" className={ti} />Stress test</TabsTrigger>
+          {a.hedges && <TabsTrigger className={tab} value="hedges"><ShieldPlus weight="fill" className={ti} />Hedges</TabsTrigger>}
+          <TabsTrigger className={tab} value="costs"><Receipt weight="fill" className={ti} />Costs and margin</TabsTrigger>
+          <TabsTrigger className={tab} value="check"><SealCheck weight="fill" className={ti} />Validation</TabsTrigger>
+          {all && all.length > 1 && <TabsTrigger className={tab} value="compare"><Scales weight="fill" className={ti} />Compare {all.length}</TabsTrigger>}
         </TabsList>
         <TabsContent value="stress" className="pt-6"><StressTable a={a} onMap={onMap} /></TabsContent>
         {a.hedges && <TabsContent value="hedges" className="pt-6"><HedgePanel a={a} onApply={onApplyHedge} /></TabsContent>}
-        <TabsContent value="costs" className="max-w-2xl pt-6"><CostPanel a={a} /></TabsContent>
+        <TabsContent value="costs" className="max-w-3xl pt-6"><CostPanel a={a} /></TabsContent>
         {all && all.length > 1 && <TabsContent value="compare" className="pt-6"><CompareTable flat rows={all} selected={rank} bestRank={best ? rank : null} onSelect={(r) => onPick?.(r)} /></TabsContent>}
         <TabsContent value="check" className="pt-6">
           {a.validation ? (
-            <p className="t-body flex items-start gap-2 text-[var(--ink-2)]">
-              {a.validation.consistent ? <ShieldCheck className={cn("mt-0.5 size-4 shrink-0", good)} /> : <TriangleAlert className={cn("mt-0.5 size-4 shrink-0", bad)} />}
-              Profit checked at both ends of the range and at every strike inside it. Optimizer {inr(a.validation.optimizer_min_profit)} vs. engine {inr(a.validation.engine_min_profit)}: {a.validation.consistent ? "consistent" : "mismatch"}.
-            </p>
+            <div className="flex flex-col gap-3">
+              <div className={cn("flex items-center gap-3 rounded-[10px] px-4 py-3.5", a.validation.consistent ? "bg-[var(--good-soft)]" : "bg-[var(--bad-soft)]")}>
+                <span className={cn("grid size-10 shrink-0 place-items-center rounded-lg text-white", a.validation.consistent ? "bg-[var(--good)]" : "bg-[var(--bad)]")}>
+                  {a.validation.consistent ? <SealCheck weight="fill" className="size-6" /> : <WarningCircle weight="fill" className="size-6" />}
+                </span>
+                <div>
+                  <div className="text-[15px] font-semibold">{a.validation.consistent ? "Numbers agree" : "Numbers do not match"}</div>
+                  <div className="t-small text-[var(--ink-2)]">Profit checked at both ends of the range and at every strike inside it.</div>
+                </div>
+              </div>
+              <div className="grid gap-3 sm:grid-cols-2">
+                <div className="rounded-[10px] bg-[var(--sunken)] px-4 py-3"><div className="text-[13px] font-semibold text-[var(--ink-2)]">Optimizer min profit</div><div className="num text-[22px] font-semibold leading-tight">{inr(a.validation.optimizer_min_profit)}</div></div>
+                <div className="rounded-[10px] bg-[var(--sunken)] px-4 py-3"><div className="text-[13px] font-semibold text-[var(--ink-2)]">Engine min profit</div><div className="num text-[22px] font-semibold leading-tight">{inr(a.validation.engine_min_profit)}</div></div>
+              </div>
+            </div>
           ) : <p className="t-body text-[var(--ink-2)]">No validation data for this strategy.</p>}
         </TabsContent>
       </Tabs>

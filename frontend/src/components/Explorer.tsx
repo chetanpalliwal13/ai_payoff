@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { Coins, Crosshair, Hourglass } from "@phosphor-icons/react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { api, type Analysis, type Curve, type PricedLeg } from "../api";
 import NumberFlow from "@number-flow/react";
 import { GreekTiles } from "./Live";
@@ -17,19 +18,19 @@ function QChip({ on, onClick, title, children }: { on?: boolean; onClick?: () =>
 const linkBtn = "text-[12px] font-medium text-[var(--accent)] hover:underline disabled:cursor-default disabled:text-[var(--ink-3)] disabled:no-underline";
 /** Slider: 4px --line track, --accent fill, 14px white thumb with accent border. The fill is a sibling span sized by `fill`%. */
 const sliderCls = "relative z-10 block h-5 w-full cursor-pointer appearance-none bg-transparent focus-visible:outline-none "
-  + "[&::-webkit-slider-runnable-track]:h-1 [&::-webkit-slider-runnable-track]:bg-transparent "
-  + "[&::-moz-range-track]:h-1 [&::-moz-range-track]:bg-transparent "
-  + "[&::-webkit-slider-thumb]:-mt-[5px] [&::-webkit-slider-thumb]:size-[14px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-[var(--accent)] [&::-webkit-slider-thumb]:bg-white "
-  + "[&::-moz-range-thumb]:size-[10px] [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-[var(--accent)] [&::-moz-range-thumb]:bg-white";
+  + "[&::-webkit-slider-runnable-track]:h-1.5 [&::-webkit-slider-runnable-track]:bg-transparent "
+  + "[&::-moz-range-track]:h-1.5 [&::-moz-range-track]:bg-transparent "
+  + "[&::-webkit-slider-thumb]:-mt-[6px] [&::-webkit-slider-thumb]:size-[18px] [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-0 [&::-webkit-slider-thumb]:bg-white [&::-webkit-slider-thumb]:shadow-[0_1px_5px_rgba(16,24,40,.35)] "
+  + "[&::-moz-range-thumb]:size-[16px] [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-0 [&::-moz-range-thumb]:bg-white [&::-moz-range-thumb]:shadow-[0_1px_5px_rgba(16,24,40,.35)]";
 function Track({ fill }: { fill: number }) {
   return (
     <>
-      <span aria-hidden className="absolute inset-x-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-[var(--line)]" />
-      <span aria-hidden className="absolute left-0 top-1/2 h-1 -translate-y-1/2 rounded-full bg-[var(--accent)]" style={{ width: `${Math.max(0, Math.min(100, fill))}%` }} />
+      <span aria-hidden className="absolute inset-x-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[color-mix(in_srgb,var(--ink)_10%,var(--surface))]" />
+      <span aria-hidden className="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--accent)]" style={{ width: `${Math.max(0, Math.min(100, fill))}%` }} />
     </>
   );
 }
-const stepBtn = "grid size-7 place-items-center rounded-[4px] border border-[var(--line)] bg-[var(--surface)] text-[15px] leading-none text-[var(--ink-2)] hover:bg-[var(--hover)] disabled:opacity-40";
+const stepBtn = "grid size-8 place-items-center rounded-lg bg-[var(--surface)] text-[16px] font-semibold leading-none text-[var(--ink-2)] shadow-[0_1px_2px_rgba(16,24,40,.12)] transition-colors hover:text-[var(--accent)] disabled:opacity-40";
 
 const ZOOMS = [15, 10, 7, 5, 3, 2, 1];   // visible half-width in % (smaller = zoomed in)
 const QUICK = [-10, -5, -3, -2, 0, 2, 3, 5, 10];
@@ -164,22 +165,20 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
 
       {/* readout: what happens if the index ends at the marked level */}
       {hero ? (
-        <div className="grid grid-cols-1 divide-y divide-[var(--line)] border-b border-[var(--line)] pb-4 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
-          <div className="flex flex-col gap-0.5 px-5 py-2 first:pl-0">
-            <span className={cap}>{u} at expiry</span>
-            <span className="num t-title">{lvl(level)}</span>
-            <span className="num t-caption">{pct(fromRef)} from spot {lvl(reference)}</span>
-          </div>
-          <div className="flex flex-col gap-0.5 px-5 py-2">
-            <span className={cap}>P&amp;L at expiry</span>
-            <span className={`num t-display ${tone(expAt)}`}>{expAt === null ? "—" : inr(expAt, { sign: true })}</span>
-            <span className="t-caption">{curve?.expiry_exact ? "After costs, exact settlement" : "After costs, model (mixed expiries)"}</span>
-          </div>
-          <div className="flex flex-col gap-0.5 px-5 py-2 first:pl-0">
-            <span className={cap}>If it happened {mtmDays ? `in ${mtmDays}d` : "today"}</span>
-            <span className={`num t-title ${tone(mtmAt)}`}>{mtmAt === null ? "—" : inr(mtmAt, { sign: true })}</span>
-            <span className="t-caption">Est. mark-to-market</span>
-          </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {([
+            { ic: <Crosshair weight="fill" className="size-4" />, c: "var(--accent)", label: `${u} at expiry`, big: lvl(level), sub: `${pct(fromRef)} from spot ${lvl(reference)}`, bg: "var(--sunken)", valCls: "text-[var(--ink)]" },
+            { ic: <Coins weight="fill" className="size-4" />, c: expAt !== null && expAt < 0 ? "var(--bad)" : "var(--good)", label: "P&L at expiry", big: expAt === null ? "—" : inr(expAt, { sign: true }), sub: curve?.expiry_exact ? "After costs, exact settlement" : "After costs, model (mixed expiries)", bg: expAt !== null && expAt < 0 ? "var(--bad-soft)" : "var(--good-soft)", valCls: tone(expAt), hero: true },
+            { ic: <Hourglass weight="fill" className="size-4" />, c: "hsl(262 70% 58%)", label: `If it happened ${mtmDays ? `in ${mtmDays}d` : "today"}`, big: mtmAt === null ? "—" : inr(mtmAt, { sign: true }), sub: "Est. mark-to-market", bg: "var(--sunken)", valCls: tone(mtmAt) },
+          ] as { ic: ReactNode; c: string; label: string; big: string; sub: string; bg: string; valCls: string; hero?: boolean }[]).map((t) => (
+            <div key={t.label} style={{ background: t.bg }} className="flex flex-col gap-1 rounded-[10px] border border-[var(--line)] px-4 py-3">
+              <span className="flex items-center gap-2 text-[13px] font-semibold text-[var(--ink-2)]">
+                <span style={{ background: `color-mix(in srgb, ${t.c} 16%, transparent)`, color: t.c }} className="grid size-7 place-items-center rounded-lg">{t.ic}</span>{t.label}
+              </span>
+              <span className={`num font-semibold leading-tight ${t.hero ? "text-[30px]" : "text-[22px]"} ${t.valCls}`}>{t.big}</span>
+              <span className="num t-caption">{t.sub}</span>
+            </div>
+          ))}
         </div>
       ) : (
       <div className={`grid gap-2 ${compact ? "grid-cols-2" : "grid-cols-1 sm:grid-cols-3"}`}>
@@ -205,10 +204,10 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
 
       {/* chart views, like a trading terminal: Payoff chart or the same numbers as a P&L table */}
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div role="tablist" aria-label="Chart view" className="flex gap-1">
+        <div role="tablist" aria-label="Chart view" className="flex gap-0.5 rounded-full bg-[var(--sunken)] p-0.5">
           {([["payoff", "Payoff graph"], ["table", "P&L table"], ...(greeks ? [["greeks", "Greeks"]] : [])] as ["payoff" | "table" | "greeks", string][]).map(([v, l]) => (
             <button key={v} role="tab" aria-selected={view === v} onClick={() => setView(v)}
-              className={`h-8 rounded-full px-3.5 text-[13px] font-medium transition-colors ${view === v ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "text-[var(--ink-2)] hover:bg-[var(--hover)]"}`}>{l}</button>
+              className={`h-8 rounded-full px-4 text-[13px] font-semibold transition-colors ${view === v ? "bg-[var(--accent)] text-[var(--accent-ink)] shadow-sm" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>{l}</button>
           ))}
         </div>
         <span className="num text-[12.5px] text-[var(--ink-2)]">
@@ -223,10 +222,10 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
 
       {/* chart toolbar: zoom on the left, overlays on the right */}
       <div className={`${view === "greeks" ? "hidden" : "flex"} flex-wrap items-center justify-between gap-2`}>
-        <div role="radiogroup" className="flex flex-wrap gap-1.5">
+        <div role="radiogroup" className="flex gap-0.5 rounded-full bg-[var(--sunken)] p-0.5">
           {[15, 10, 5, 3, 1].map((z) => (
             <button key={z} role="radio" aria-checked={zoom === z} title={`Show ±${z}% around the level`} onClick={() => setZoom(z)}
-              className={`num inline-flex h-7 items-center rounded-full px-3 text-[12.5px] font-medium transition-colors ${zoom === z ? "bg-[var(--accent)] text-[var(--accent-ink)]" : "border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--hover)]"}`}>±{z}%</button>
+              className={`num inline-flex h-7 items-center rounded-full px-3 text-[12.5px] font-semibold transition-colors ${zoom === z ? "bg-[var(--surface)] text-[var(--accent)] shadow-[0_1px_3px_rgba(16,24,40,.18)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>±{z}%</button>
           ))}
         </div>
         <div className="flex flex-wrap items-center gap-1.5">
@@ -240,15 +239,15 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
         const lv = [-10, -7, -5, -3, -2, -1, 0, 1, 2, 3, 5, 7, 10].map((q) => reference * (1 + q / 100));
         const maxAbs = Math.max(1, ...lv.map((x) => Math.abs(interp(curve.x, curve.expiry, x))));
         return (
-          <div className="tbl-wrap is-flat max-h-[28rem] overflow-y-auto">
-            <table className="tbl is-dense is-num">
+          <div className="tbl-wrap is-flat max-h-[28rem] overflow-y-auto rounded-[10px] border border-[var(--line)]">
+            <table className="tbl tbl-premium is-num">
               <thead><tr><th>{u} level</th><th>Move</th><th>At expiry</th><th>{mtmDays ? `In ${mtmDays}d (est.)` : "Today (est.)"}</th></tr></thead>
               <tbody>
                 {lv.map((x) => {
                   const e = interp(curve.x, curve.expiry, x), m = curve.mtm ? interp(curve.x, curve.mtm, x) : null, mv = (x / reference - 1) * 100;
                   return (
-                    <tr key={x} className={Math.abs(mv) < 1e-6 ? "bg-[var(--accent-soft)] font-semibold" : ""}>
-                      <td className="num">{lvl(x)}</td><td className="num">{Math.abs(mv) < 1e-6 ? "Spot" : pct(mv, 0)}</td>
+                    <tr key={x} className={Math.abs(mv) < 1e-6 ? "[&_td]:!bg-[var(--accent-soft)] font-semibold" : ""}>
+                      <td className="num font-semibold">{lvl(x)}</td><td className="num">{Math.abs(mv) < 1e-6 ? <span className="inline-flex h-6 items-center rounded-full bg-[var(--accent)] px-2.5 text-xs font-bold text-white">Spot</span> : <span className={mv < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}>{pct(mv, 0)}</span>}</td>
                       <td className={`${tone(e)}`}>
                         <span aria-hidden className="mr-2 hidden h-1.5 w-14 overflow-hidden rounded-full bg-[var(--surface-2)] align-middle sm:inline-block"><span className={`block h-full rounded-full ${e < 0 ? "ml-auto bg-[var(--bad)]" : "bg-[var(--good)]"}`} style={{ width: `${Math.max(4, (Math.abs(e) / maxAbs) * 100)}%`, opacity: 0.75 }} /></span>
                         {inr(e, { sign: true })}
@@ -273,16 +272,16 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
       </div>
 
       {/* move the marker: slider, one-tap levels, exact entry */}
-      <div className={hero ? "flex flex-col gap-4 border-t border-[var(--line)] pt-4" : "flex flex-col gap-4 rounded-[6px] bg-[var(--surface-2)] p-4"}>
+      <div className="flex flex-col gap-4 rounded-[10px] bg-[var(--sunken)] p-4">
         <div className="flex flex-col gap-2">
           <div className="flex items-start justify-between gap-3">
             <div className="flex flex-col items-start gap-0.5">
-              <span className="text-[13px] font-medium">{u} target</span>
+              <span className="text-[14px] font-semibold">{u} target</span>
               <button type="button" className={linkBtn} disabled={center === reference && movePct === 0} onClick={() => { setCenter(reference); setMovePct(0); }} title="Home">Reset</button>
             </div>
             <div className="flex items-center gap-2">
               <button type="button" className={stepBtn} onClick={() => step(-0.25)} aria-label="Lower target by 0.25%" title="−0.25% (←)">−</button>
-              <span className="num min-w-[4.5rem] text-center text-[14px] font-semibold">{lvl(level)}</span>
+              <span className="num min-w-[5rem] text-center text-[16px] font-semibold">{lvl(level)}</span>
               <button type="button" className={stepBtn} onClick={() => step(0.25)} aria-label="Raise target by 0.25%" title="+0.25% (→)">+</button>
               <span className="num w-16 text-[12.5px] text-[var(--ink-3)]">{pct(fromRef)}</span>
             </div>
@@ -312,7 +311,7 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
           <div className="flex flex-col gap-2">
             <div className="flex items-start justify-between gap-3">
               <div className="flex flex-col items-start gap-0.5">
-                <span className="text-[13px] font-medium">Target date</span>
+                <span className="text-[14px] font-semibold">Target date</span>
                 <button type="button" className={linkBtn} disabled={mtmDays === 0} onClick={() => setMtmDays(0)}>Reset</button>
               </div>
               <div className="flex items-center gap-2">
