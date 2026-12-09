@@ -1,0 +1,15 @@
+{
+  "extraKnownMarketplaces": {
+    "ecc": {
+      "source": { "source": "github", "repo": "affaan-m/ECC" }
+    }
+  },
+  "enabledPlugins": {
+    "ecc@ecc": true
+  },
+  "env": {
+    "ECC_HOOK_PROFILE": "standard",
+    "ECC_SESSION_START_MAX_CHARS": "4000",
+    "ECC_CONTEXT_MONITOR_COST_WARNINGS": "off"
+  }
+}
