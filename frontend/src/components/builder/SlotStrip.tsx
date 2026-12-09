@@ -7,7 +7,7 @@ import { MAX_SLOTS } from "../../lib/slots";
 const ICON_BTN = "inline-flex size-7items-center justify-center rounded-[5px] text-[var(--ink-3)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-30";
 
 /** Up to four strategies on the same index. Click to switch, double-click the name to rename. */
-export default function SlotStrip({ wsApi }: { wsApi: WorkspaceApi }) {
+export default function SlotStrip({ wsApi, onCards }: { wsApi: WorkspaceApi; onCards?: () => void }) {
   const { slots, active } = wsApi;
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
@@ -39,6 +39,7 @@ export default function SlotStrip({ wsApi }: { wsApi: WorkspaceApi }) {
         className="flex h-9 shrink-0 items-center gap-1 rounded-full border-2 border-dashed border-[var(--line)] px-3 text-[13px] font-medium text-[var(--ink-2)] transition-colors hover:border-[var(--accent)] hover:text-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-40">
         <Plus className="size-3.5" aria-hidden />New
       </button>
+      {onCards && slots.length > 1 && <button type="button" onClick={onCards} className="ml-auto h-9 shrink-0 rounded-full px-3 text-[13px] font-medium text-[var(--accent)] hover:bg-[var(--accent-soft)]" title="See every strategy's legs and payoff side by side">Show cards</button>}
     </div>
   );
 }

@@ -1,6 +1,7 @@
 import { CheckCircle, WarningCircle } from "@phosphor-icons/react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { api, type Analysis, type Curve } from "../../api";
+import { useMemo, useState, type ReactNode } from "react";
+import type { Analysis } from "../../api";
+import { useSlotData } from "../../hooks/useSlotData";
 import { cn } from "@/lib/utils";
 import { daysTo, inr, lvl } from "../../lib/format";
 import { mergeLegs, type StrategySlot } from "../../lib/slots";
@@ -8,19 +9,8 @@ import PayoffChart, { type Series } from "../PayoffChart";
 import { ErrorNote, Spinner } from "../ui";
 import type { WorkspaceApi } from "../../hooks/useWorkspace";
 
-interface Data { key: string; a: Analysis; c: Curve }
 const COMBINED = "var(--ink)";
 const ZOOMS = [15, 10, 5, 3];
-
-const keyOf = (index: string, legs: StrategySlot["legs"], down: number, up: number, target: number | null, maxLots: number) =>
-  JSON.stringify({ index, legs, down, up, target, maxLots });
-
-/** One evaluate (light, cached chains only) and one curve per strategy; unchanged strategies are never fetched again. */
-async function load(index: string, legs: StrategySlot["legs"], down: number, up: number, target: number | null, maxLots: number): Promise<Data> {
-  const a = await api.evaluate({ legs, down_pct: down, up_pct: up, target_profit: target, max_lots_per_strike: maxLots, light: true, underlying: index });
-  const c = await api.curve({ legs: a.priced_legs, reference_spot: a.reference_spot, center: a.reference_spot, window_pct: 15, step_pct: 0.25, include_mtm: false, lot_size: a.lot_size });
-  return { key: keyOf(index, legs, down, up, target, maxLots), a, c };
-}
 
 const profitText = (a: Analysis) => (a.max_profit_unlimited ? "Unlimited" : inr(a.max_profit ?? a.max_profit_in_range, { sign: true }));
 const lossText = (a: Analysis) => (a.max_loss_unlimited || a.max_loss === null ? "Unlimited" : inr(-Math.abs(a.max_loss)));
@@ -29,42 +19,10 @@ export default function SlotCompare({ wsApi, index }: { wsApi: WorkspaceApi; ind
   const { slots, ws } = wsApi;
   const usable = slots.filter((s) => s.legs.length && s.legs.every((l) => daysTo(l.expiry) >= 0));
   const shown = usable.filter((s) => s.includeInCompare);
-  const [data, setData] = useState<Record<string, Data>>({});
-  const [comb, setComb] = useState<Data | null>(null);
-  const [busy, setBusy] = useState(false);
-  const [err, setErr] = useState<string | null>(null);
   const [zoom, setZoom] = useState(15);
-  const seq = useRef(0);
-
-  const slotKeys = shown.map((s) => `${s.id}:${keyOf(index, s.legs, s.down, s.up, s.target, s.maxLots)}`).join("|");
-  const merged = useMemo(() => mergeLegs(shown), [slotKeys]); // eslint-disable-line react-hooks/exhaustive-deps
+  const merged = useMemo(() => mergeLegs(shown), [shown.map((s) => `${s.id}${JSON.stringify(s.legs)}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   const wantCombined = ws.combinedOpen && shown.length >= 2 && merged.legs.length > 0;
-
-  useEffect(() => {
-    const run = ++seq.current;
-    let cancel = false;
-    const t = setTimeout(async () => {
-      setBusy(true); setErr(null);
-      try {
-        const next: Record<string, Data> = {};
-        for (const s of shown) {                                  // one at a time, so four strategies never hit the server together
-          const k = keyOf(index, s.legs, s.down, s.up, s.target, s.maxLots);
-          const hit = data[s.id];
-          next[s.id] = hit && hit.key === k ? hit : await load(index, s.legs, s.down, s.up, s.target, s.maxLots);
-          if (cancel || run !== seq.current) return;
-        }
-        let c: Data | null = null;
-        if (wantCombined) {
-          const k = keyOf(index, merged.legs, -2, 2, null, merged.maxLots);
-          c = comb && comb.key === k ? comb : await load(index, merged.legs, -2, 2, null, merged.maxLots);
-        }
-        if (cancel || run !== seq.current) return;
-        setData(next); setComb(c);
-      } catch (e) { if (!cancel) setErr(e instanceof Error ? e.message : String(e)); }
-      finally { if (!cancel) setBusy(false); }
-    }, 250);
-    return () => { cancel = true; clearTimeout(t); };
-  }, [slotKeys, wantCombined, index]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { data, comb, busy, err } = useSlotData(shown, index, wantCombined ? merged : null);
 
   const ready = shown.filter((s) => data[s.id]);
   const spot = ready.length ? data[ready[0].id].a.reference_spot : null;

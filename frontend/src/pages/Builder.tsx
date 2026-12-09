@@ -27,6 +27,7 @@ import { useWorkspace, type WorkspaceApi } from "../hooks/useWorkspace";
 import { MAX_SLOTS, type StrategySlot } from "../lib/slots";
 import SlotStrip from "../components/builder/SlotStrip";
 import SlotCompare from "../components/builder/SlotCompare";
+import StrategyBoard from "../components/builder/StrategyBoard";
 
 
 const fmtOI = (x: number | null) => (x === null ? "—" : x >= 1e5 ? `${(x / 1e5).toFixed(1)}L` : x.toLocaleString("en-IN"));
@@ -245,6 +246,9 @@ export default function Builder() {
 
 function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: { slot: StrategySlot; wsApi: WorkspaceApi; index: string; setIndex: (c: string) => void; handoff?: Handoff; onHandoffUsed: () => void }) {
   const { backTo, goBack, capital, setCapital, quotes } = useApp();
+  const [slotView, setSlotViewState] = useState<"cards" | "tabs">(() => (localStorage.getItem("qd_slots_view") === "tabs" ? "tabs" : "cards"));
+  const setSlotView = (v: "cards" | "tabs") => { setSlotViewState(v); localStorage.setItem("qd_slots_view", v); };
+  const showBoard = slotView === "cards" && wsApi.slots.length > 1;
   const [infos, setInfos] = useState<IndexInfo[]>([]);
   const [expiries, setExpiries] = useState<string[]>([]);
   const [expiry, setExpiry] = useState<string | null>(slot.legs[0]?.expiry ?? null);
@@ -514,10 +518,11 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
     )}
     {tip && createPortal(<TipCard tip={tip} a={tipA} base={legs.length ? analysis : null} />, document.body)}
     <IndexBar infos={infos} quotes={quotes} value={index} onChange={switchIndex} chain={chain} spot={spot} info={info} />
+    {showBoard && <StrategyBoard wsApi={wsApi} index={index} onTabs={() => setSlotView("tabs")} />}
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       {/* ---------- left: the strategy being built ---------- */}
       <section className="card min-w-0 overflow-hidden p-0 xl:sticky xl:top-[calc(var(--header-h,56px)+12px)] xl:max-h-[calc(100vh-var(--header-h,56px)-24px)] xl:overflow-y-auto" aria-label={slot.name}>
-        <div className="pt-3"><SlotStrip wsApi={wsApi} /></div>
+        {!showBoard && <div className="pt-3"><SlotStrip wsApi={wsApi} onCards={() => setSlotView("cards")} /></div>}
         <header className="flex items-center gap-3 px-4 pb-2">
           <h2 className="text-[14px] font-semibold">{slot.name}</h2>
           <span className="text-[12.5px] text-[var(--ink-3)]">{legs.length} leg{legs.length === 1 ? "" : "s"}</span>
