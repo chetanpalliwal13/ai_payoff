@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { Change, GreekTiles, Level, Px } from "../components/Live";
 import { fadeSwap, spring } from "../lib/motion";
 import { indexLook } from "../components/plan/IndexPicker";
-import { ArrowCounterClockwise, CheckCircle, Eye, EyeSlash, PencilSimple, SlidersHorizontal, Trash, WarningCircle } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, ArrowsClockwise, CaretUp, CheckCircle, FloppyDisk, Plus, Eye, EyeSlash, PencilSimple, SlidersHorizontal, Trash, WarningCircle } from "@phosphor-icons/react";
 import { PRIMARY_BTN, TOOL_BTN } from "../components/builder/buttons";
 import Hint from "../components/builder/Tip";
 import { Skeleton } from "../components/shadcn/skeleton";
@@ -118,7 +118,7 @@ function TipCard({ tip, a, base }: { tip: { k: number; r: Right; dir: 1 | -1; px
 
 /** Square B / S letter badge (local copy of the shared SideBadge markup). */
 function SideBadge({ buy }: { buy: boolean }) {
-  return <span className={cn("inline-grid size-5 place-items-center rounded-[4px] text-[11px] font-bold", buy ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--bad-soft)] text-[var(--bad-ink)]")}>{buy ? "B" : "S"}</span>;
+  return <span className={cn("inline-flex h-6 min-w-[3rem] items-center justify-center rounded-md px-2 text-[11.5px] font-bold tracking-wide text-white shadow-[inset_0_1px_0_rgba(255,255,255,.2)]", buy ? "bg-[var(--accent)]" : "bg-[var(--bad)]")}>{buy ? "BUY" : "SELL"}</span>;
 }
 
 /** Label / value rows in a grid (local copy of the shared StatGrid markup). */
@@ -586,10 +586,10 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                 </DropdownMenuContent>
               </DropdownMenu>
               {originalItem && <Hint label="Load the strategy exactly as we gave it to you, without your additions"><button type="button" className={TOOL_BTN} onClick={() => restore(originalItem.id)} disabled={isOriginalShown}><ArrowCounterClockwise className="size-4" aria-hidden />{fromPlan ? "Reset to ours" : "Reset"}</button></Hint>}
-              <Hint label="Remove every leg from this strategy"><button type="button" className={cn(TOOL_BTN, "text-[var(--bad-ink)] hover:!bg-[var(--bad-soft)]")} onClick={() => setLegs([])} disabled={!legs.length}><Trash className="size-4" aria-hidden />Clear legs</button></Hint>
+              <Hint label="Remove every leg from this strategy"><button type="button" className={cn(TOOL_BTN, "border-[color-mix(in_srgb,var(--bad)_35%,var(--line))] text-[var(--bad-ink)] hover:!border-[var(--bad)] hover:!bg-[var(--bad-soft)] hover:!text-[var(--bad-ink)]")} onClick={() => setLegs([])} disabled={!legs.length}><Trash className="size-4" aria-hidden />Clear legs</button></Hint>
             </div>
           </div>
-          <p className="mt-1.5 text-[12.5px] text-[var(--ink-3)]">Legs of this strategy. The eye leaves a leg out without deleting it, the B or S badge flips buy and sell.</p>
+          <p className="mt-1.5 text-[12.5px] text-[var(--ink-3)]">Legs of this strategy. The eye leaves a leg out without deleting it, the BUY or SELL badge flips the side.</p>
         </header>
         <div className="overflow-x-auto">
           <table className="tbl tbl-premium min-w-[460px] text-[13px]" aria-label="Strategy legs">
@@ -673,10 +673,10 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
           </> : <span className="text-[var(--ink-3)]">No position yet</span>}
         </div>
         <div className="flex flex-wrap gap-2 px-4 pb-3 pt-1">
-          <button type="button" className={OUTLINE_BTN} aria-expanded={addOpen} onClick={() => setAddOpen((v) => !v)}>{addOpen ? "− Hide leg form" : "+ Add leg"}</button>
-          <button type="button" className={OUTLINE_BTN} aria-expanded={setOpen} onClick={() => setSetOpen((v) => !v)} title={`ATM IV ${atmIv ? `${atmIv.toFixed(1)}%` : "—"}, lot ${lot || "—"}`}>Assumptions</button>
-          <Hint label="Keep this strategy on the Saved page"><button type="button" className={OUTLINE_BTN} onClick={startSave} disabled={!analysis?.priced_legs?.length || busy}>Save</button></Hint>
-          <Hint label="Re-run every section for the strategy as it is now"><button type="button" className={cn(PRIMARY_BTN, "min-w-[8rem] flex-1")} onClick={recalc} disabled={!legs.length || busy}>{busy ? <><Spinner /> Recalculating</> : "Recalculate"}</button></Hint>
+          <button type="button" className={OUTLINE_BTN} aria-expanded={addOpen} onClick={() => setAddOpen((v) => !v)}>{addOpen ? <CaretUp className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}{addOpen ? "Hide leg form" : "Add leg"}</button>
+          <button type="button" className={OUTLINE_BTN} aria-expanded={setOpen} onClick={() => setSetOpen((v) => !v)} title={`ATM IV ${atmIv ? `${atmIv.toFixed(1)}%` : "—"}, lot ${lot || "—"}`}><SlidersHorizontal className="size-4" aria-hidden />Assumptions</button>
+          <Hint label="Keep this strategy on the Saved page"><button type="button" className={OUTLINE_BTN} onClick={startSave} disabled={!analysis?.priced_legs?.length || busy}><FloppyDisk className="size-4" aria-hidden />Save</button></Hint>
+          <Hint label="Re-run every section for the strategy as it is now"><button type="button" className={cn(PRIMARY_BTN, "min-w-[8rem] flex-1")} onClick={recalc} disabled={!legs.length || busy}>{busy ? <><Spinner /> Recalculating</> : <><ArrowsClockwise className="size-4" aria-hidden />Recalculate</>}</button></Hint>
         </div>
         {saveOpen && (
           <form onSubmit={(e) => { e.preventDefault(); void doSave(); }} className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-[6px] bg-[var(--accent-soft)] p-2.5">

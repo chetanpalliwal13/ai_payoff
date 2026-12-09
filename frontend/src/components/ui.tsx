@@ -149,7 +149,7 @@ export function Chip({ on, onClick, title, children, className = "", icon }: { o
   return (
     <button type="button" aria-pressed={on} title={title} onClick={onClick}
       className={cn("inline-flex h-7 items-center gap-1.5 whitespace-nowrap rounded-full px-3 text-[12.5px] font-medium transition-colors",
-        on ? "border border-transparent bg-[var(--accent)] text-[var(--accent-ink)]" : "border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] hover:bg-[var(--hover)]", className)}>
+        on ? "border border-transparent bg-[linear-gradient(180deg,color-mix(in_srgb,var(--accent)_92%,white),var(--accent))] text-[var(--accent-ink)] shadow-[inset_0_1px_0_rgba(255,255,255,.22),0_1px_2px_rgba(47,111,237,.3)]" : "border border-[var(--line)] bg-[var(--surface)] text-[var(--ink-2)] shadow-[0_1px_1px_rgba(15,23,42,.04)] hover:border-[color-mix(in_srgb,var(--accent)_40%,var(--line))] hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]", className)}>
       {icon}
       {children}
     </button>
