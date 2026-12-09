@@ -670,6 +670,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
               </div>
               {chainError && <ErrorNote>{chainError}</ErrorNote>}
               {chain?.notes.map((n, i) => <p key={i} className="t-caption mb-1">{n}</p>)}
+              {wsApi.slots.length > 1 && <p className="mb-2 inline-flex items-center gap-2 rounded-full bg-[var(--sunken)] px-3 py-1 text-[12.5px] font-medium"><span className="size-2.5 rounded-full" style={{ background: slot.color }} aria-hidden />Clicks add to {slot.name}</p>}
               <p className="t-caption mb-3">Click a <b className="text-[var(--bad-ink)]">bid</b> to sell 1 lot or an <b className="text-[var(--accent)]">ask</b> to buy 1 lot. Click again to add lots (max {maxLots} per strike) or the other side to reduce.</p>
               <div ref={chainBox} className="relative max-h-[560px] overflow-auto rounded-[6px] border border-[var(--line)]">
                 <table className="w-full text-sm" aria-label={`${index} option chain`}>
