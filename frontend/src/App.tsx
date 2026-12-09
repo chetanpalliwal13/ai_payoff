@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useRef, useState } from "react";
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { Activity, Bookmark, History as HistoryIcon, Moon, Plug, Rows3, Rows4, Search, SlidersHorizontal, Sparkles, Sun, type LucideIcon } from "lucide-react";
 import type { AdapterStatus, IndexQuote, LegIn } from "./api";
@@ -119,15 +119,17 @@ export default function App() {
   const mapToBuilder = (legs: LegIn[], from: Page, meta?: BuilderMeta) => {
     scrollAt.current = window.scrollY; setBackTo(from); setBuilderMeta(meta ?? null); setBuilderLegs(legs); go("build"); window.scrollTo(0, 0);
   };
-  const headerRef = useRef<HTMLElement>(null);
-  useEffect(() => {
-    const el = headerRef.current;
+  // Publishes the header's height as --header-h so sticky elements below it can offset themselves.
+  // A callback ref follows whichever <header> is mounted, so a re-mount cannot leave the observer on a stale node.
+  const headerObserver = useRef<ResizeObserver | null>(null);
+  const headerRef = useCallback((el: HTMLElement | null) => {
+    headerObserver.current?.disconnect();
+    headerObserver.current = null;
     if (!el) return;
     const set = () => document.documentElement.style.setProperty("--header-h", `${el.getBoundingClientRect().height}px`);
     set();
-    const ro = new ResizeObserver(set);
-    ro.observe(el);
-    return () => ro.disconnect();
+    headerObserver.current = new ResizeObserver(set);
+    headerObserver.current.observe(el);
   }, []);
   const goBack = () => {
     const to = backTo ?? "plan"; setBackTo(null); go(to);

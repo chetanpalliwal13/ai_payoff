@@ -11,6 +11,7 @@ import { MaxLossSugs } from "../Repairs";
 import { CostPanel, HedgePanel, NakedWarning, StressTable, type HedgeLeg } from "../Strategy";
 import { Button, DataBadge } from "../ui";
 import CompareTable, { type CompareRow } from "./CompareTable";
+import StickyBar, { type NavSection } from "./StickyBar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/shadcn/tabs";
 import { CountUp, Reveal } from "../../lib/motion";
 import { cn } from "@/lib/utils";
@@ -268,6 +269,20 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
     URL.revokeObjectURL(url);
   };
   const u = a.underlying ?? "NIFTY";
+  const loss = a.max_loss_unlimited || a.max_loss === null ? null : Math.abs(a.max_loss);
+  const sections: NavSection[] = [
+    { id: "sv-overview", label: "Overview", icon: <Gauge weight="fill" className="size-4" /> },
+    { id: "sv-payoff", label: "Payoff", icon: <ChartLineUp weight="fill" className="size-4" /> },
+    { id: "sv-orders", label: "Orders", icon: <ListChecks weight="fill" className="size-4" /> },
+    { id: "sv-analysis", label: "Analysis", icon: <ChartBar weight="fill" className="size-4" /> },
+  ];
+  const actionButtons = (
+    <>
+      <Button size="sm" icon={<Save className="size-3.5" />} onClick={save}>Save</Button>
+      <Button size="sm" icon={<Download className="size-3.5" />} onClick={exportReport}>Report</Button>
+      <Button size="sm" kind="primary" icon={<Pencil className="size-3.5" />} onClick={onEdit} disabled={!onEdit}>Edit</Button>
+    </>
+  );
   const tab = "h-auto flex-none gap-2 rounded-none px-1 py-3.5 text-[14.5px] font-semibold group-data-[orientation=horizontal]/tabs:after:bottom-[-1px]";
   const ti = "size-[18px]";
   return (
@@ -300,7 +315,13 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
         {a.summary && <SummaryList text={a.summary} />}
       </header>
 
-      <StatStrip a={a} />
+      <StickyBar sections={sections} actions={actionButtons} summary={<>
+        <span className="font-semibold">#{rank} {a.name}</span>
+        <span className={a.min_profit_in_range >= 0 ? good : bad}>Min {inr(a.min_profit_in_range, { sign: true })}</span>
+        <span className={bad}>Worst {loss === null ? "Unlimited" : inr(-loss)}</span>
+      </>} />
+
+      <div id="sv-overview" className="scroll-mt-32"><StatStrip a={a} /></div>
 
       {combos.length > 1 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
@@ -321,18 +342,18 @@ export default function StrategyView({ a, rank, title, best, combos, comboIdx, o
       {a.naked && <NakedWarning a={a} />}
 
       {/* 12-col grid: chart 8 / risk and reward 4 */}
-      <div className="grid items-start gap-6 xl:grid-cols-12">
+      <div id="sv-payoff" className="grid scroll-mt-32 items-start gap-6 xl:grid-cols-12">
         <Panel className="min-w-0 xl:col-span-8" title="Payoff at expiry" icon={<ChartLineUp weight="fill" className="size-[18px]" />} right={<span className="t-caption hidden md:block">Click the chart or drag the slider to test any level</span>}>
           <Explorer hero highlight={hoverLevel} legs={legs} reference={a.reference_spot} range={[a.range.low, a.range.high]} lotSize={a.lot_size} />
         </Panel>
         <aside className="min-w-0 xl:col-span-4"><RiskReward a={a} capital={capital} /></aside>
       </div>
 
-      <OrdersTable a={a} />
+      <div id="sv-orders" className="scroll-mt-32"><OrdersTable a={a} /></div>
 
       <MaxLossSugs a={a} onMap={onMap} />
 
-      <Tabs defaultValue="stress" className="gap-0">
+      <Tabs id="sv-analysis" defaultValue="stress" className="scroll-mt-32 gap-0">
         <TabsList variant="line" className="h-auto w-full justify-start gap-6 rounded-none border-b border-[var(--line)] p-0">
           <TabsTrigger className={tab} value="stress"><ChartBar weight="fill" className={ti} />Stress test</TabsTrigger>
           {a.hedges && <TabsTrigger className={tab} value="hedges"><ShieldPlus weight="fill" className={ti} />Hedges</TabsTrigger>}
