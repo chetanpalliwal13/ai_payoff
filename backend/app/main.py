@@ -37,6 +37,19 @@ from app.services import audit, get_costs, save_costs, service
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
 settings = get_settings()
 
+# CPU-heavy engine work runs in worker threads so the event loop stays free for the market WebSocket and other
+# requests; the semaphore caps how many calculations run at once, so a burst queues instead of piling up.
+_CALC_LIMIT = 3
+_calc_sem: asyncio.Semaphore | None = None
+
+
+async def _offload(fn, *args, **kwargs):
+    global _calc_sem
+    if _calc_sem is None:
+        _calc_sem = asyncio.Semaphore(_CALC_LIMIT)
+    async with _calc_sem:
+        return await asyncio.to_thread(fn, *args, **kwargs)
+
 DISCLAIMER = ("QuantDrift is a decision-support and education tool. It does not place orders and does not give "
               "investment advice. Options trading involves substantial risk of loss; SEBI studies show most "
               "individual F&O traders lose money. Payoffs, costs and margins are estimates; verify with your broker.")
@@ -282,33 +295,38 @@ async def strategy_evaluate(body: EvaluateIn):
     if not ref:
         raise HTTPException(409, "No reference spot available; enter one.")
     lot = service().lot_for(und)
-    eng = PayoffEngine(legs, lot, costs, ref, settings.risk_free_rate)
-    a = analyze(eng, ref, body.down_pct, body.up_pct, body.target_profit, body.stress_points, st.value)
-    a["underlying"] = und
-    a["lot_size"] = lot
-    a["notes"] = notes
-    a["priced_legs"] = [l.model_dump(mode="json") for l in legs]
     svc = service()
-    if body.light:
+
+    def work():
+        eng = PayoffEngine(legs, lot, costs, ref, settings.risk_free_rate)
+        a = analyze(eng, ref, body.down_pct, body.up_pct, body.target_profit, body.stress_points, st.value)
+        a["underlying"] = und
+        a["lot_size"] = lot
+        a["notes"] = notes
+        a["priced_legs"] = [l.model_dump(mode="json") for l in legs]
+        if body.light:
+            return a
+
+        def quote(expiry, strike, right):
+            hit = svc._cache.get((und, expiry))
+            q = next((x for x in hit[0].quotes if x.strike == strike and x.right == right), None) if hit else None
+            return execution_price(+1, q.bid, q.ask, q.ltp, costs.slippage_per_unit) if q else None
+
+        a["hedges"] = suggest_hedges(legs, lot, costs, ref, body.down_pct, body.up_pct, quote,
+                                     body.max_lots_per_strike or 3)
+
+        def side_quote(expiry, strike, right, sign):
+            hit = svc._cache.get((und, expiry))
+            q = next((x for x in hit[0].quotes if x.strike == strike and x.right == right), None) if hit else None
+            return execution_price(sign, q.bid, q.ask, q.ltp, costs.slippage_per_unit) if q else None
+
+        a["repairs"] = suggest_repairs(legs, lot, costs, ref, body.down_pct, body.up_pct, body.target_profit,
+                                       side_quote if svc._cache.get((und, min(l.expiry for l in legs))) else None,
+                                       body.max_lots_per_strike or 3, levels=stress_levels(body.down_pct, body.up_pct, body.stress_points))
         return a
 
-    def quote(expiry, strike, right):
-        hit = svc._cache.get((und, expiry))
-        q = next((x for x in hit[0].quotes if x.strike == strike and x.right == right), None) if hit else None
-        return execution_price(+1, q.bid, q.ask, q.ltp, costs.slippage_per_unit) if q else None
+    return await _offload(work)
 
-    a["hedges"] = suggest_hedges(legs, lot, costs, ref, body.down_pct, body.up_pct, quote,
-                                 body.max_lots_per_strike or 3)
-
-    def side_quote(expiry, strike, right, sign):
-        hit = svc._cache.get((und, expiry))
-        q = next((x for x in hit[0].quotes if x.strike == strike and x.right == right), None) if hit else None
-        return execution_price(sign, q.bid, q.ask, q.ltp, costs.slippage_per_unit) if q else None
-
-    a["repairs"] = suggest_repairs(legs, lot, costs, ref, body.down_pct, body.up_pct, body.target_profit,
-                                   side_quote if svc._cache.get((und, min(l.expiry for l in legs))) else None,
-                                   body.max_lots_per_strike or 3, levels=stress_levels(body.down_pct, body.up_pct, body.stress_points))
-    return a
 
 
 class StaticIn(BaseModel):
@@ -330,17 +348,22 @@ async def strategy_analyze_static(body: StaticIn):
     costs = body.costs or get_costs()
     legs = [l.model_copy(update={"price_basis": PriceBasis.MANUAL}) for l in body.legs]
     validate_legs(legs, body.max_lots_per_strike)
-    eng = PayoffEngine(legs, body.lot_size, costs, body.reference_spot, settings.risk_free_rate)
-    a = analyze(eng, body.reference_spot, body.down_pct, body.up_pct, body.target_profit, body.stress_points, "MANUAL")
-    a["priced_legs"] = [l.model_dump(mode="json") for l in legs]
-    if body.light:
+
+    def work():
+        eng = PayoffEngine(legs, body.lot_size, costs, body.reference_spot, settings.risk_free_rate)
+        a = analyze(eng, body.reference_spot, body.down_pct, body.up_pct, body.target_profit, body.stress_points, "MANUAL")
+        a["priced_legs"] = [l.model_dump(mode="json") for l in legs]
+        if body.light:
+            return a
+        a["hedges"] = suggest_hedges(legs, body.lot_size, costs, body.reference_spot, body.down_pct, body.up_pct, None,
+                                     body.max_lots_per_strike or 3)
+        a["repairs"] = suggest_repairs(legs, body.lot_size, costs, body.reference_spot, body.down_pct, body.up_pct,
+                                       body.target_profit, None, body.max_lots_per_strike or 3,
+                                       levels=stress_levels(body.down_pct, body.up_pct, body.stress_points))
         return a
-    a["hedges"] = suggest_hedges(legs, body.lot_size, costs, body.reference_spot, body.down_pct, body.up_pct, None,
-                                 body.max_lots_per_strike or 3)
-    a["repairs"] = suggest_repairs(legs, body.lot_size, costs, body.reference_spot, body.down_pct, body.up_pct,
-                                   body.target_profit, None, body.max_lots_per_strike or 3,
-                                   levels=stress_levels(body.down_pct, body.up_pct, body.stress_points))
-    return a
+
+    return await _offload(work)
+
 
 
 class CurveIn(BaseModel):
@@ -357,16 +380,21 @@ class CurveIn(BaseModel):
 
 @app.post("/api/payoff/curve", dependencies=[api])
 async def payoff_curve(body: CurveIn):
-    eng = PayoffEngine(body.legs, body.lot_size or service().lot_size, body.costs or get_costs(), body.reference_spot,
-                       settings.risk_free_rate)
-    at = datetime.now(IST) + timedelta(days=body.mtm_days_forward)
-    c = eng.curve(body.center or body.reference_spot, body.window_pct, body.step_pct, body.include_mtm, at)
-    c["reference_spot"] = body.reference_spot
-    c["center"] = body.center or body.reference_spot
-    ext = eng.extremes()
-    c["max_profit"], c["max_loss"] = ext["max_profit"], ext["max_loss"]
-    c["max_profit_unlimited"], c["max_loss_unlimited"] = ext["max_profit_unlimited"], ext["max_loss_unlimited"]
-    return c
+    lot = body.lot_size or service().lot_size
+    costs = body.costs or get_costs()
+
+    def work():
+        eng = PayoffEngine(body.legs, lot, costs, body.reference_spot, settings.risk_free_rate)
+        at = datetime.now(IST) + timedelta(days=body.mtm_days_forward)
+        c = eng.curve(body.center or body.reference_spot, body.window_pct, body.step_pct, body.include_mtm, at)
+        c["reference_spot"] = body.reference_spot
+        c["center"] = body.center or body.reference_spot
+        ext = eng.extremes()
+        c["max_profit"], c["max_loss"] = ext["max_profit"], ext["max_loss"]
+        c["max_profit_unlimited"], c["max_loss_unlimited"] = ext["max_profit_unlimited"], ext["max_loss_unlimited"]
+        return c
+
+    return await _offload(work)
 
 
 # ---------------------------------------------------------------- optimizer
@@ -406,7 +434,7 @@ async def run_optimize(req: OptimizeRequest):
     lot = req.lot_size or svc.lot_for(spec.code)
     statuses = {c.status for c in chains.values()}
     data_status = "/".join(sorted(s.value for s in statuses)) or st.value
-    res = await asyncio.to_thread(optimize, chains, px, req, lot, data_status)
+    res = await _offload(optimize, chains, px, req, lot, data_status)
     res["underlying"] = spec.code
     res["lot_size"] = lot
     res["slots"] = _label_underlying(res["slots"], spec.code)
