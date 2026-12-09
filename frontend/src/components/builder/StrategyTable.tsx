@@ -109,7 +109,8 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
       </div>
       {err && <p className="px-4 pb-2 text-[12.5px] text-[var(--bad-ink)]">{err}</p>}
 
-      <div className="overflow-x-auto thin-scroll">
+      {/* fixed height: about four rows show, more rows scroll inside, so the chart below never moves */}
+      <div className="h-[13.5rem] overflow-auto no-scrollbar">
         <table className="tbl tbl-premium min-w-[640px] text-[13px]" aria-label="Strategies">
           <thead>
             <tr>
