@@ -459,6 +459,7 @@ class SaveIn(BaseModel):
     up_pct: float = 2.0
     target_profit: float | None = None
     notes: str | None = None
+    underlying: str | None = None       # index the strategy was built on, so the builder can reopen it in the right workspace
 
 
 @app.get("/api/strategies", dependencies=[api])
@@ -468,7 +469,8 @@ async def list_strategies():
         return [{"id": r.id, "name": r.name, "created_at": r.created_at, "reference_spot": r.reference_spot,
                  "data_source": r.data_source, "summary": r.analysis.get("summary"),
                  "strategy_name": r.analysis.get("name"), "min_profit_in_range": r.analysis.get("min_profit_in_range"),
-                 "max_loss": r.analysis.get("max_loss"), "naked": r.analysis.get("naked")} for r in rows]
+                 "max_loss": r.analysis.get("max_loss"), "naked": r.analysis.get("naked"),
+                 "underlying": (r.payload or {}).get("underlying")} for r in rows]
 
 
 @app.post("/api/strategies", dependencies=[api])

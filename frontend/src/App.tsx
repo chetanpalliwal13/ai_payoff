@@ -4,6 +4,7 @@ import { Activity, Bookmark, History as HistoryIcon, Moon, Plug, Rows3, Rows4, S
 import type { AdapterStatus, IndexQuote, LegIn } from "./api";
 import ErrorBoundary from "./components/ErrorBoundary";
 import CommandPalette, { openPalette } from "./components/CommandPalette";
+import { requestLeg } from "./lib/addLeg";
 import { Toaster } from "./components/shadcn/sonner";
 import { DataBadge, Kbd } from "./components/ui";
 import { useMarket } from "./hooks/useMarket";
@@ -212,7 +213,7 @@ export default function App() {
             </div>
           )}
         </header>
-        <CommandPalette items={[
+        <CommandPalette onLeg={(r) => { go("build"); requestLeg(r); }} items={[
           ...PAGES.map((p, i) => ({ id: p.id, group: "Go to", label: p.label, hint: p.hint, shortcut: String(i + 1), icon: <p.icon className="size-4" />, run: () => go(p.id) })),
           ...quotes.map((q) => ({ id: `idx-${q.code}`, group: "Plan for index", label: `Plan ${q.code}`, hint: q.name, run: () => { setPlanIndex(q.code); go("plan"); } })),
           { id: "theme", group: "Actions", label: theme === "dark" ? "Switch to light theme" : "Switch to dark theme", icon: theme === "dark" ? <Sun className="size-4" /> : <Moon className="size-4" />, run: () => setTheme(theme === "dark" ? "light" : "dark") },

@@ -31,6 +31,9 @@
   --series-3: #00b894;
   --series-4: #6a4ce2;
   --series-5: #ee7fac;
+  --series-6: #b8860b;
+  --series-7: #0891b2;
+  --series-8: #8b5a2b;
   --good: #14a35b;
   --good-ink: #0f8a4c;
   --good-fill: #f1fbf6;
@@ -71,6 +74,9 @@
   --series-3: #19d3a7;
   --series-4: #9f8cff;
   --series-5: #f06fa6;
+  --series-6: #e6c23a;
+  --series-7: #38bdf8;
+  --series-8: #c49a6c;
   --good: #3fbf7f;
   --good-ink: #5fd497;
   --good-fill: rgba(46, 204, 113, 0.14);
@@ -157,8 +163,8 @@
 .card-hover { transition: border-color .15s, box-shadow .15s; }
 .card-hover:hover { border-color: color-mix(in srgb, var(--accent) 35%, var(--line)); box-shadow: 0 2px 4px rgba(16,24,40,.06), 0 10px 24px -10px rgba(16,24,40,.18); }
 /* Primary action: flat accent fill, no gradient or glow. */
-.btn-primary { background: var(--accent); color: var(--accent-ink); border: 0; transition: background-color .12s; }
-.btn-primary:hover:not(:disabled) { background: color-mix(in srgb, var(--accent) 88%, black); }
+.btn-primary { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 92%, white), var(--accent)); color: var(--accent-ink); border: 0; box-shadow: inset 0 1px 0 rgba(255,255,255,.22), 0 1px 2px color-mix(in srgb, var(--accent) 40%, transparent); transition: filter .12s; }
+.btn-primary:hover:not(:disabled) { filter: brightness(1.06); }
 .btn-primary:disabled { opacity: .4; }
 .kbd { font: 600 12px/1 ui-monospace, SFMono-Regular, Menlo, monospace; padding: 3px 5px; border-radius: 4px; background: color-mix(in srgb, currentColor 14%, transparent); color: inherit; }
 .brand-gradient { background: var(--accent); color: var(--accent-ink); }
@@ -176,6 +182,11 @@
 @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
+/* Slim scrollbar for panels that scroll inside a card, so the arrows and a fat track do not frame the content. */
+.thin-scroll { scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.thin-scroll::-webkit-scrollbar { width: 8px; height: 8px; }
+.thin-scroll::-webkit-scrollbar-thumb { background: var(--line); border-radius: 8px; }
+.thin-scroll::-webkit-scrollbar-button { display: none; }
 @media (prefers-reduced-motion: reduce) { .fade-in { animation: none; } }
 
 

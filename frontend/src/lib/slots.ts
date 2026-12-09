@@ -24,12 +24,18 @@ export interface Workspace {
   combinedOpen: boolean;
 }
 
-export const MAX_SLOTS = 4;
-export const SLOT_COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)", "var(--series-4)"];
-const LETTERS = ["A", "B", "C", "D", "E", "F"];
+/** Eight is a readable ceiling: eight distinct line colours on one chart, and each strategy costs two server calls per refresh. */
+export const MAX_SLOTS = 8;
+export const SLOT_COLORS = Array.from({ length: MAX_SLOTS }, (_, i) => `var(--series-${i + 1})`);
+const LETTERS = ["A", "B", "C", "D", "E", "F", "G", "H"];
 const LEGACY_KEY = "qd_versions_build";
 const wsKey = (index: string) => `qd_workspace_v1:${index}`;
 const uid = () => Math.random().toString(36).slice(2, 9);
+
+/** The legs that take part in calculations: switched-off legs are dropped and the UI-only flag never reaches the server. */
+export function onLegs(legs: LegIn[]): LegIn[] {
+  return legs.filter((l) => !l.off).map(({ off: _off, ...l }) => l);
+}
 
 export function newSlot(taken: StrategySlot[], over: Partial<StrategySlot> = {}): StrategySlot {
   const id = uid();
@@ -81,7 +87,7 @@ export function mergeLegs(slots: StrategySlot[]): { legs: LegIn[]; merged: numbe
   const map = new Map<string, LegIn>();
   let merged = 0;
   for (const s of slots) {
-    for (const l of s.legs) {
+    for (const l of onLegs(s.legs)) {
       const k = `${l.expiry}|${l.strike}|${l.right}`;
       const hit = map.get(k);
       if (hit) { hit.lots += l.lots; merged += 1; } else map.set(k, { ...l });

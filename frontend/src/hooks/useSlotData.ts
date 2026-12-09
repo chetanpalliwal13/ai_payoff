@@ -1,17 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { api, type Analysis, type Curve, type LegIn } from "../api";
-import type { StrategySlot } from "../lib/slots";
+import { onLegs, type StrategySlot } from "../lib/slots";
 
 export interface SlotData { key: string; a: Analysis; c: Curve }
 
 export const dataKey = (index: string, legs: LegIn[], down: number, up: number, target: number | null, maxLots: number) =>
-  JSON.stringify({ index, legs, down, up, target, maxLots });
+  JSON.stringify({ index, legs: onLegs(legs), down, up, target, maxLots });
 
-/** One evaluate (light, cached chains only) and one curve per strategy. */
-export async function loadSlotData(index: string, legs: LegIn[], down: number, up: number, target: number | null, maxLots: number): Promise<SlotData> {
+/** One evaluate (light, cached chains only) and one curve per strategy. Legs switched off are left out. */
+export async function loadSlotData(index: string, allLegs: LegIn[], down: number, up: number, target: number | null, maxLots: number): Promise<SlotData> {
+  const legs = onLegs(allLegs);
   const a = await api.evaluate({ legs, down_pct: down, up_pct: up, target_profit: target, max_lots_per_strike: maxLots, light: true, underlying: index });
   const c = await api.curve({ legs: a.priced_legs, reference_spot: a.reference_spot, center: a.reference_spot, window_pct: 15, step_pct: 0.25, include_mtm: false, lot_size: a.lot_size });
-  return { key: dataKey(index, legs, down, up, target, maxLots), a, c };
+  return { key: dataKey(index, allLegs, down, up, target, maxLots), a, c };
 }
 
 /**

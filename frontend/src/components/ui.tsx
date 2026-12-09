@@ -15,15 +15,15 @@ export function Card({ children, className = "", bodyClassName = "", title, righ
       transition={{ duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
       className={cn("card", className)}>
       {(title || right) && (
-        <header className="flex items-center gap-3 px-4 pt-3 pb-2">
+        <header className="flex items-center gap-3 border-b border-[var(--line-soft)] px-4 py-3">
           <div className="min-w-0">
-            <h2 className="text-[14px] font-semibold">{title}</h2>
+            <h2 className="text-[14.5px] font-semibold tracking-[-0.005em]">{title}</h2>
             {subtitle && <div className="text-[12.5px] text-[var(--ink-3)]">{subtitle}</div>}
           </div>
           {right && <div className="ml-auto flex shrink-0 items-center gap-2">{right}</div>}
         </header>
       )}
-      <div className={cn(bodyClassName.includes("p-0") ? "" : (title || right) ? "px-4 pb-4" : "p-4", bodyClassName)}>{children}</div>
+      <div className={cn(bodyClassName.includes("p-0") ? "" : (title || right) ? "px-4 pb-4 pt-3.5" : "p-4", bodyClassName)}>{children}</div>
     </motion.section>
   );
 }
@@ -35,7 +35,7 @@ export function Button({ children, onClick, kind = "default", size = "md", disab
   icon?: ReactNode; title?: string; className?: string; type?: "button" | "submit";
 }) {
   const variant = kind === "default" || kind === "outline" ? "outline" : kind === "ghost" ? "ghost" : "default";
-  const sizes = { sm: "h-8 rounded-[6px] px-3 text-[13px]", md: "h-9 rounded-[6px] px-4 text-[13.5px]", lg: "h-10 rounded-[6px] px-5 text-[14px]" };
+  const sizes = { sm: "h-8 rounded-[8px] px-3 text-[13px]", md: "h-9 rounded-[8px] px-4 text-[13.5px]", lg: "h-10 rounded-[8px] px-5 text-[14px]" };
   const looks: Record<BtnKind, string> = {
     primary: "btn-primary",
     outline: "border border-[var(--accent)] bg-[var(--surface)] text-[var(--accent)] shadow-none hover:bg-[var(--accent-soft)]",

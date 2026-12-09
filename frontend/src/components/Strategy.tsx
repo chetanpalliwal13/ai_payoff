@@ -1,7 +1,8 @@
 import { Fragment, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
-import { Coins, Crosshair, Receipt, ShieldWarning, TrendDown, TrendUp, Wallet } from "@phosphor-icons/react";
+import { Check, Coins, Copy as CopyIcon, Crosshair, Receipt, ShieldWarning, TrendDown, TrendUp, Wallet } from "@phosphor-icons/react";
+import { TOOL_BTN } from "./builder/buttons";
 import { useApp } from "../App";
 import { api, toPricedLegs, type Analysis, type RepairLeg } from "../api";
 import { inr, lvl, pct } from "../lib/format";
@@ -40,33 +41,35 @@ export function LegTable({ a }: { a: Analysis }) {
   const text = a.legs.map((l) => `${l.side} ${l.lots} lot (${l.quantity} qty) ${a.underlying ?? "NIFTY"} ${l.expiry} ${l.strike} ${l.right}E @ limit ${l.entry_price.toFixed(2)}`).join("\n");
   return (
     <div>
-      <div className="mb-2 flex items-center justify-between">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="t-caption">Manual execution only. QuantDrift never sends orders.</div>
-        <Button kind="ghost" onClick={() => navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}>
-          {copied ? "Copied ✓" : "Copy orders"}
-        </Button>
+        <button type="button" className={TOOL_BTN} onClick={() => navigator.clipboard.writeText(text).then(() => { setCopied(true); setTimeout(() => setCopied(false), 1500); })}>
+          {copied ? <Check className="size-4" aria-hidden /> : <CopyIcon className="size-4" aria-hidden />}{copied ? "Copied" : "Copy orders"}
+        </button>
       </div>
-      <div className="tbl-wrap is-flat">
-        <table className="tbl min-w-[640px]">
-          <thead>
-            <tr>
-              <th >Side</th><th >Contract</th><th className="text-right">Lots</th><th className="text-right">Qty</th><th className="text-right">Bid</th><th className="text-right">Ask</th><th className="text-right">Price used</th><th >Basis</th><th className="text-right">Premium</th>
-            </tr>
-          </thead>
-          <tbody>
-            {a.legs.map((l, i) => (
-              <tr key={i}>
-                <td className={`font-semibold ${l.side === "BUY" ? "text-[var(--accent)]" : "text-[var(--bad-ink)]"}`}>{l.side === "BUY" ? "Buy" : "Sell"}</td>
-                <td >{l.strike} {l.right}E <span className="t-caption">{l.expiry}</span></td>
-                <td className="text-right">{l.lots}</td><td className="text-right">{l.quantity}</td>
-                <td className="text-right">{l.bid?.toFixed(2) ?? "—"}</td><td className="text-right">{l.ask?.toFixed(2) ?? "—"}</td>
-                <td className="text-right font-medium">{l.entry_price.toFixed(2)}</td>
-                <td ><span className={`t-caption ${l.price_basis === "BID_ASK" ? "!text-[var(--ink-2)]" : "!text-[var(--warn-ink)]"}`}>{l.price_basis === "BID_ASK" ? (l.side === "BUY" ? "ask+slip" : "bid−slip") : l.price_basis}</span></td>
-                <td className={`text-right ${l.premium_cashflow < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{inr(l.premium_cashflow, { sign: true })}</td>
+      {/* same table look as the legs table and the Plan orders: premium header, filled side badges, CE and PE chips */}
+      <div className="overflow-hidden rounded-[10px] border border-[var(--line)]">
+        <div className="overflow-x-auto thin-scroll">
+          <table className="tbl tbl-premium min-w-[640px]" aria-label="Orders to place">
+            <thead>
+              <tr>
+                <th className="!pl-4">Action</th><th>Contract</th><th className="text-right">Lots</th><th className="text-right">Qty</th><th className="text-right">Bid / Ask</th><th className="text-right">Limit price</th><th className="text-right !pr-4">Cashflow</th>
               </tr>
-            ))}
-          </tbody>
-        </table>
+            </thead>
+            <tbody>
+              {a.legs.map((l, i) => (
+                <tr key={i}>
+                  <td className="!pl-4"><span className={`inline-flex h-7 min-w-[52px] items-center justify-center rounded-md px-2.5 text-[12.5px] font-bold text-white ${l.side === "BUY" ? "bg-[var(--accent)]" : "bg-[var(--bad)]"}`}>{l.side === "BUY" ? "BUY" : "SELL"}</span></td>
+                  <td className="font-semibold"><span className="mr-2">{a.underlying ?? "NIFTY"} {l.strike}</span><span className={`mr-2 inline-flex h-5 items-center rounded px-1.5 text-[11.5px] font-bold ${l.right === "C" ? "bg-[var(--good-soft)] text-[var(--good-ink)]" : "bg-[var(--bad-soft)] text-[var(--bad-ink)]"}`}>{l.right === "C" ? "CE" : "PE"}</span><span className="font-normal text-[var(--ink-2)]">{l.expiry}</span></td>
+                  <td className="num text-right">{l.lots}</td><td className="num text-right">{l.quantity}</td>
+                  <td className="num text-right text-[var(--ink-2)]">{l.bid?.toFixed(2) ?? "—"} / {l.ask?.toFixed(2) ?? "—"}</td>
+                  <td className="num text-right font-medium">₹{l.entry_price.toFixed(2)}<span className={`block text-[12px] font-normal ${l.price_basis === "BID_ASK" ? "text-[var(--ink-3)]" : "text-[var(--warn-ink)]"}`}>{l.price_basis === "BID_ASK" ? (l.side === "BUY" ? "ask plus slippage" : "bid minus slippage") : l.price_basis}</span></td>
+                  <td className={`num text-right font-medium !pr-4 ${l.premium_cashflow < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]"}`}>{inr(l.premium_cashflow, { sign: true })}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

@@ -128,7 +128,8 @@ export interface Curve {
   max_profit: number | null; max_loss: number | null; max_profit_unlimited: boolean; max_loss_unlimited: boolean;
 }
 
-export interface LegIn { expiry: string; strike: number; right: Right; lots: number; price?: number | null; }
+/** `off` is a UI-only flag: the leg stays in the table but is left out of every calculation (see onLegs in lib/slots). */
+export interface LegIn { expiry: string; strike: number; right: Right; lots: number; price?: number | null; off?: boolean; }
 
 const TOKEN_KEY = "qd_token"; // optional shared API token (only if QD_API_TOKEN is set on the server)
 
@@ -167,6 +168,7 @@ export const api = {
   curve: (body: Record<string, unknown>) => post<Curve>("/api/payoff/curve", body),
   optimize: (body: Partial<OptimizeRequest>) => post<OptimizeResult>("/api/optimize", body),
   strategies: () => req<SavedRow[]>("/api/strategies"),
+  strategy: (id: number) => req<{ id: number; name: string; payload: { legs: LegIn[]; down_pct: number; up_pct: number; target_profit: number | null; underlying?: string | null } }>(`/api/strategies/${id}`),
   save: (body: Record<string, unknown>) => post<{ id: number }>("/api/strategies", body),
   remove: (id: number) => req<{ ok: boolean }>(`/api/strategies/${id}`, { method: "DELETE" }),
   compare: (ids: number[]) => post<{ reference_spot: number; items: { id: number; name: string; analysis: Analysis; curve: Curve }[] }>("/api/strategies/compare", { ids }),
@@ -182,6 +184,8 @@ export const api = {
 export interface SavedRow {
   id: number; name: string; created_at: string; reference_spot: number; data_source: string; summary: string;
   strategy_name: string; min_profit_in_range: number; max_loss: number | null; naked: boolean;
+  /** index it was built on; absent for strategies saved before this was recorded */
+  underlying?: string | null;
 }
 
 type Pcts = Record<string, number | null>;
