@@ -28,6 +28,9 @@ interface Props {
   onPick?: (x: number) => void;
   height?: number;
   label?: string;
+  /** several strategies drawn together: no profit/loss fill or best/worst guides (they would follow one line only),
+   *  every line keeps its own colour and name in the hover card */
+  overlay?: boolean;
 }
 
 const M = { l: 84, r: 18, t: 22, b: 58 };
@@ -59,7 +62,7 @@ function withCrossings(x: number[], y: number[]) {
   return { X, Y };
 }
 
-export default function PayoffChart({ series, reference, range, sigma, breakevens = [], marker, highlight, domain, onPick, height = 340, label = "Payoff chart" }: Props) {
+export default function PayoffChart({ series, reference, range, sigma, breakevens = [], marker, highlight, domain, onPick, height = 340, label = "Payoff chart", overlay = false }: Props) {
   const u = useUnderlying();
   const cid = useId().replace(/:/g, "");
   const wrap = useRef<HTMLDivElement>(null);
@@ -201,22 +204,22 @@ export default function PayoffChart({ series, reference, range, sigma, breakeven
             <stop offset="0" stopColor="var(--bad)" stopOpacity={0.04} /><stop offset="1" stopColor="var(--bad)" stopOpacity={0.3} />
           </linearGradient>
         </defs>
-        <path d={zones.pos} fill={`url(#${cid}-gp)`} />
-        <path d={zones.neg} fill={`url(#${cid}-gn)`} />
-        {guide(extremes.hi, "max") && (
+        {!overlay && <path d={zones.pos} fill={`url(#${cid}-gp)`} />}
+        {!overlay && <path d={zones.neg} fill={`url(#${cid}-gn)`} />}
+        {!overlay && guide(extremes.hi, "max") && (
           <g>
             <line x1={M.l} x2={w - M.r} y1={sy(extremes.hi)} y2={sy(extremes.hi)} stroke="var(--good)" strokeDasharray="5 4" opacity={0.7} />
             <text x={M.l + 6} y={sy(extremes.hi) - 6} fontSize="11.5" fontWeight={600} fill="var(--good-ink)" className="num" stroke="var(--surface)" strokeWidth={3} paintOrder="stroke">Best in view {inr(extremes.hi, { sign: true })}</text>
           </g>
         )}
-        {guide(extremes.lo, "min") && (
+        {!overlay && guide(extremes.lo, "min") && (
           <g>
             <line x1={M.l} x2={w - M.r} y1={sy(extremes.lo)} y2={sy(extremes.lo)} stroke="var(--bad)" strokeDasharray="5 4" opacity={0.7} />
             <text x={M.l + 6} y={sy(extremes.lo) + 15} fontSize="11.5" fontWeight={600} fill="var(--bad-ink)" className="num" stroke="var(--surface)" strokeWidth={3} paintOrder="stroke">Worst in view {inr(extremes.lo)}</text>
           </g>
         )}
-        <text x={w - M.r - 6} y={M.t + 15} textAnchor="end" fontSize="12" fill="var(--good-ink)">▲ Profit</text>
-        <text x={w - M.r - 6} y={M.t + ih - 6} textAnchor="end" fontSize="12" fill="var(--bad-ink)">▼ Loss</text>
+        {!overlay && <text x={w - M.r - 6} y={M.t + 15} textAnchor="end" fontSize="12" fill="var(--good-ink)">▲ Profit</text>}
+        {!overlay && <text x={w - M.r - 6} y={M.t + ih - 6} textAnchor="end" fontSize="12" fill="var(--bad-ink)">▼ Loss</text>}
 
         {/* zero line */}
         {yDomain[0] < 0 && yDomain[1] > 0 && <line x1={M.l} x2={w - M.r} y1={sy(0)} y2={sy(0)} stroke="var(--ink-2)" strokeWidth={1} opacity={0.55} />}
@@ -309,7 +312,9 @@ export default function PayoffChart({ series, reference, range, sigma, breakeven
         {hover !== null && hoverY !== null && (
           <g pointerEvents="none">
             <line x1={sx(hover)} x2={sx(hover)} y1={M.t} y2={M.t + ih} stroke="var(--ink-3)" strokeWidth={0.75} strokeDasharray="3 3" />
-            <circle cx={sx(hover)} cy={sy(hoverY)} r={4} fill={primary.color} stroke="var(--surface)" strokeWidth={2} />
+            {overlay
+              ? series.filter((s) => !s.faint).map((s) => <circle key={s.name} cx={sx(hover)} cy={sy(interp(s.x, s.y, hover))} r={4} fill={s.color} stroke="var(--surface)" strokeWidth={2} />)
+              : <circle cx={sx(hover)} cy={sy(hoverY)} r={4} fill={primary.color} stroke="var(--surface)" strokeWidth={2} />}
           </g>
         )}
       </svg>
@@ -322,7 +327,7 @@ export default function PayoffChart({ series, reference, range, sigma, breakeven
           {series.filter((s) => !s.faint).map((s) => (
             <div key={s.name} className="num flex items-center gap-2">
               <span className="inline-block h-0.5 w-3" style={{ background: s.color }} />
-              <span className="text-[var(--ink-3)]">{s.split ? "P&L on expiry" : s.name.replace(/^Est\. MTM( today)?/, "P&L on target date")}</span>
+              <span className="text-[var(--ink-3)]">{overlay ? s.name : s.split ? "P&L on expiry" : s.name.replace(/^Est\. MTM( today)?/, "P&L on target date")}</span>
               <span className="ml-auto font-medium">{inr(interp(s.x, s.y, hover), { sign: true })}</span>
             </div>
           ))}

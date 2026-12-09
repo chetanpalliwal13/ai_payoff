@@ -23,6 +23,10 @@ import { fadeSwap, spring } from "../lib/motion";
 import { indexLook } from "../components/plan/IndexPicker";
 import { CheckCircle, WarningCircle } from "@phosphor-icons/react";
 import { toneStyle, type Tone } from "../components/plan/RangeInput";
+import { useWorkspace, type WorkspaceApi } from "../hooks/useWorkspace";
+import { MAX_SLOTS, type StrategySlot } from "../lib/slots";
+import SlotStrip from "../components/builder/SlotStrip";
+import SlotCompare from "../components/builder/SlotCompare";
 
 
 const fmtOI = (x: number | null) => (x === null ? "—" : x >= 1e5 ? `${(x / 1e5).toFixed(1)}L` : x.toLocaleString("en-IN"));
@@ -204,30 +208,64 @@ function PositionPanel({ a, busy, capital }: { a: Analysis | null; busy: boolean
   );
 }
 
+interface Handoff { original: BState; label: string; note?: string }
+
+/** Shell: owns the index and the workspace of up to four strategies; the editor below is re-created per strategy. */
 export default function Builder() {
-  const { builderLegs, setBuilderLegs, builderMeta, backTo, goBack, capital, setCapital, planIndex, quotes } = useApp();
+  const { builderLegs, setBuilderLegs, builderMeta, planIndex } = useApp();
   const [index, setIndexState] = useState<string>(() => localStorage.getItem("qd_live_index") ?? planIndex);
+  const setIndex = (c: string) => { setIndexState(c); localStorage.setItem("qd_live_index", c); };
+  const wsApi = useWorkspace(index);
+  const handoffs = useRef(new Map<string, Handoff>());
+  const [pending, setPending] = useState<{ legs: LegIn[]; meta: typeof builderMeta } | null>(null);
+
+  // a strategy sent from Plan arrives as a NEW slot, so what you were building is never overwritten
+  useEffect(() => {
+    if (!builderLegs) return;
+    setPending({ legs: builderLegs, meta: builderMeta });
+    if (planIndex !== index) setIndex(planIndex);
+    setBuilderLegs(null);
+  }, [builderLegs]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!pending || index !== planIndex) return;
+    const m = pending.meta;
+    const lots = Math.max(3, ...pending.legs.map((l) => Math.abs(l.lots)), ...(m?.original ?? []).map((l) => Math.abs(l.lots)));
+    const over = {
+      legs: pending.legs, down: m?.params?.down ?? -2, up: m?.params?.up ?? 2, target: m?.params ? m.params.target : 10000,
+      maxLots: Math.max(m?.params?.maxLots ?? 3, lots), name: (m?.originalLabel ?? "From Plan").replace(/^Original:\s*/i, "").slice(0, 28),
+    };
+    if (wsApi.slots.length >= MAX_SLOTS) wsApi.remove(wsApi.slots[wsApi.slots.length - 1].id);
+    const id = wsApi.add(over);
+    if (id && m) handoffs.current.set(id, { original: { legs: m.original, down: over.down, up: over.up, target: over.target, maxLots: over.maxLots, underlying: planIndex }, label: m.originalLabel, note: m.appliedLabel });
+    setPending(null);
+  }, [pending, index]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  return <SlotBuilder key={`${index}:${wsApi.active.id}`} slot={wsApi.active} wsApi={wsApi} index={index} setIndex={setIndex} handoff={handoffs.current.get(wsApi.active.id)} onHandoffUsed={() => handoffs.current.delete(wsApi.active.id)} />;
+}
+
+function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: { slot: StrategySlot; wsApi: WorkspaceApi; index: string; setIndex: (c: string) => void; handoff?: Handoff; onHandoffUsed: () => void }) {
+  const { backTo, goBack, capital, setCapital, quotes } = useApp();
   const [infos, setInfos] = useState<IndexInfo[]>([]);
   const [expiries, setExpiries] = useState<string[]>([]);
-  const [expiry, setExpiry] = useState<string | null>(null);
+  const [expiry, setExpiry] = useState<string | null>(slot.legs[0]?.expiry ?? null);
   const { chain: chainRaw, chainError, status } = useMarket(expiry, index);
   const chain = chainRaw && chainRaw.underlying === index ? chainRaw : null;
   const info = infos.find((i) => i.code === index);
-  const [legs, setLegs] = useState<LegIn[]>([]);
-  const [maxLots, setMaxLots] = useState(3);
-  const [down, setDown] = useState(-2);
-  const [up, setUp] = useState(2);
-  const [target, setTarget] = useState<number | null>(10000);
+  const [legs, setLegs] = useState<LegIn[]>(slot.legs);
+  const [maxLots, setMaxLots] = useState(slot.maxLots);
+  const [down, setDown] = useState(slot.down);
+  const [up, setUp] = useState(slot.up);
+  const [target, setTarget] = useState<number | null>(slot.target);
   const chainBox = useRef<HTMLDivElement>(null);
   const centredFor = useRef("");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
   const [analysisKey, setAnalysisKey] = useState("");
-  const [manual, setManual] = useState<string[]>([]);
+  const [manual, setManual] = useState<string[]>(slot.manual);
   const [tick, setTick] = useState(0);
   const force = useRef(false);
   const [okAt, setOkAt] = useState<number | null>(null);
   const touch = (...keys: string[]) => setManual((m) => [...new Set([...m, ...keys])]);
-  const ver = useVersions<BState>("qd_versions_build", fetchB, normB);
+  const ver = useVersions<BState>(slot.versionKey, fetchB, normB);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [saveOpen, setSaveOpen] = useState(false);
@@ -236,36 +274,24 @@ export default function Builder() {
   const [lowTab, setLowTab] = useState<"chain" | "ready" | "saved">("chain");
   const [saveName, setSaveName] = useState("");
   const [saving, setSaving] = useState(false);
-  const adoptIndex = (c: string) => { setIndexState(c); localStorage.setItem("qd_live_index", c); };
-  /** switching index starts a fresh strategy: legs from another index must never be priced against this chain */
-  const switchIndex = (c: string) => {
-    if (c === index) return;
-    adoptIndex(c); setLegs([]); setManual([]); setAnalysis(null); setExpiry(null); setExpiries([]); setErr(null); setLowTab("chain");
-  };
+  /** each index has its own workspace, so switching keeps every strategy and brings the other index's back */
+  const switchIndex = (c: string) => { if (c !== index) setIndex(c); };
   useEffect(() => { api.indices().then((r) => setInfos(r.indices)).catch(() => undefined); }, []);
 
   useEffect(() => {
     api.expiries(index).then((e) => { setExpiries(e.expiries); setExpiry((x) => x ?? e.expiries[0] ?? null); setErr(null); }).catch((e) => setErr(String(e.message)));
   }, [status?.adapter, index]);
-  // coming back later: continue from the state that was shown last
+  // a strategy sent from Plan: the Original is the strategy as it was BEFORE the hedge or suggestion was applied
   useEffect(() => {
-    if (!builderLegs && ver.current) { const st = ver.current.state; setLegs(st.legs); setDown(st.down); setUp(st.up); setTarget(st.target); setMaxLots(st.maxLots); setManual(st.manual ?? []); adoptIndex(st.underlying ?? "NIFTY"); if (st.legs[0]) setExpiry(st.legs[0].expiry); }
+    if (!handoff) return;
+    ver.reset(handoff.original, handoff.label);
+    if (handoff.note) ver.setNote(handoff.note);
+    onHandoffUsed();
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-
+  // keep the workspace copy of this strategy current (it is what Compare and the next visit read)
   useEffect(() => {
-    if (!builderLegs) return;
-    const m = builderMeta;
-    const lots = Math.max(3, ...builderLegs.map((l) => Math.abs(l.lots)), ...(m?.original ?? []).map((l) => Math.abs(l.lots)));
-    if (m) {
-      // the Original is the strategy as it was BEFORE the hedge / suggestion was applied
-      ver.reset({ legs: m.original, down: m.params?.down ?? down, up: m.params?.up ?? up, target: m.params ? m.params.target : target, maxLots: Math.max(m.params?.maxLots ?? 3, lots), underlying: planIndex }, m.originalLabel);
-      if (m.appliedLabel) ver.setNote(m.appliedLabel);
-      if (m.params) { setDown(m.params.down); setUp(m.params.up); setTarget(m.params.target); }
-    }
-    adoptIndex(planIndex); setManual([]); setLegs(builderLegs); setMaxLots((x) => Math.max(m?.params?.maxLots ?? x, lots));
-    if (builderLegs[0]) setExpiry(builderLegs[0].expiry);
-    setBuilderLegs(null);
-  }, [builderLegs, setBuilderLegs]); // eslint-disable-line react-hooks/exhaustive-deps
+    wsApi.patch(slot.id, { legs, down, up, target, maxLots, manual });
+  }, [JSON.stringify(legs), down, up, target, maxLots, JSON.stringify(manual)]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // snapshot every settled change (legs or any parameter)
   const bstate: BState = { legs, down, up, target, maxLots, manual, underlying: index };
@@ -281,7 +307,6 @@ export default function Builder() {
   const restore = (id: number) => {
     const st = ver.restore(id);
     if (!st) return;
-    adoptIndex(st.underlying ?? "NIFTY");
     setLegs(st.legs); setDown(st.down); setUp(st.up); setTarget(st.target); setMaxLots(st.maxLots); setManual(st.manual ?? []);
     if (st.legs[0]) setExpiry(st.legs[0].expiry);
   };
@@ -491,9 +516,10 @@ export default function Builder() {
     <IndexBar infos={infos} quotes={quotes} value={index} onChange={switchIndex} chain={chain} spot={spot} info={info} />
     <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
       {/* ---------- left: the strategy being built ---------- */}
-      <section className="card min-w-0 overflow-hidden p-0 xl:sticky xl:top-[calc(var(--header-h,56px)+12px)] xl:max-h-[calc(100vh-var(--header-h,56px)-24px)] xl:overflow-y-auto" aria-label="New strategy">
-        <header className="flex items-center gap-3 px-4 pb-2 pt-3">
-          <h2 className="text-[14px] font-semibold">New strategy</h2>
+      <section className="card min-w-0 overflow-hidden p-0 xl:sticky xl:top-[calc(var(--header-h,56px)+12px)] xl:max-h-[calc(100vh-var(--header-h,56px)-24px)] xl:overflow-y-auto" aria-label={slot.name}>
+        <div className="pt-3"><SlotStrip wsApi={wsApi} /></div>
+        <header className="flex items-center gap-3 px-4 pb-2">
+          <h2 className="text-[14px] font-semibold">{slot.name}</h2>
           <span className="text-[12.5px] text-[var(--ink-3)]">{legs.length} leg{legs.length === 1 ? "" : "s"}</span>
           <div className="ml-auto flex items-center gap-4">
             {originalItem && <button type="button" className={LINK_BTN} onClick={() => restore(originalItem.id)} disabled={isOriginalShown} title="Load the strategy exactly as we gave it to you, without your additions">{fromPlan ? "Reset to ours" : "Reset prices"}</button>}
@@ -710,6 +736,20 @@ export default function Builder() {
 
       {/* ---------- right: what the position looks like ---------- */}
       <div className="flex min-w-0 flex-col gap-4">
+        {wsApi.slots.length > 1 && (
+          <div role="tablist" aria-label="Right panel" className="inline-flex gap-1 self-start rounded-[10px] bg-[var(--sunken)] p-1">
+            {[{ on: false, label: `${slot.name}` }, { on: true, label: `Compare ${wsApi.slots.length} strategies` }].map((t) => {
+              const sel = wsApi.ws.compareOpen === t.on;
+              return (
+                <button key={String(t.on)} type="button" role="tab" aria-selected={sel} onClick={() => wsApi.setCompare(t.on)}
+                  className={cn("h-8 max-w-[14rem] truncate rounded-[8px] px-3.5 text-[13.5px] transition-colors", sel ? "bg-[var(--surface)] font-semibold text-[var(--accent)] shadow-[0_1px_3px_rgba(15,23,42,.12)]" : "font-medium text-[var(--ink-2)] hover:text-[var(--ink)]")}>
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
+        {wsApi.ws.compareOpen && wsApi.slots.length > 1 ? <SlotCompare wsApi={wsApi} index={index} /> : <>
         {legs.length > 0 && (
           <div className="card p-4">
             {analysis ? <StatGrid cols={3} items={statItems(analysis)} />
@@ -728,9 +768,10 @@ export default function Builder() {
             <PositionPanel a={analysis} busy={busy} capital={capital} />
           </Card>
         )}
+        </>}
       </div>
     </div>
-    {analysis && <StrategyDetail key={tick} hideChart a={analysis} onMap={mapLegs} onApplyHedge={(h) => { ver.setNote(`Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E`); setLegs((ls) => [...ls, { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }]); }} />}
+    {analysis && !(wsApi.ws.compareOpen && wsApi.slots.length > 1) && <StrategyDetail key={tick} hideChart a={analysis} onMap={mapLegs} onApplyHedge={(h) => { ver.setNote(`Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E`); setLegs((ls) => [...ls, { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }]); }} />}
     </div>
     </UnderlyingCtx.Provider>
   );
