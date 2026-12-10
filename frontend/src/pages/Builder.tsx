@@ -19,13 +19,14 @@ import { ago, daysTo, fmtDate, inr, lvl, pct } from "../lib/format";
 import DeleteButton from "../components/builder/ConfirmDelete";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../components/shadcn/dropdown-menu";
 import { cn } from "@/lib/utils";
-import { Change, GreekTiles, Level, Px } from "../components/Live";
+import { Change, Level, Px } from "../components/Live";
 import { fadeSwap, spring } from "../lib/motion";
 import { indexLook } from "../components/plan/IndexPicker";
 import { ArrowCounterClockwise, ArrowsClockwise, CaretUp, CheckCircle, FloppyDisk, Plus, Eye, EyeSlash, PencilSimple, SlidersHorizontal, Trash, WarningCircle } from "@phosphor-icons/react";
 import { PRIMARY_BTN, TOOL_BTN } from "../components/builder/buttons";
 import Hint from "../components/builder/Tip";
 import { Skeleton } from "../components/shadcn/skeleton";
+import { GreeksStrip, KpiStrip } from "../components/builder/KeyStrip";
 import { LEG_EVENT, takeLegRequest } from "../lib/addLeg";
 import { toneStyle, type Tone } from "../components/plan/RangeInput";
 import { useWorkspace, type WorkspaceApi } from "../hooks/useWorkspace";
@@ -185,27 +186,6 @@ function IndexBar({ infos, quotes, value, onChange, chain, spot, info }: {
         {item("PCR", st?.pcr ? st.pcr.toFixed(2) : "—", st?.pcr ? (st.pcr > 1.1 ? "more puts written" : st.pcr < 0.9 ? "more calls written" : "balanced") : undefined)}
         {item("Call OI wall", st?.callWall ? String(st.callWall) : "—", "most open interest above", "bad")}
         {item("Put OI wall", st?.putWall ? String(st.putWall) : "—", "most open interest below", "good")}
-      </div>
-    </div>
-  );
-}
-
-/** Greeks and margin use for the position. Model values (Black-Scholes), labelled as such. */
-function PositionPanel({ a, busy, capital }: { a: Analysis | null; busy: boolean; capital: number | null }) {
-  if (!a) return <div className="rounded-[6px] bg-[var(--sunken)] p-4 text-[13px] text-[var(--ink-3)]">{busy ? "Pricing" : "Add legs to see greeks and margin."}</div>;
-  const margin = a.margin.estimate;
-  const used = capital ? Math.min(100, (margin / capital) * 100) : null;
-  return (
-    <div className="flex flex-col gap-4">
-      <GreekTiles g={a.greeks} />
-      <div>
-        <div className="mb-1 text-[12.5px] font-medium text-[var(--ink-3)]">Margin use</div>
-        <div className="text-[13px] text-[var(--ink-2)]">
-          <b className="num text-[var(--ink)]">{inr(margin)}</b>{capital ? <> of {inr(capital)} capital</> : <> estimated, set trading capital to see usage</>}
-          {a.return_on_margin !== null && <span className="text-[var(--ink-3)]">, {(a.return_on_margin * 100).toFixed(1)}% return on margin</span>}
-        </div>
-        {used !== null && <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[var(--sunken)]" role="meter" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(used)} aria-label="Margin as a share of capital"><div className="h-full rounded-full bg-[var(--accent)] transition-[width]" style={{ width: `${used}%` }} /></div>}
-        <p className="mt-1.5 text-[12px] text-[var(--ink-3)]">{a.margin.label}</p>
       </div>
     </div>
   );
@@ -573,7 +553,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
             <div className="ml-auto flex flex-wrap items-center gap-2">
               <DropdownMenu open={adjOpen} onOpenChange={setAdjOpen}>
                 <DropdownMenuTrigger asChild>
-                  <button type="button" className={TOOL_BTN} disabled={!legs.length} title="Change every leg at once"><SlidersHorizontal className="size-4" aria-hidden />Adjust all</button>
+                  <button type="button" className={cn(TOOL_BTN, !legs.length && "!hidden")} disabled={!legs.length} title="Change every leg at once"><SlidersHorizontal className="size-4" aria-hidden />Adjust all</button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end">
                   <DropdownMenuLabel>Change every leg at once</DropdownMenuLabel>
@@ -586,12 +566,19 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                 </DropdownMenuContent>
               </DropdownMenu>
               {originalItem && <Hint label="Load the strategy exactly as we gave it to you, without your additions"><button type="button" className={TOOL_BTN} onClick={() => restore(originalItem.id)} disabled={isOriginalShown}><ArrowCounterClockwise className="size-4" aria-hidden />{fromPlan ? "Reset to ours" : "Reset"}</button></Hint>}
-              <Hint label="Remove every leg from this strategy"><button type="button" className={cn(TOOL_BTN, "border-[color-mix(in_srgb,var(--bad)_35%,var(--line))] text-[var(--bad-ink)] hover:!border-[var(--bad)] hover:!bg-[var(--bad-soft)] hover:!text-[var(--bad-ink)]")} onClick={() => setLegs([])} disabled={!legs.length}><Trash className="size-4" aria-hidden />Clear legs</button></Hint>
+              <Hint label="Remove every leg from this strategy"><button type="button" className={cn(TOOL_BTN, !legs.length && "!hidden", "border-[color-mix(in_srgb,var(--bad)_35%,var(--line))] text-[var(--bad-ink)] hover:!border-[var(--bad)] hover:!bg-[var(--bad-soft)] hover:!text-[var(--bad-ink)]")} onClick={() => setLegs([])} disabled={!legs.length}><Trash className="size-4" aria-hidden />Clear legs</button></Hint>
             </div>
           </div>
-          <p className="mt-1.5 text-[12.5px] text-[var(--ink-3)]">Legs of this strategy. The eye leaves a leg out without deleting it, the BUY or SELL badge flips the side.</p>
+          {legs.length > 0 && <p className="mt-1.5 text-[12.5px] text-[var(--ink-3)]">Click the eye to leave a leg out without deleting it. Click the BUY or SELL badge to flip the side.</p>}
+          <button type="button" onClick={() => document.getElementById("payoff-card")?.scrollIntoView({ behavior: "smooth", block: "start" })}
+            className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--accent)] hover:underline xl:hidden">See payoff</button>
         </header>
-        <div className="overflow-x-auto">
+        {legs.length === 0 ? (
+          <div className="border-t border-[var(--line-soft)] px-4 py-6 text-center">
+            <div className="text-[14px] font-semibold">No legs yet</div>
+            <p className="mx-auto mt-1 max-w-xs text-[13px] text-[var(--ink-3)]">Click a bid or ask in the option chain below, or pick an idea under Ready-made.</p>
+          </div>
+        ) : <div className="overflow-x-auto">
           <table className="tbl tbl-premium min-w-[460px] text-[13px]" aria-label="Strategy legs">
             <thead>
               <tr>
@@ -655,10 +642,9 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                   );
                 })}
               </AnimatePresence>
-              {!legs.length && <tr><td colSpan={8} className="!py-6 text-center text-[13px] !font-normal text-[var(--ink-3)]">No legs yet. Click a bid or ask in the option chain, or pick an idea under Ready-made.</td></tr>}
             </tbody>
           </table>
-        </div>
+        </div>}
         <div className="flex flex-wrap items-stretch gap-2 border-t border-[var(--line-soft)] px-4 py-3 text-[13px]">
           {legs.length > 0 ? <>
             <div className="flex items-center gap-2 rounded-[8px] bg-[var(--sunken)] px-3 py-2"><span className="text-[12.5px] font-medium text-[var(--ink-2)]">Multiplier</span>
@@ -745,7 +731,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
               {chain?.notes.map((n, i) => <p key={i} className="t-caption mb-1">{n}</p>)}
               {wsApi.slots.length > 1 && <p className="mb-2 inline-flex items-center gap-2 rounded-full bg-[var(--sunken)] px-3 py-1 text-[12.5px] font-medium"><span className="size-2.5 rounded-full" style={{ background: slot.color }} aria-hidden />Clicks add to {slot.name}</p>}
               <p className="t-caption mb-3">Click a <b className="text-[var(--bad-ink)]">bid</b> to sell 1 lot or an <b className="text-[var(--accent)]">ask</b> to buy 1 lot. Click again to add lots (max {maxLots} per strike) or the other side to reduce.</p>
-              <div ref={chainBox} className="no-scrollbar relative max-h-[560px] overflow-auto rounded-[6px] border border-[var(--line)]">
+              <div ref={chainBox} className="no-scrollbar relative max-h-[22rem] overflow-auto rounded-[6px] xl:max-h-[560px] border border-[var(--line)]">
                 <table className="w-full text-sm" aria-label={`${index} option chain`}>
                   <thead className="sticky top-0 z-10 bg-[var(--sunken)] shadow-[0_2px_0_var(--line)]">
                     <tr><th colSpan={5} className="bg-[var(--bad-soft)] py-1 text-center text-[11px] font-semibold text-[var(--bad-ink)]">Calls</th><th className="bg-[var(--surface)]" /><th colSpan={5} className="bg-[var(--good-soft)] py-1 text-center text-[11px] font-semibold text-[var(--good-ink)]">Puts</th></tr>
@@ -811,27 +797,26 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
       {/* ---------- right: what the position looks like ---------- */}
       <div className="flex min-w-0 flex-col gap-4">
         <StrategyTable wsApi={wsApi} index={index} />
-        {legs.length > 0 && (
-          <div className="card p-4">
-            <h2 className="mb-3 text-[14px] font-semibold">Key numbers for {slot.name}</h2>
-            {analysis ? <>
-              <StatGrid cols={3} items={statItems(analysis)} />
-              <p className="mt-3 rounded-[8px] bg-[var(--sunken)] px-3 py-2.5 text-[13px] leading-5 text-[var(--ink-2)]"><b className="font-semibold text-[var(--ink)]">In plain words. </b>{plainSummary(analysis).join(" ")}</p>
-            </>
-              : <div className="flex items-center gap-2 text-[13px] text-[var(--ink-3)]">{busy ? <><Spinner /> Pricing</> : onLegs(legs).length ? "Pricing" : "Every leg is switched off. Switch one on to see the payoff."}</div>}
-          </div>
-        )}
+        <div id="payoff-card" className="scroll-mt-20">
         {analysis?.priced_legs?.length ? (
-          <Card title={<span className="flex items-center gap-2">Payoff {busy && <Spinner />}</span>} right={<span className="num t-caption">{analysis.lot_size ? `lot ${analysis.lot_size}` : ""}</span>}>
+          <Card title={<span className="flex items-center gap-2 text-[16px]">Payoff of {slot.name} {busy && <Spinner />}</span>} right={<span className="num t-caption">{analysis.lot_size ? `lot ${analysis.lot_size}` : ""}</span>}>
+            <KpiStrip a={analysis} />
             <Explorer compact greeks={analysis.greeks} legs={analysis.priced_legs} reference={analysis.reference_spot} range={[analysis.range.low, analysis.range.high]} sigma={sigma} lotSize={analysis.lot_size} />
+            <GreeksStrip a={analysis} capital={capital} />
           </Card>
         ) : (
           <Card title="Payoff">{busy && legs.length > 0 ? <div className="grid min-h-[22rem] gap-3 p-2" aria-busy="true" aria-label="Pricing the strategy"><Skeleton className="h-6 w-1/3" /><Skeleton className="min-h-[16rem] w-full" /><Skeleton className="h-4 w-2/3" /></div> : <div className="grid min-h-[22rem] place-items-center text-center"><div><div className="t-title">Your payoff appears here</div><p className="t-body muted mt-1 max-w-xs">Click a bid or ask in the option chain, or pick an idea under Ready-made.</p></div></div>}</Card>
         )}
+        </div>
         {legs.length > 0 && (
-          <Card title="Greeks and margin" right={<span className="t-caption">model estimate</span>}>
-            <PositionPanel a={analysis} busy={busy} capital={capital} />
-          </Card>
+          <div className="card p-4">
+            <h2 className="mb-3 text-[16px] font-semibold">In plain words</h2>
+            {analysis ? <>
+              <p className="rounded-[8px] bg-[var(--sunken)] px-3.5 py-3 text-[14px] leading-6 text-[var(--ink-2)]">{plainSummary(analysis).join(" ")}</p>
+              <div className="mt-3"><StatGrid cols={2} items={statItems(analysis).filter((s) => s.label === "Best in range" || s.label === "Worst in range")} /></div>
+            </>
+              : <div className="flex items-center gap-2 text-[13px] text-[var(--ink-3)]">{busy ? <><Spinner /> Pricing</> : onLegs(legs).length ? "Pricing" : "Every leg is switched off. Switch one on to see the payoff."}</div>}
+          </div>
         )}
       </div>
     </div>

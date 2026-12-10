@@ -4,6 +4,7 @@ import { TrendDown, TrendUp } from "@phosphor-icons/react";
 import type { IndexInfo, IndexQuote } from "../../api";
 import { lvl } from "../../lib/format";
 import { cn } from "@/lib/utils";
+import { Skeleton } from "../shadcn/skeleton";
 import { toneStyle, type Tone } from "./RangeInput";
 
 /** Each index keeps its own colour and short mark everywhere, so it is recognisable at a glance. */
@@ -56,7 +57,9 @@ export default function IndexPicker({ indices, quotes, value, onChange }: { indi
                 {on && <Check className="size-3.5 shrink-0 text-[var(--t)]" strokeWidth={3} aria-hidden />}
               </span>
               <span className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
-                <span className="num text-[12.5px] font-semibold">{qq?.spot ? lvl(qq.spot) : "—"}</span>
+                {qq?.spot ? <span className="num text-[12.5px] font-semibold">{lvl(qq.spot)}</span>
+                  : quotes.length === 0 ? <Skeleton className="h-3.5 w-16" aria-label="Loading price" />
+                  : <span className="num text-[12.5px] font-medium text-[var(--ink-3)]" title="No price for this index yet">No price</span>}
                 <Change q={qq} />
               </span>
             </span>

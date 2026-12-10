@@ -1,7 +1,8 @@
 import { Fragment, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
-import { Check, Coins, Copy as CopyIcon, Crosshair, Receipt, ShieldWarning, TrendDown, TrendUp, Wallet } from "@phosphor-icons/react";
+import { Check, Coins, Copy as CopyIcon, Crosshair, Lightning, ListChecks, Receipt, ShieldWarning, TrendDown, TrendUp, Umbrella, Wallet } from "@phosphor-icons/react";
+import InsightSection, { type InsightTone } from "./InsightSection";
 import { TOOL_BTN } from "./builder/buttons";
 import { useApp } from "../App";
 import { api, toPricedLegs, type Analysis, type RepairLeg } from "../api";
@@ -392,13 +393,9 @@ export function HedgePanel({ a, onApply }: { a: Analysis; onApply?: (leg: HedgeL
   );
 }
 
-function Section({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) {
-  return (
-    <div className="border-t border-[var(--line)] pt-4">
-      <div className="mb-3 flex items-center justify-between gap-2"><h4 className="t-title">{title}</h4>{right}</div>
-      {children}
-    </div>
-  );
+/** Every panel under a strategy shares one look (see InsightSection). */
+function Section({ title, subtitle, icon, tone, children, right }: { title: string; subtitle?: React.ReactNode; icon: React.ReactNode; tone?: InsightTone; children: React.ReactNode; right?: React.ReactNode }) {
+  return <InsightSection title={title} subtitle={subtitle} icon={icon} tone={tone} right={right}>{children}</InsightSection>;
 }
 
 /** One strategy, fully explained: name, summary, key numbers, payoff explorer, orders, costs, hedges, stress. */
@@ -505,18 +502,19 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
         {/* chart + orders */}
         {!hideChart && <Explorer legs={legs} reference={a.reference_spot} range={[a.range.low, a.range.high]} lotSize={lotSize ?? a.lot_size} />}
         <div className="grid gap-4 xl:grid-cols-5">
-          <div className="xl:col-span-3"><Section title="Orders to place (manually)"><LegTable a={a} /></Section></div>
-          <div className="xl:col-span-2"><Section title="Costs & margin"><CostPanel a={a} /></Section></div>
+          <div className="xl:col-span-3"><Section title="Orders to Place" icon={<ListChecks weight="fill" />} subtitle="The legs of this strategy, ready to place yourself with your broker."><LegTable a={a} /></Section></div>
+          <div className="xl:col-span-2"><Section title="Costs and Margin" icon={<Receipt weight="fill" />} subtitle="Estimated charges and the margin this position needs."><CostPanel a={a} /></Section></div>
         </div>
 
         {a.hedges && (
-          <Section title="Hedge suggestions: how to reduce losses">
+          <Section title="Hedge Suggestions to Limit Losses" icon={<Umbrella weight="fill" />} tone="warn" subtitle="Extra options that cap the loss if the market moves hard, with what each one costs.">
             <HedgePanel a={a} onApply={onApplyHedge} />
           </Section>
         )}
 
-        <Section title="Stress test" right={<Button kind="ghost" onClick={() => setShowStress((v) => !v)}>{showStress ? "Hide" : "Show"}</Button>}>
-          {showStress ? <StressTable a={a} onMap={onMap} /> : <p className="t-body text-[var(--ink-2)]">P&amp;L at −15% … +15% at expiry and if it happened today. Click a losing row for ways to reduce the loss. Net delta {a.greeks.delta_units} units · theta {inr(a.greeks.theta_per_day)}/day.</p>}
+        <Section title="Stress Test" icon={<Lightning weight="fill" />} tone="bad" subtitle="What the position makes or loses if the market moves from −15% to +15%, at expiry and today. Click a losing row for ways to reduce it."
+          right={<Button kind="ghost" onClick={() => setShowStress((v) => !v)}>{showStress ? "Hide" : "Show"}</Button>}>
+          {showStress ? <StressTable a={a} onMap={onMap} /> : <p className="t-body text-center text-[var(--ink-2)]">Hidden. Net delta {a.greeks.delta_units} units, theta {inr(a.greeks.theta_per_day)} per day.</p>}
         </Section>
 
         {a.validation && (

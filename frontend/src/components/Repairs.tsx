@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
+import { ArrowRight, ShieldCheck, Trophy } from "@phosphor-icons/react";
 import type { Analysis, RepairLeg, RepairSuggestion } from "../api";
 import { inr } from "../lib/format";
 import { Button } from "./ui";
+import InsightSection from "./InsightSection";
 
 /** What a repair does to one measure (a NIFTY level, or the maximum loss). */
 function measure(s: RepairSuggestion, a: Analysis, key: string): { before: number | null; after: number | null; unlimitedBefore: boolean; unlimitedAfter: boolean } {
@@ -51,7 +53,7 @@ function Metric({ label, children, tone }: { label: string; children: ReactNode;
 
 /** One expandable card per fix: result, cost and range impact always visible; legs and the Map button inside. */
 export function RepairList({ a, keyName, ids, onMap, heading }: {
-  a: Analysis; keyName: string; ids: string[]; onMap?: (add: RepairLeg[], title?: string) => void; heading: ReactNode;
+  a: Analysis; keyName: string; ids: string[]; onMap?: (add: RepairLeg[], title?: string) => void; heading: ReactNode | null;
 }) {
   const r = a.repairs;
   const [open, setOpen] = useState<string | null>(null);
@@ -61,7 +63,7 @@ export function RepairList({ a, keyName, ids, onMap, heading }: {
   const measureLabel = keyName === "max" ? "Max loss" : "Result at this level";
   return (
     <div className="flex flex-col gap-3">
-      <div className="t-body font-semibold">{heading}</div>
+      {heading && <div className="text-[15px] font-semibold">{heading}</div>}
       {shown.length === 0 ? (
         <p className="t-body text-[var(--ink-2)]">
           No extra option(s) reduce this loss without pulling your range profit below {inr(r.floor)}. Best option: close or roll the position before {a.underlying ?? "NIFTY"} gets there.
@@ -79,14 +81,14 @@ export function RepairList({ a, keyName, ids, onMap, heading }: {
                   <span className="grid size-7 shrink-0 place-items-center rounded-md bg-[var(--surface-2)] text-[12px] font-bold">{i + 1}</span>
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2">
-                      <span className="text-[14.5px] font-semibold">{s.title}</span>
+                      <span className="text-[15.5px] font-semibold">{s.title}</span>
                       {i === 0 && <span className="inline-flex h-5 items-center rounded-md bg-[var(--good-fill)] px-1.5 text-[11px] font-semibold text-[var(--good-ink)]">Best</span>}
                     </span>
-                    <span className="num mt-0.5 block text-[12.5px] text-[var(--ink-2)]">{s.add_legs.length} leg{s.add_legs.length > 1 ? "s" : ""} · {s.premium >= 0 ? "pay" : "receive"} {inr(Math.abs(s.premium))}</span>
+                    <span className="num mt-0.5 block text-[12.5px] text-[var(--ink-2)]">{s.add_legs.length} leg{s.add_legs.length > 1 ? "s" : ""}, {s.premium >= 0 ? "pay" : "receive"} {inr(Math.abs(s.premium))}</span>
                   </span>
                   <span className="shrink-0 text-right">
-                    <span className="block text-[11.5px] text-[var(--ink-2)]">{good ? "Becomes profit" : "Loss reduced to"}</span>
-                    <span className={`num text-[16px] font-semibold ${good ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>{m.unlimitedAfter ? "Unlimited" : fmtM(m.after, false)}</span>
+                    <span className="block text-[12.5px] text-[var(--ink-2)]">{good ? "Becomes profit" : "Loss reduced to"}</span>
+                    <span className={`num text-[18px] font-semibold ${good ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}`}>{m.unlimitedAfter ? "Unlimited" : fmtM(m.after, false)}</span>
                   </span>
                   <ChevronDown aria-hidden className={`size-4 shrink-0 text-[var(--ink-2)] transition-transform ${isOpen ? "rotate-180" : ""}`} />
                 </button>
@@ -194,31 +196,38 @@ export function FloatingPanel({ anchor, onClose, children }: { anchor: HTMLEleme
 export function MaxLossSugs({ a, onMap }: { a: Analysis; onMap?: (add: RepairLeg[], title?: string) => void }) {
   const r = a.repairs;
   const [open, setOpen] = useState(false);
+  const reduce = useReducedMotion();
   if (!r || (a.max_loss !== null && !a.max_loss_unlimited && a.max_loss >= 0)) return null;
   const ids = sortRepairIds(a, "max", r.max_loss);
   return (
-    <div className="flex flex-col gap-2">
-      <div className="t-small flex flex-wrap items-center gap-2">
-        <span className="t-label">Reduce max loss</span>
-        {ids.length === 0 && <span className="text-[var(--ink-2)]">no extra option helps without hurting your target</span>}
-        {ids.map((id, i) => {
-          const s = r.pool[id];
-          const ml = s.after.max_loss_unlimited ? "Unlimited" : s.after.max_loss === null ? "—" : inr(s.after.max_loss);
-          return (
-            <button key={id} onClick={() => setOpen(true)} title={s.title}
-              className={`num t-small rounded-lg border px-2.5 py-1 font-medium hover:bg-[var(--surface-2)] ${i === 0 ? "border-[var(--good)] text-[var(--good-ink)]" : "border-[var(--line)] text-[var(--ink)]"}`}>
-              Sug{i + 1} → {ml}
-            </button>
-          );
-        })}
-      </div>
-      {open && ids.length > 0 && (
-        <div className="border-t border-[var(--line)] pt-3">
-          <div className="mb-2 flex justify-end"><Button kind="ghost" onClick={() => setOpen(false)}>Close</Button></div>
-          <RepairList a={a} keyName="max" ids={ids} onMap={onMap}
-            heading={<>Ways to reduce the maximum loss (range profit stays at or above {inr(r.floor)})</>} />
+    <InsightSection icon={<ShieldCheck weight="fill" />} tone="good" title="Top Suggestions to Reduce Max Loss"
+      subtitle={ids.length === 0 ? "No extra option helps without hurting your target." : `Each option adds legs and keeps your range profit at or above ${inr(r.floor)}. Tap one to see the legs.`}>
+      {ids.length > 0 && (
+        <div className="flex flex-wrap items-center justify-center gap-2" role="group" aria-label="Suggestions">
+          {ids.map((id, i) => {
+            const s = r.pool[id];
+            const ml = s.after.max_loss_unlimited ? "Unlimited" : s.after.max_loss === null ? "—" : inr(s.after.max_loss);
+            return (
+              <motion.button key={id} type="button" onClick={() => setOpen(true)} title={s.title}
+                initial={{ opacity: 0, y: 4 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.2, delay: reduce ? 0 : 0.05 * i }} whileHover={reduce ? undefined : { y: -1 }}
+                className={`num inline-flex items-center gap-1.5 rounded-[8px] border bg-[var(--surface)] px-3 py-1.5 text-[13.5px] font-medium shadow-[0_1px_2px_rgba(16,24,40,.06)] transition-colors hover:bg-[var(--surface-2)] ${i === 0 ? "border-[var(--good)] text-[var(--good-ink)]" : "border-[var(--line)] text-[var(--ink)]"}`}>
+                {i === 0 ? <Trophy weight="fill" className="size-3.5" aria-hidden /> : null}
+                Option {i + 1}<ArrowRight className="size-3.5 opacity-60" aria-hidden />{ml}
+              </motion.button>
+            );
+          })}
         </div>
       )}
-    </div>
+      <AnimatePresence initial={false}>
+        {open && ids.length > 0 && (
+          <motion.div key="list" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: "auto" }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.2 }} className="w-full overflow-hidden text-left">
+            <div className="border-t border-[var(--line)] pt-3">
+              <div className="mb-2 flex justify-center"><Button kind="ghost" onClick={() => setOpen(false)}>Hide the legs</Button></div>
+              <RepairList a={a} keyName="max" ids={ids} onMap={onMap} heading={null} />
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </InsightSection>
   );
 }
