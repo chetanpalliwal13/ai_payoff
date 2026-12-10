@@ -64,3 +64,17 @@ def test_evaluate_prices_strikes_outside_the_chain_by_model():
         a = r.json()
         assert any("not in the live chain" in n for n in a["notes"])
         assert not a["executable"]
+
+
+def test_save_uses_the_strategy_lot_size_not_niftys():
+    """A saved strategy keeps the lot size of its own index (or the override it was built with)."""
+    with TestClient(app) as c:
+        legs = [{"expiry": "2030-01-01", "strike": 64000, "right": "C", "lots": 1, "entry_price": 100}]
+        base = {"name": "bn", "legs": legs, "reference_spot": 64000}
+        for extra, lot in (({"underlying": "BANKNIFTY"}, 30), ({"underlying": "BANKNIFTY", "lot_size": 45}, 45)):
+            sid = c.post("/api/strategies", json=base | extra).json()["id"]
+            saved = c.get(f"/api/strategies/{sid}").json()
+            assert saved["payload"]["lot_size"] == lot
+            assert saved["analysis"]["lot_size"] == lot
+            assert saved["analysis"]["legs"][0]["quantity"] == lot
+        assert c.post("/api/strategies", json=base | {"underlying": "NOPE"}).status_code == 422

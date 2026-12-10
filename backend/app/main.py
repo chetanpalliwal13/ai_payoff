@@ -460,6 +460,7 @@ class SaveIn(BaseModel):
     target_profit: float | None = None
     notes: str | None = None
     underlying: str | None = None       # index the strategy was built on, so the builder can reopen it in the right workspace
+    lot_size: int | None = Field(None, ge=1)   # None = the index default
 
 
 @app.get("/api/strategies", dependencies=[api])
@@ -476,11 +477,15 @@ async def list_strategies():
 @app.post("/api/strategies", dependencies=[api])
 async def save_strategy(body: SaveIn):
     costs = get_costs()
-    eng = PayoffEngine(body.legs, service().lot_size, costs, body.reference_spot, settings.risk_free_rate)
+    try:
+        lot = body.lot_size or service().lot_for(body.underlying or "NIFTY")
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    eng = PayoffEngine(body.legs, lot, costs, body.reference_spot, settings.risk_free_rate)
     a = analyze(eng, body.reference_spot, body.down_pct, body.up_pct, body.target_profit)
     with SessionLocal() as s:
         row = SavedStrategy(name=body.name, reference_spot=body.reference_spot, data_source=service().adapter.name,
-                            payload=body.model_dump(mode="json") | {"costs": costs.model_dump(), "lot_size": service().lot_size},
+                            payload=body.model_dump(mode="json") | {"costs": costs.model_dump(), "lot_size": lot},
                             analysis=a, notes=body.notes)
         s.add(row)
         s.commit()

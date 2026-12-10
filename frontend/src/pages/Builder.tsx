@@ -309,7 +309,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
     if (!analysis?.priced_legs?.length || !saveName.trim()) return;
     setSaving(true);
     try {
-      await api.save({ name: saveName.trim(), legs: analysis.priced_legs, reference_spot: analysis.reference_spot, down_pct: down, up_pct: up, target_profit: target, underlying: index });
+      await api.save({ name: saveName.trim(), legs: analysis.priced_legs, reference_spot: analysis.reference_spot, down_pct: down, up_pct: up, target_profit: target, underlying: index, lot_size: analysis.lot_size });
       wsApi.rename(slot.id, saveName.trim().slice(0, 40));
       toast.success(`Saved “${saveName.trim()}”`, { description: "Reopen it any time with Open saved above the strategy table, or from the Saved page." });
       setSaveOpen(false);

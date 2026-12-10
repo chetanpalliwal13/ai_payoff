@@ -421,7 +421,7 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
   const save = async () => {
     const name = prompt("Name this strategy", `${a.name} ${new Date().toLocaleDateString("en-IN")}`);
     if (!name) return;
-    const r = await api.save({ name, legs, reference_spot: a.reference_spot, down_pct: a.range.down_pct, up_pct: a.range.up_pct, target_profit: a.target });
+    const r = await api.save({ name, legs, reference_spot: a.reference_spot, down_pct: a.range.down_pct, up_pct: a.range.up_pct, target_profit: a.target, underlying: a.underlying, lot_size: a.lot_size });
     setSaved(`Saved as #${r.id}`);
   };
   const exportReport = async () => {
