@@ -1,6 +1,6 @@
 import { useId, useState } from "react";
 import { AnimatePresence, motion } from "framer-motion";
-import { Chip, Pill } from "./ui";
+import { Pill } from "./ui";
 import { cn } from "@/lib/utils";
 import { TEMPLATES, VIEWS, thumbSeries, type Template, type View } from "../lib/templates";
 
@@ -47,8 +47,16 @@ export default function StrategyGallery({ onPick, title = "What do you think NIF
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div className="text-[14px] font-semibold">{title}</div>
-        <div className="flex flex-wrap gap-1.5">
-          {VIEWS.map((v) => <Chip key={v.id} on={view === v.id} title={v.title} onClick={() => setView(v.id)}>{v.label}</Chip>)}
+        <div role="tablist" aria-label="Market view" className="flex flex-wrap gap-1 border-b border-[var(--line)]">
+          {VIEWS.map((v) => {
+            const on = view === v.id;
+            return (
+              <button key={v.id} type="button" role="tab" aria-selected={on} title={v.title} onClick={() => setView(v.id)}
+                className={cn("relative -mb-px h-9 rounded-t-[8px] px-3.5 text-[13.5px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)] after:absolute after:inset-x-3 after:bottom-0 after:h-[2.5px] after:rounded-full after:transition-colors", on ? "font-semibold text-[var(--ink)] after:bg-[var(--accent)]" : "font-medium text-[var(--ink-2)] after:bg-transparent hover:bg-[var(--hover)] hover:text-[var(--ink)]")}>
+                {v.label}
+              </button>
+            );
+          })}
         </div>
       </div>
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">

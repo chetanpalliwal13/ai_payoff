@@ -10,7 +10,7 @@ function Tile({ label, tone, hint, children }: { label: string; tone?: "good" | 
   return (
     <div title={hint} className={cn("min-w-0 rounded-[10px] px-3.5 py-3", tone === "good" ? "bg-[var(--good-soft)]" : tone === "bad" ? "bg-[var(--bad-soft)]" : "bg-[var(--sunken)]")}>
       <div className="text-[13px] font-medium text-[var(--ink-2)]">{label}</div>
-      <div className={cn("num mt-1 break-words text-[22px] font-semibold leading-tight", tone === "good" && "text-[var(--good-ink)]", tone === "bad" && "text-[var(--bad-ink)]")}>{children}</div>
+      <div className={cn("num mt-1 whitespace-nowrap text-[20px] font-semibold leading-tight", tone === "good" && "text-[var(--good-ink)]", tone === "bad" && "text-[var(--bad-ink)]")}>{children}</div>
     </div>
   );
 }
@@ -20,7 +20,7 @@ export function KpiStrip({ a }: { a: Analysis }) {
   const mp = a.max_profit_unlimited ? null : a.max_profit, ml = a.max_loss_unlimited || a.max_loss === null ? null : Math.abs(a.max_loss);
   const ratio = mp !== null && ml !== null && ml > 0 ? (Math.abs(mp) / ml).toFixed(2) : null;
   return (
-    <div className="mb-3 grid grid-cols-2 gap-2.5 md:grid-cols-5" aria-label="Key numbers">
+    <div className="mb-3 grid grid-cols-[repeat(auto-fit,minmax(9.75rem,1fr))] gap-2.5" aria-label="Key numbers">
       <Tile label="Max profit" tone="good">{a.max_profit_unlimited ? "Unlimited" : inr(a.max_profit ?? a.max_profit_in_range, { sign: true })}</Tile>
       <Tile label="Max loss" tone="bad">{ml === null ? "Unlimited" : inr(-ml)}</Tile>
       <Tile label="Risk / reward" hint="Max profit divided by max loss">{ratio ?? "—"}</Tile>
