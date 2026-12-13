@@ -39,3 +39,32 @@ export function daysTo(d: string): number {
   const exp = new Date(d + "T15:30:00+05:30").getTime();
   return Math.max(0, (exp - Date.now()) / 86400000);
 }
+
+/** Short leg label: "26000 CE" for options, "29 Dec FUT" for an index future (right "F", no strike). */
+export const legName = (l: { strike: number; right: string; expiry?: string }): string =>
+  l.right === "F" ? `${l.expiry ? `${shortDate(l.expiry)} ` : ""}FUT` : `${l.strike} ${l.right}E`;
+export const shortDate = (d: string) => new Date(d + "T00:00:00").toLocaleDateString("en-IN", { day: "2-digit", month: "short" });
+export const isFut = (l: { right: string }) => l.right === "F";
+/** "BUY 2 lots 26500 CE" / "SELL 1 lot 29 Dec FUT" for notes and labels. */
+export const legAction = (l: { strike: number; right: string; expiry?: string; lots: number }) =>
+  `${l.lots > 0 ? "BUY" : "SELL"} ${Math.abs(l.lots)} lot${Math.abs(l.lots) > 1 ? "s" : ""} ${legName(l)}`;
+
+/** Add a leg to a list: if the same instrument is already there, net the lots (removing it at zero). */
+export function mergeLeg<T extends { expiry: string; strike: number; right: string; lots: number }>(legs: T[], add: T): T[] {
+  const same = (l: T) => l.expiry === add.expiry && l.right === add.right && (l.right === "F" || l.strike === add.strike);
+  const i = legs.findIndex(same);
+  if (i < 0) return [...legs, add];
+  const net = legs[i].lots + add.lots;
+  return net === 0 ? legs.filter((_, j) => j !== i) : legs.map((l, j) => (j === i ? { ...l, lots: net } : l));
+}
+
+/** First monthly futures expiry (last `weekday` of the month, 2 = Tuesday) on or after an ISO date. */
+export function futExpiryCovering(iso: string, weekday = 2): string {
+  const d = new Date(iso + "T00:00:00");
+  for (let k = 0; k < 3; k++) {
+    const last = new Date(d.getFullYear(), d.getMonth() + 1 + k, 0);
+    while (last.getDay() !== weekday) last.setDate(last.getDate() - 1);
+    if (last >= d) return `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, "0")}-${String(last.getDate()).padStart(2, "0")}`;
+  }
+  return iso;
+}

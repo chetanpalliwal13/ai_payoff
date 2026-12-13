@@ -131,7 +131,7 @@ def analyze(eng: PayoffEngine, ref_spot: float, down_pct: float, up_pct: float,
             "side": "BUY" if lg.lots > 0 else "SELL", "lots": abs(lg.lots), "quantity": abs(q),
             "bid": lg.quote_bid, "ask": lg.quote_ask, "ltp": lg.quote_ltp,
             "entry_price": round(lg.entry_price, 2), "price_basis": lg.price_basis.value,
-            "premium_cashflow": round(-q * lg.entry_price, 2),
+            "premium_cashflow": 0.0 if lg.is_future else round(-q * lg.entry_price, 2),
             "entry_costs": round(eng._entry[i]["total"], 2),
             "iv": lg.iv,
             "instrument": "FUT" if lg.is_future else "OPT",
@@ -213,7 +213,8 @@ def analyze(eng: PayoffEngine, ref_spot: float, down_pct: float, up_pct: float,
             m = eng.margin_estimate(ref_spot * (1 + p / 100))
             stressed.append({"pct": p, "margin_estimate": m["estimate"]})
         out["naked_safety"] = {
-            "warning": "Uncovered short options. Losses can far exceed the premium received. "
+            "warning": ("Uncovered short options or futures. " if eng.has_futures else "Uncovered short options. ")
+                       + "Losses can far exceed the premium received. "
                        + ("Upside loss is unlimited. " if ext["max_loss_unlimited"] else "")
                        + "Margin can rise sharply on adverse moves or volatility spikes. Interim MTM losses "
                          "can be larger than expiry P&L suggests.",

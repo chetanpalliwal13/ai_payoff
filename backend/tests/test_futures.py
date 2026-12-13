@@ -143,6 +143,8 @@ def test_api_prices_future_legs_and_lists_contracts():
         fl = [l for l in a["priced_legs"] if l["right"] == "F"][0]
         assert fl["entry_price"] == pytest.approx(fs["futures"][0]["ask"] + 0.5, abs=50)
         assert "futures" in a["hedges"] and "time_hedges" in a["hedges"]
+        rep = c.post("/api/report", json={"analysis": a})
+        assert rep.status_code == 200 and "Futures hedge" in rep.text and "Index future (FUT)" in rep.text
         s = c.post("/api/strategy/analyze", json={"legs": [
             {"expiry": "2026-12-29", "strike": 0, "right": "F", "lots": -1, "entry_price": 26050},
             {"expiry": "2026-12-29", "strike": 26300, "right": "C", "lots": 1, "entry_price": 70}],

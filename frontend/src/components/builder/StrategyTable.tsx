@@ -5,7 +5,7 @@ import { cn } from "@/lib/utils";
 import type { Analysis, LegIn } from "../../api";
 import { useSlotData } from "../../hooks/useSlotData";
 import type { WorkspaceApi } from "../../hooks/useWorkspace";
-import { daysTo, fmtDate, inr, lvl } from "../../lib/format";
+import { daysTo, fmtDate, inr, lvl, legName } from "../../lib/format";
 import { MAX_SLOTS, mergeLegs, onLegs, type StrategySlot } from "../../lib/slots";
 import PayoffChart, { type Series } from "../PayoffChart";
 import { Spinner } from "../ui";
@@ -13,6 +13,7 @@ import { TOOL_BTN, TOOL_BTN_ACCENT, TOOL_ICON_BTN, TOOL_TOGGLE } from "./buttons
 import SavedPicker from "./SavedPicker";
 import DeleteButton from "./ConfirmDelete";
 import Tip from "./Tip";
+import RightTag, { strikeText } from "../RightTag";
 
 const ZOOMS = [15, 10, 5, 3];
 const LIMIT = `Up to ${MAX_SLOTS} strategies fit in one workspace`;
@@ -26,8 +27,8 @@ function LegLine({ l }: { l: LegIn }) {
   return (
     <div className={cn("flex items-center gap-2 text-[13px]", l.off && "opacity-55")}>
       <span className={cn("inline-flex h-5 min-w-[2.75rem] shrink-0 items-center justify-center rounded-[5px] px-1.5 text-[11.5px] font-bold tracking-wide text-white", buy ? "bg-[var(--accent)]" : "bg-[var(--bad)]")}>{buy ? "BUY" : "SELL"}</span>
-      <span className="num font-semibold">{l.strike}</span>
-      <span className={cn("inline-flex h-5 items-center rounded px-1.5 text-[11.5px] font-bold", l.right === "C" ? "bg-[var(--good-soft)] text-[var(--good-ink)]" : "bg-[var(--bad-soft)] text-[var(--bad-ink)]")}>{l.right === "C" ? "CE" : "PE"}</span>
+      <span className="num font-semibold">{strikeText(l)}</span>
+      <RightTag right={l.right} />
       <span className="num text-[var(--ink-3)]">{Math.abs(l.lots)} lot{Math.abs(l.lots) === 1 ? "" : "s"}</span>
       <span className="num ml-auto shrink-0 text-[12.5px] text-[var(--ink-3)]">{l.off ? "switched off" : fmtDate(l.expiry)}</span>
     </div>
@@ -40,7 +41,7 @@ function LegList({ legs, max }: { legs: LegIn[]; max?: number }) {
   const cut = max !== undefined && legs.length > max;
   const list = cut ? legs.slice(0, max) : legs;
   return (
-    <div className="flex flex-col gap-1.5" title={cut ? legs.map((l) => `${l.lots > 0 ? "BUY" : "SELL"} ${Math.abs(l.lots)} ${l.strike} ${l.right}E`).join(", ") : undefined}>
+    <div className="flex flex-col gap-1.5" title={cut ? legs.map((l) => `${l.lots > 0 ? "BUY" : "SELL"} ${Math.abs(l.lots)} ${legName(l)}`).join(", ") : undefined}>
       {list.map((l, i) => <LegLine key={`${l.expiry}${l.strike}${l.right}${i}`} l={l} />)}
       {cut && <span className="text-[12.5px] font-normal text-[var(--ink-3)]">and {legs.length - (max ?? 0)} more</span>}
     </div>

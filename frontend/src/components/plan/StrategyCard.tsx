@@ -7,6 +7,7 @@ import { fmtDate, inr, inrShort } from "../../lib/format";
 import { cn } from "@/lib/utils";
 import { Pill } from "../ui";
 
+
 /** Expiry payoff shape from the real priced legs (before costs): green above zero, red below. */
 export function PayoffSpark({ a, className = "" }: { a: Analysis; className?: string }) {
   const id = useId();
@@ -15,7 +16,7 @@ export function PayoffSpark({ a, className = "" }: { a: Analysis; className?: st
   const pts = Array.from({ length: N + 1 }, (_, i) => {
     const x = lo + ((hi - lo) * i) / N;
     const y = a.legs.reduce((s, l) => {
-      const intr = Math.max(l.right === "C" ? x - l.strike : l.strike - x, 0);
+      const intr = l.right === "F" ? x : Math.max(l.right === "C" ? x - l.strike : l.strike - x, 0);
       return s + (l.side === "BUY" ? 1 : -1) * l.quantity * (intr - l.entry_price);
     }, 0);
     return { x, y };

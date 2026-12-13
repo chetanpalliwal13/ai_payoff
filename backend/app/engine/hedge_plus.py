@@ -129,7 +129,7 @@ def futures_hedge(legs: list[Leg], lot_size: int, costs: CostConfig, spot: float
             parts.append(f"Also adds {_inr(-given)} to the minimum profit inside your range.")
         if after["max_loss_unlimited"] and not before["max_loss_unlimited"]:
             parts.append("Warning: this makes the upside loss unlimited.")
-        if after["pnl_at_zero"] < before["pnl_at_zero"] - 1:
+        if after["pnl_at_zero"] < 0 and after["pnl_at_zero"] < before["pnl_at_zero"] - 1:
             parts.append(f"Warning: the loss if the index collapses grows to {_inr(after['pnl_at_zero'])}.")
         return {
             "kind": kind,
@@ -188,8 +188,13 @@ def futures_hedge(legs: list[Leg], lot_size: int, costs: CostConfig, spot: float
                 break
 
     if neutral is None and best is None:
-        reason = (f"Delta is already near zero ({delta_lots:+.2f} lots) and no futures position cut the stress-band "
-                  "loss by enough to be worth it.")
+        if abs(delta_lots) < 0.5:
+            reason = (f"Delta is already near zero ({delta_lots:+.2f} lots) and no futures position cut the "
+                      "stress-band loss by enough to be worth it.")
+        else:
+            reason = (f"Delta is {delta_lots:+.2f} lots, mostly from the future itself: offsetting it would simply close "
+                      "the future, and no other futures position cut the stress-band loss by enough. Use the option "
+                      "hedges instead.")
     else:
         reason = None
     return {

@@ -2,7 +2,7 @@
 import type { RiskMetrics } from "./lib/best";
 
 export type DataStatus = "LIVE" | "DELAYED" | "FROZEN" | "STALE" | "REPLAY" | "MOCK" | "UNAVAILABLE";
-export type Right = "C" | "P";
+export type Right = "C" | "P" | "F";   // F = index future (strike unused, sent as 0)
 
 export interface AdapterStatus {
   adapter: string;
@@ -29,6 +29,11 @@ export interface OptionChain {
   as_of: string; notes: string[];
 }
 
+export interface FutureQuote {
+  underlying: string; expiry: string; bid: number | null; ask: number | null; ltp: number | null;
+  status: DataStatus; updated_at: string | null; source: string; contract: string | null; note: string | null;
+}
+
 export interface CostConfig {
   brokerage_open_per_order: number; brokerage_close_per_order: number;
   close_mode: "square_off" | "settle";
@@ -46,6 +51,7 @@ export interface LegOut {
   expiry: string; strike: number; right: Right; side: "BUY" | "SELL"; lots: number; quantity: number;
   bid: number | null; ask: number | null; ltp: number | null; entry_price: number; price_basis: string;
   premium_cashflow: number; entry_costs: number; iv: number | null;
+  instrument?: "OPT" | "FUT"; notional?: number | null;
 }
 
 export interface StressRow { pct: number; nifty: number; expiry_pnl: number; mtm_now_pnl: number; mtm_now_iv_plus5: number; }
@@ -67,7 +73,8 @@ export interface Analysis {
   };
   margin: { estimate: number; method: string; label: string };
   return_on_margin: number | null; reward_risk: number | null;
-  naked: boolean; risk_label: string; net_lots: { calls: number; puts: number };
+  naked: boolean; risk_label: string; net_lots: { calls: number; puts: number; futures?: number; upside?: number; downside?: number };
+  has_futures?: boolean; futures_note?: string | null;
   executable: boolean; pricing_label: string; data_status: string | null;
   greeks: { delta_units: number; theta_per_day: number; gamma_units?: number; vega_per_pct?: number; label: string };
   lot_size: number; stress: StressRow[];
@@ -85,8 +92,32 @@ export interface Analysis {
 
 export interface HedgeMetrics {
   min_profit_in_range: number; worst_in_stress_band: number; worst_downside: number; worst_upside: number;
-  pnl_down_band: number; pnl_up_band: number; max_loss: number | null; max_loss_unlimited: boolean;
+  pnl_down_band: number; pnl_up_band: number; max_loss: number | null; max_loss_unlimited: boolean; pnl_at_zero?: number;
 }
+export interface AddLeg { expiry: string; strike: number; right: Right; lots: number; price: number | null; price_basis: string }
+export interface FuturesHedgeItem {
+  kind: "delta_neutral" | "stress"; title: string; add_leg: AddLeg; notional: number;
+  delta_before_lots: number; delta_after_lots: number; theta_after_per_day: number;
+  before: HedgeMetrics; after: HedgeMetrics; worst_before: number; worst_after: number;
+  stress_loss_reduced_by: number; min_profit_given_up: number; margin_after: number; verdict: string; pricing: string;
+}
+export interface FuturesHedge {
+  contract: { expiry: string; name: string | null; bid: number | null; ask: number | null; ltp: number | null; status: string; source: string; basis_points: number | null; note: string | null };
+  lot_size: number; delta_now_lots: number; delta_neutral: FuturesHedgeItem | null; stress_hedge: FuturesHedgeItem | null;
+  triggers: { level: number; pct: number; delta_lots: number; action: string; text: string }[];
+  no_hedge_reason: string | null; assumptions: string[];
+}
+export interface TimeHedge {
+  side: "upside" | "downside"; kind: "calendar" | "next_expiry_wing"; title: string; add_leg: AddLeg; hedge_cost: number;
+  hedge_delta_units: number; hedge_theta_per_day: number; same_expiry_theta_per_day: number;
+  decay_pct_per_day: number | null; same_expiry_decay_pct_per_day: number | null;
+  days_to_hedge_expiry: number; days_held_after_near_expiry: number; residual_value_at_near_expiry: number;
+  stress_loss_reduced_by: number; worst_before: number; worst_after: number; min_profit_given_up: number;
+  before: HedgeMetrics; after: HedgeMetrics;
+  curve: { x: number[]; without_hedge: number[]; at_near_expiry: number[]; held_to_hedge_expiry: number[] };
+  roll_plan: string; pricing: string;
+}
+export interface TimeHedges { near_expiry?: string; later_expiries?: string[]; suggestions: TimeHedge[]; no_hedge_reason: string | null; assumptions: string[] }
 export interface Hedges {
   band_pct: number; before: HedgeMetrics; rules: string[]; note: string; no_hedge_reason: string | null;
   suggestions: {
@@ -95,6 +126,8 @@ export interface Hedges {
     pricing: string; before: HedgeMetrics; after: HedgeMetrics;
     add_leg: { expiry: string; strike: number; right: Right; lots: number; price: number; price_basis: string };
   }[];
+  futures?: FuturesHedge;
+  time_hedges?: TimeHedges;
 }
 
 export interface Slot {
@@ -107,6 +140,7 @@ export interface OptimizeResult {
   reference_spot: number; spot_status: DataStatus; spot_updated_at: string | null; data_status: string[];
   chain_as_of: Record<string, string>; disclaimer: string;
   underlying?: string; lot_size?: number;
+  futures_alternative?: Analysis | null; futures_alternative_note?: string | null;
 }
 
 export interface IndexInfo { code: string; name: string; exchange: string; lot_size: number; strike_step: number; weekly: boolean; expiry_weekday: number; available: boolean; unavailable_reason?: string; popular?: boolean; group?: string }
@@ -161,6 +195,7 @@ export const api = {
   expiries: (underlying = "NIFTY") => req<{ expiries: string[] }>(`/api/market/expiries?underlying=${underlying}`),
   indices: () => req<{ indices: IndexInfo[]; lot_size_note: string }>("/api/indices"),
   indexQuotes: () => req<{ quotes: IndexQuote[] }>("/api/market/indices"),
+  futures: (underlying = "NIFTY") => req<{ underlying: string; lot_size: number; futures: FutureQuote[] }>(`/api/market/futures?underlying=${underlying}`),
   chain: (expiry: string, underlying = "NIFTY") => req<OptionChain>(`/api/market/chain?expiry=${expiry}&underlying=${underlying}`),
   record: () => post<{ path: string; chains: number; recorded_at: string }>("/api/market/record", {}),
   evaluate: (body: Record<string, unknown>) => post<Analysis>("/api/strategy/evaluate", body),

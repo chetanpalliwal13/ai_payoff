@@ -207,6 +207,11 @@ class PayoffEngine:
         _, hi_slope = self.tail_slopes()
         if self.net_lots()["upside"] != 0 and ys[-1] != 0 and (ys[-1] < 0) == (hi_slope > 0):
             out.append(float(xs[-1] - ys[-1] / hi_slope))
+        if self.futures_carry_model:
+            # A later-month future valued with carry gives a tiny residual slope far beyond the strikes; a crossing
+            # there is an artefact of the carry assumption, not a real breakeven. Keep realistic levels only.
+            lo, hi = self.spot * (1 - EXTREME_DOMAIN), self.spot * (1 + EXTREME_DOMAIN)
+            out = [x for x in out if lo <= x <= hi]
         return sorted({round(x, 2) for x in out})
 
     def extremes(self) -> dict:
@@ -267,8 +272,9 @@ class PayoffEngine:
 
     # ------------------------------------------------------------------ helpers for display
     def net_premium(self) -> float:
-        """Positive = net credit received, negative = net debit paid (after slippage)."""
-        return float(sum(-self.units(lg) * lg.entry_price for lg in self.legs))
+        """Option premium only. Positive = net credit received, negative = net debit paid (after slippage).
+        Futures are excluded: no premium changes hands, the futures price is the entry level."""
+        return float(sum(-self.units(lg) * lg.entry_price for lg in self.legs if not lg.is_future))
 
     def cost_summary(self, at_price: float) -> dict:
         entry = {k: sum(e[k] for e in self._entry) for k in self._entry[0]}

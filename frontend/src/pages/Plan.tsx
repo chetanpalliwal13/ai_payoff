@@ -15,7 +15,7 @@ import ViewBar from "../components/plan/ViewBar";
 import EmptySlotsNote from "../components/plan/EmptySlotsNote";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/shadcn/sheet";
 import OptimizeProgress from "../components/plan/OptimizeProgress";
-import { inr, lvl, pct } from "../lib/format";
+import { inr, lvl, pct, legAction, mergeLeg } from "../lib/format";
 
 const PROFILE_DEFAULTS: Record<Exclude<Profile, "custom">, { down: number; up: number; definedOnly: boolean; legs: number; coverage: number }> = {
   conservative: { down: -3, up: 3, definedOnly: true, legs: 4, coverage: 85 },
@@ -194,12 +194,31 @@ export default function Plan() {
             best={sel.sl.rank === bestRank ? bestPick!.reason : undefined}
             combos={sel.lst} comboIdx={sel.idx} all={shown.map((x) => ({ rank: x.rank, title: slotAt(x.rank)!.title, a: x.a }))} onPick={setSelected} onCombo={(i) => setComboSel((c) => ({ ...c, [sel.sl.rank]: i }))}
             onEdit={() => mapToBuilder(toLegs(cur), "plan", meta)}
-            onApplyHedge={(h) => mapToBuilder([...toLegs(cur), { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }], "plan",
-              { ...meta, appliedLabel: `Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E` })}
+            onApplyHedge={(h) => mapToBuilder(mergeLeg(toLegs(cur), { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }), "plan",
+              { ...meta, appliedLabel: `Add hedge: ${legAction(h)}` })}
             onMap={(add, title) => mapToBuilder([...toLegs(cur), ...add.map((n) => ({ expiry: n.expiry, strike: n.strike, right: n.right, lots: n.lots }))], "plan",
               { ...meta, appliedLabel: `Suggestion: ${title ?? "added legs"}` })} />
         );
       })()}
+      {!busy && res && (res.futures_alternative ? (() => {
+        const fa = res.futures_alternative!;
+        const meta = {
+          original: toLegs(fa), originalLabel: `Original: futures-based ${fa.name} from Plan`,
+          params: { down: req.down_pct, up: req.up_pct, target: req.target_profit, maxLots: req.max_lots_per_strike },
+        };
+        return (
+          <section className="flex flex-col gap-4 border-t border-[var(--line)] pt-8" aria-label="Futures-based alternative">
+            <div>
+              <h3 className="t-title">Futures-based alternative</h3>
+              <p className="t-small muted mt-1">The best strategy that holds the index future, with long options covering it. Shown next to the five ranked strategies, never instead of them.{fa.meets_target ? "" : " It does not meet your target."}</p>
+            </div>
+            <StrategyView key={`fut-${fa.name}`} a={fa} rank={6} title="Futures-based alternative" combos={[fa]} comboIdx={0} onCombo={() => undefined}
+              onEdit={() => mapToBuilder(toLegs(fa), "plan", meta)}
+              onApplyHedge={(h) => mapToBuilder(mergeLeg(toLegs(fa), { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }), "plan", { ...meta, appliedLabel: `Add hedge: ${legAction(h)}` })}
+              onMap={(add, title) => mapToBuilder([...toLegs(fa), ...add.map((n) => ({ expiry: n.expiry, strike: n.strike, right: n.right, lots: n.lots }))], "plan", { ...meta, appliedLabel: `Suggestion: ${title ?? "added legs"}` })} />
+          </section>
+        );
+      })() : res.futures_alternative_note ? <p className="t-small muted">{res.futures_alternative_note}</p> : null)}
       {res && res.notes.length > 0 && <details className="t-small muted"><summary className="cursor-pointer">Data notes ({res.notes.length})</summary><ul className="mt-1 list-disc pl-5">{res.notes.map((n, i) => <li key={i}>{n}</li>)}</ul></details>}
       {res && <p className="t-caption">Target {inr(req.target_profit)} minimum profit after costs. {res.disclaimer}</p>}
     </div>
