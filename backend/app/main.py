@@ -164,13 +164,29 @@ async def market_chain(expiry: date, underlying: str = "NIFTY"):
         raise HTTPException(409, str(e)) from e
 
 
+@app.get("/api/market/futures", dependencies=[api])
+async def market_futures(underlying: str = "NIFTY"):
+    """Index futures for the next contract months, with the index lot size. Prices are per index point."""
+    try:
+        code = get_index(underlying).code
+        fs = await service().futures(code)
+    except (ValueError, ConnectionError, NotImplementedError) as e:
+        raise HTTPException(409, str(e)) from e
+    return {"underlying": code, "lot_size": service().lot_for(code),
+            "futures": [f.model_dump(mode="json") for f in fs]}
+
+
 @app.post("/api/market/record", dependencies=[api])
 async def market_record(expiries: int = 3):
     svc = service()
     exps = (await svc.adapter.get_expiries())[:expiries]
     chains = list((await svc.chains(exps)).values())
     px, _, _ = await svc.adapter.get_spot()
-    res = record_snapshot(settings.replay_file, svc.adapter.name, px, chains)
+    try:
+        futs = await svc.futures("NIFTY")
+    except Exception:  # noqa: BLE001
+        futs = []
+    res = record_snapshot(settings.replay_file, svc.adapter.name, px, chains, futs)
     audit("market.record", **res)
     return res
 
@@ -219,8 +235,8 @@ async def ws_market(ws: WebSocket, expiry: str | None = None, token: str | None 
 # ---------------------------------------------------------------- strategy evaluation
 class LegIn(BaseModel):
     expiry: date
-    strike: float
-    right: Literal["C", "P"]
+    strike: float = 0.0                 # ignored for futures (right "F")
+    right: Literal["C", "P", "F"]
     lots: int
     price: float | None = None          # manual override (labelled MANUAL / indicative)
 
@@ -244,6 +260,9 @@ async def _price_legs(legs_in: list[LegIn], costs: CostConfig, cache_only: bool 
     und = underlying.upper()
     legs, notes = [], []
     for li in legs_in:
+        if li.right == "F":
+            legs.append(await _price_future_leg(li, costs, und, notes, cache_only))
+            continue
         q = None
         try:
             if cache_only:
@@ -281,6 +300,65 @@ async def _price_legs(legs_in: list[LegIn], costs: CostConfig, cache_only: bool 
     return legs, notes
 
 
+async def _price_future_leg(li: LegIn, costs: CostConfig, und: str, notes: list[str], cache_only: bool) -> Leg:
+    """Futures leg: live bid/ask (+ slippage) when the feed has the contract, otherwise fair value with cost of
+    carry (MODEL), or the price you typed (MANUAL)."""
+    from app.engine.futures import model_future_quote
+    from app.engine.hedge_plus import future_exec_price
+    from app.core.models import DataStatus
+    svc = service()
+    if li.price is not None:
+        return Leg(expiry=li.expiry, strike=0.0, right="F", lots=li.lots, entry_price=li.price,
+                   price_basis=PriceBasis.MANUAL)
+    fs = svc.cached_futures(und) if cache_only else None
+    if fs is None:
+        try:
+            fs = await svc.futures(und)
+        except Exception as e:  # noqa: BLE001
+            notes.append(f"Could not load futures: {e}")
+            fs = []
+    f = next((x for x in fs if x.expiry == li.expiry), None)
+    if f is None:
+        spot_px = (await svc.adapter.get_spot(und))[0]
+        if not spot_px:
+            raise HTTPException(409, f"No price for the {li.expiry} future; enter a manual price.")
+        f = model_future_quote(und, spot_px, li.expiry, datetime.now(IST), DataStatus.UNAVAILABLE, "model")
+        notes.append(f"{li.expiry} future is not in the feed: priced at fair value with cost of carry (MODEL).")
+    px, b = future_exec_price(f, li.lots, costs.fut_slippage_per_unit)
+    if px is None:
+        raise HTTPException(409, f"No price for the {li.expiry} future; enter a manual price.")
+    if b != "BID_ASK":
+        notes.append(f"{li.expiry} future priced from {'LTP' if b == 'LTP' else 'a model / mock quote'}: INDICATIVE.")
+    return Leg(expiry=li.expiry, strike=0.0, right="F", lots=li.lots, entry_price=px, price_basis=PriceBasis(b),
+               quote_bid=f.bid, quote_ask=f.ask, quote_ltp=f.ltp)
+
+
+async def _hedge_context(und: str, light_cache: bool = False) -> dict:
+    """Inputs for the futures and next-expiry hedges: futures quotes, later expiries and IV per expiry.
+    Later-expiry chains are read from the cache only (never re-subscribed: IBKR streams one expiry at a time)."""
+    svc = service()
+    ctx: dict = {"underlying": und, "expiry_weekday": get_index(und).expiry_weekday}
+    try:
+        ctx["futures"] = await svc.futures(und)
+    except Exception:  # noqa: BLE001
+        ctx["futures"] = []
+    try:
+        ctx["later_expiries"] = (await svc.adapter.get_expiries(und))[:6]
+    except Exception:  # noqa: BLE001
+        ctx["later_expiries"] = None
+    ivs = {}
+    for (u, e), (ch, _) in list(svc._cache.items()):
+        if u != und or not isinstance(e, date) or not getattr(ch, "quotes", None):
+            continue
+        spot = ch.spot or 0
+        near = [q.iv for q in ch.quotes if q.iv and spot and abs(q.strike / spot - 1) < 0.03]
+        if near:
+            m = sum(near) / len(near)
+            ivs[e] = m / 100.0 if m > 3 else m
+    ctx["iv_by_expiry"] = ivs
+    return ctx
+
+
 @app.post("/api/strategy/evaluate", dependencies=[api])
 async def strategy_evaluate(body: EvaluateIn):
     costs = body.costs or get_costs()
@@ -296,6 +374,7 @@ async def strategy_evaluate(body: EvaluateIn):
         raise HTTPException(409, "No reference spot available; enter one.")
     lot = service().lot_for(und)
     svc = service()
+    hctx = None if body.light else await _hedge_context(und)
 
     def work():
         eng = PayoffEngine(legs, lot, costs, ref, settings.risk_free_rate)
@@ -313,7 +392,7 @@ async def strategy_evaluate(body: EvaluateIn):
             return execution_price(+1, q.bid, q.ask, q.ltp, costs.slippage_per_unit) if q else None
 
         a["hedges"] = suggest_hedges(legs, lot, costs, ref, body.down_pct, body.up_pct, quote,
-                                     body.max_lots_per_strike or 3)
+                                     body.max_lots_per_strike or 3, step=get_index(und).strike_step, **hctx)
 
         def side_quote(expiry, strike, right, sign):
             hit = svc._cache.get((und, expiry))
@@ -341,6 +420,7 @@ class StaticIn(BaseModel):
     stress_points: list[float] = Field(default_factory=list)
     costs: CostConfig | None = None
     light: bool = False     # background scoring: skip the hedge / repair search
+    underlying: str = "NIFTY"   # used for futures contract months and labels only; no market data is read
 
 
 @app.post("/api/strategy/analyze", dependencies=[api])
@@ -348,6 +428,10 @@ async def strategy_analyze_static(body: StaticIn):
     costs = body.costs or get_costs()
     legs = [l.model_copy(update={"price_basis": PriceBasis.MANUAL}) for l in body.legs]
     validate_legs(legs, body.max_lots_per_strike)
+    try:
+        spec = get_index(body.underlying)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
 
     def work():
         eng = PayoffEngine(legs, body.lot_size, costs, body.reference_spot, settings.risk_free_rate)
@@ -356,7 +440,8 @@ async def strategy_analyze_static(body: StaticIn):
         if body.light:
             return a
         a["hedges"] = suggest_hedges(legs, body.lot_size, costs, body.reference_spot, body.down_pct, body.up_pct, None,
-                                     body.max_lots_per_strike or 3)
+                                     body.max_lots_per_strike or 3, step=spec.strike_step, underlying=spec.code,
+                                     futures=[], later_expiries=None, expiry_weekday=spec.expiry_weekday)
         a["repairs"] = suggest_repairs(legs, body.lot_size, costs, body.reference_spot, body.down_pct, body.up_pct,
                                        body.target_profit, None, body.max_lots_per_strike or 3,
                                        levels=stress_levels(body.down_pct, body.up_pct, body.stress_points))
@@ -431,13 +516,15 @@ async def run_optimize(req: OptimizeRequest):
         chains = await svc.chains(exps, spec.code)
     except (ValueError, ConnectionError, NotImplementedError) as e:
         raise HTTPException(409, str(e)) from e
+    hctx = await _hedge_context(spec.code)
     lot = req.lot_size or svc.lot_for(spec.code)
     statuses = {c.status for c in chains.values()}
     data_status = "/".join(sorted(s.value for s in statuses)) or st.value
-    res = await _offload(optimize, chains, px, req, lot, data_status)
+    res = await _offload(optimize, chains, px, req, lot, data_status, hctx)
     res["underlying"] = spec.code
     res["lot_size"] = lot
     res["slots"] = _label_underlying(res["slots"], spec.code)
+    res["futures_alternative"] = _label_underlying(res.get("futures_alternative"), spec.code)
     res["reference_spot"] = px
     res["spot_status"] = st
     res["spot_updated_at"] = ts

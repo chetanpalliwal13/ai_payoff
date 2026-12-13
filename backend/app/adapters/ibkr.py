@@ -24,7 +24,7 @@ from datetime import date, datetime
 
 from app.adapters.base import AdapterStatus, HistoryBar, MarketDataAdapter
 from app.core.config import Settings
-from app.core.models import DataStatus, OptionChain, OptionQuote
+from app.core.models import DataStatus, FutureQuote, OptionChain, OptionQuote
 from app.engine.payoff import IST
 
 log = logging.getLogger("quantdrift.ibkr")
@@ -103,6 +103,8 @@ class IBKRAdapter(MarketDataAdapter):
         self.connected_once = False
         self.lot_size = settings.lot_size
         self._lock = asyncio.Lock()
+        self.fut_subs: dict[date, object] = {}   # futures expiry -> ticker (UNVERIFIED contract lookup)
+        self.fut_error: str | None = None
 
     # ------------------------------------------------------------------ connection
     def _on_error(self, reqId, errorCode, errorString, contract=None, *args):
@@ -164,9 +166,10 @@ class IBKRAdapter(MarketDataAdapter):
     async def disconnect(self) -> None:
         if self.ib:
             try:
-                for t in list(self.subs.values()):
+                for t in list(self.subs.values()) + list(self.fut_subs.values()):
                     self.ib.cancelMktData(t.contract)
                 self.subs.clear()
+                self.fut_subs.clear()
                 self.ib.disconnect()
             except Exception:  # noqa: BLE001
                 pass
@@ -293,6 +296,56 @@ class IBKRAdapter(MarketDataAdapter):
         return OptionChain(underlying="NIFTY", spot=spot, spot_status=sst, spot_updated_at=sts, expiry=expiry,
                            lot_size=self.lot_size, quotes=quotes, source="ibkr", status=overall,
                            as_of=datetime.now(IST), notes=notes)
+
+    async def _subscribe_futures(self, n: int):
+        """Find the index futures with reqContractDetails(Future(symbol, exchange)) and stream the nearest `n`.
+        UNVERIFIED against a live TWS: IBKR's NSE index-future symbol is assumed to equal the index symbol
+        (NIFTY50). If TWS finds nothing, the caller falls back to labelled fair-value MODEL quotes."""
+        from ib_async import Future
+
+        details = await self.ib.reqContractDetailsAsync(
+            Future(symbol=self.index.symbol, exchange=self.s.ibkr_option_exchange or "NSE", currency=self.s.ibkr_currency))
+        today = datetime.now(IST).date()
+        cons = []
+        for d in details or []:
+            c = d.contract
+            try:
+                e = datetime.strptime(c.lastTradeDateOrContractMonth[:8], "%Y%m%d").date()
+            except (TypeError, ValueError):
+                continue
+            if e >= today:
+                cons.append((e, c))
+        cons.sort(key=lambda x: x[0])
+        for e, c in cons[:n]:
+            if e not in self.fut_subs:
+                self.fut_subs[e] = self.ib.reqMktData(c, "", False, False)
+        if not cons:
+            self.fut_error = "TWS returned no index futures for this symbol; showing fair-value MODEL prices."
+        else:
+            await asyncio.sleep(1.0)
+
+    async def get_futures(self, underlying: str = "NIFTY", n: int = 3) -> list[FutureQuote]:
+        self.require_supported(underlying)
+        await self.ensure_connected()
+        if self._is_connected() and not self.fut_subs and self.fut_error is None:
+            try:
+                async with self._lock:
+                    await self._subscribe_futures(n)
+            except Exception as e:  # noqa: BLE001
+                self.fut_error = f"Futures lookup failed ({e}); showing fair-value MODEL prices."
+        out: list[FutureQuote] = []
+        for e, t in sorted(self.fut_subs.items())[:n]:
+            st, ts = self._ticker_status(t)
+            out.append(FutureQuote(underlying="NIFTY", expiry=e, bid=_num(t.bid), ask=_num(t.ask),
+                                   ltp=_num(t.last) or _num(t.close), status=st, updated_at=ts, source="ibkr",
+                                   contract=f"NIFTY {e:%b %Y} FUT".upper(),
+                                   note=None if st == DataStatus.LIVE else "Not real-time: INDICATIVE only."))
+        if out:
+            return out
+        fallback = await super().get_futures(underlying, n)
+        for f in fallback:
+            f.note = (self.fut_error or "No futures quotes from TWS yet.") + " " + (f.note or "")
+        return fallback
 
     async def get_history(self, years: int = 10):
         await self.ensure_connected()

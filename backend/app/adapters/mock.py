@@ -12,7 +12,7 @@ from datetime import date, datetime, timedelta
 
 from app.adapters.base import AdapterStatus, HistoryBar, MarketDataAdapter
 from app.core.indices import INDICES, IndexSpec, get_index
-from app.core.models import DataStatus, OptionChain, OptionQuote
+from app.core.models import DataStatus, FutureQuote, OptionChain, OptionQuote
 from app.engine.bs import bs_price
 from app.engine.payoff import IST, years_to_expiry
 
@@ -150,6 +150,19 @@ class MockAdapter(MarketDataAdapter):
                            expiry=expiry, lot_size=lot_size, quotes=quotes, source="mock",
                            status=DataStatus.MOCK, as_of=now,
                            notes=["MOCK: synthetic Black-Scholes prices with a volatility smile. Not market data."])
+
+    async def get_futures(self, underlying: str = "NIFTY", n: int = 3) -> list[FutureQuote]:
+        """MOCK futures: fair value with cost of carry, 1-point half spread. Synthetic, not market data."""
+        from app.engine.futures import futures_expiries, model_future_quote
+        spec, _, _, _ = self._spec(underlying)
+        spot = self._spot(underlying)
+        now = datetime.now(IST)
+        out = []
+        for e in futures_expiries(spec, now.date(), n):
+            q = model_future_quote(spec.code, spot, e, now, DataStatus.MOCK, "mock")
+            q.note = "MOCK: fair value from the synthetic spot with cost of carry. Not market data."
+            out.append(q)
+        return out
 
     async def get_history(self, years: int = 10):
         """Synthetic GBM history, explicitly labelled SYNTHETIC. Only for UI development."""

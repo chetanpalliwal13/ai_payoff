@@ -5,9 +5,9 @@ from datetime import date, datetime
 from enum import Enum
 from typing import Literal
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
-Right = Literal["C", "P"]
+Right = Literal["C", "P", "F"]   # F = index future (strike unused, stored as 0)
 
 
 class DataStatus(str, Enum):
@@ -62,6 +62,30 @@ class OptionQuote(BaseModel):
         return None
 
 
+class FutureQuote(BaseModel):
+    """Index future (one contract month). Prices are per index point; one lot = the index lot size."""
+    underlying: str
+    expiry: date
+    bid: float | None = None
+    ask: float | None = None
+    ltp: float | None = None
+    status: DataStatus = DataStatus.UNAVAILABLE
+    updated_at: datetime | None = None
+    source: str = ""
+    contract: str | None = None       # human-readable contract name, e.g. "NIFTY DEC 2026 FUT"
+    note: str | None = None
+
+    @property
+    def has_bid_ask(self) -> bool:
+        return self.bid is not None and self.ask is not None and self.bid > 0 and self.ask > 0 and self.ask >= self.bid
+
+    @property
+    def mid(self) -> float | None:
+        if self.has_bid_ask:
+            return (self.bid + self.ask) / 2  # type: ignore[operator]
+        return self.ltp
+
+
 class OptionChain(BaseModel):
     underlying: str
     spot: float | None
@@ -89,9 +113,23 @@ class Leg(BaseModel):
     quote_ask: float | None = None
     quote_ltp: float | None = None
 
+    @model_validator(mode="after")
+    def _future_strike(self):
+        if self.right == "F":
+            self.strike = 0.0   # a future has no strike: one future position per expiry
+        return self
+
+    @property
+    def is_future(self) -> bool:
+        return self.right == "F"
+
     @property
     def key(self) -> tuple[date, float, str]:
         return (self.expiry, float(self.strike), self.right)
+
+    @property
+    def label(self) -> str:
+        return f"{self.expiry:%d-%b} FUT" if self.is_future else f"{self.strike:g} {self.right}E"
 
 
 class CostConfig(BaseModel):
@@ -105,6 +143,13 @@ class CostConfig(BaseModel):
       * NSE IPFT: Rs 0.50 per crore on options premium. (Small; configurable.)
       * Stamp duty: 0.003% on the BUY side.
       * GST: 18% on brokerage + exchange charges + SEBI fee + IPFT.
+    Index futures (fut_* rates; same dated rules):
+      * STT on futures: 0.05% of the SELL-side turnover (Union Budget 2026, effective 1-Apr-2026).
+      * NSE exchange transaction charge, futures: 0.00173% of turnover (from 1-Oct-2024).
+      * Stamp duty on futures: 0.002% on the BUY side.
+      * SEBI fee, IPFT and GST as for options. Brokerage per order, same as options.
+      * Held to expiry (close_mode="settle"): cash-settled at the final settlement price, no STT or
+        closing brokerage assumed on settlement (verify with your broker).
     Brokerage is charged PER ORDER (one order per instrument), not per lot.
     """
     brokerage_open_per_order: float = 50.0
@@ -120,6 +165,10 @@ class CostConfig(BaseModel):
     ipft_rate: float = 0.00000005
     stamp_buy_rate: float = 0.00003
     gst_rate: float = 0.18
+    fut_stt_sell_rate: float = 0.0005
+    fut_exchange_txn_rate: float = 0.0000173
+    fut_stamp_buy_rate: float = 0.00002
+    fut_slippage_per_unit: float = 0.5  # index futures: about one tick each side of a liquid book, in points
     slippage_per_unit: float = 0.25     # applied to entry: buy at ask+slip, sell at bid-slip
     rates_effective_date: str = "2026-04-01"
     rates_verified_on: str = "2026-12-05"

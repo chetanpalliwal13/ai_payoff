@@ -13,8 +13,9 @@ from typing import Callable
 
 import numpy as np
 
-from app.core.models import CostConfig, Leg, PriceBasis
+from app.core.models import CostConfig, FutureQuote, Leg, PriceBasis
 from app.engine.bs import bs_price
+from app.engine.hedge_plus import futures_hedge, pick_future, time_hedges
 from app.engine.payoff import DEFAULT_IV, IST, PayoffEngine, years_to_expiry
 
 QuoteFn = Callable[[object, float, str], "tuple[float | None, str] | None"]
@@ -32,20 +33,22 @@ def _metrics(eng: PayoffEngine, spot: float, a: float, b: float, band: float) ->
             "worst_downside": round(worst_dn, 2), "worst_upside": round(worst_up, 2),
             "pnl_down_band": round(lo, 2), "pnl_up_band": round(hi, 2),
             "max_loss": None if ext["max_loss"] is None else round(ext["max_loss"], 2),
-            "max_loss_unlimited": ext["max_loss_unlimited"]}
+            "max_loss_unlimited": ext["max_loss_unlimited"], "pnl_at_zero": round(ext["pnl_at_zero"], 2)}
 
 
 def suggest_hedges(legs: list[Leg], lot_size: int, costs: CostConfig, spot: float, down_pct: float, up_pct: float,
                    quote: QuoteFn | None = None, max_lots: int = 3, step: float = 50.0, band_pct: float = 7.0,
-                   r: float = 0.065) -> dict:
+                   r: float = 0.065, underlying: str = "NIFTY", futures: list[FutureQuote] | None = None,
+                   later_expiries: list | None = None, iv_by_expiry: dict | None = None,
+                   expiry_weekday: int = 1, advanced: bool = True) -> dict:
     a, b = spot * (1 + down_pct / 100), spot * (1 + up_pct / 100)
     band = band_pct / 100
     base = PayoffEngine(legs, lot_size, costs, spot, r)
     before = _metrics(base, spot, a, b, band)
-    expiry = min(l.expiry for l in legs)
+    expiry = PayoffEngine(legs, lot_size, costs, spot, r).first_expiry   # options' first expiry
     held = {(l.expiry, l.strike, l.right) for l in legs}
     T = years_to_expiry(expiry, datetime.now(IST))
-    ivs = [l.iv for l in legs if l.iv]
+    ivs = [l.iv for l in legs if l.iv and not l.is_future]
     iv = float(np.mean(ivs)) if ivs else DEFAULT_IV
 
     def price(strike: float, right: str) -> tuple[float | None, str]:
@@ -61,6 +64,10 @@ def suggest_hedges(legs: list[Leg], lot_size: int, costs: CostConfig, spot: floa
         if before[key] >= 0:
             continue
         shorts = [l.strike for l in legs if l.right == right and l.lots < 0]
+        if right == "C":   # a short future loses on the upside like a short call: anchor at spot
+            shorts += [spot for l in legs if l.is_future and l.lots < 0]
+        else:
+            shorts += [spot for l in legs if l.is_future and l.lots > 0]
         anchor = (max(shorts) if right == "C" else min(shorts)) if shorts else (b if right == "C" else a)
         base_k = round(anchor / step) * step
         best = None
@@ -120,6 +127,26 @@ def suggest_hedges(legs: list[Leg], lot_size: int, costs: CostConfig, spot: floa
         rules.append("Uncovered shorts: a long option beyond each short strike turns this into a defined-risk spread and usually "
                      "cuts the margin needed as well.")
     rules.append("Set a stop: decide in advance the loss (for example 1.5-2x the premium collected) at which you close the position.")
-    return {"band_pct": band_pct, "before": before, "suggestions": out, "rules": rules, "no_hedge_reason": no_hedge,
+    result = {"band_pct": band_pct, "before": before, "suggestions": out, "rules": rules, "no_hedge_reason": no_hedge,
             "note": "Each hedge was re-checked with the payoff engine. Hedge prices: " +
                     ("live chain" if quote else "Black-Scholes model (no live chain)") + "."}
+    if advanced:
+        def metrics(eng: PayoffEngine) -> dict:
+            return _metrics(eng, spot, a, b, band)
+
+        before = dict(before, _band=(spot * (1 - band), spot * (1 + band)), _range=(a, b))
+        fut = pick_future(futures, expiry, underlying, spot, expiry_weekday)
+        result["futures"] = futures_hedge(legs, lot_size, costs, spot, metrics, before, base, fut, max_lots, r)
+
+        def iv_for(e) -> float:
+            v = (iv_by_expiry or {}).get(e)
+            return float(v) if v else iv
+
+        if later_expiries is None:   # no chain list (static builder): a week later and the next monthly expiry
+            from datetime import timedelta
+            from app.engine.futures import futures_expiry_covering
+            later_expiries = sorted({expiry + timedelta(days=7),
+                                     futures_expiry_covering(expiry + timedelta(days=1), expiry_weekday)})
+        result["time_hedges"] = time_hedges(legs, lot_size, costs, spot, metrics, before, base,
+                                            list(later_expiries), quote, iv_for, step, max_lots, r)
+    return result

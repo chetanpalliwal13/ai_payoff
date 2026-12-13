@@ -13,6 +13,12 @@ Mixed-expiry strategies (calendars / diagonals)
 
 Interim MTM
     All legs valued with Black-Scholes at a chosen date. Always labelled ESTIMATE.
+
+Index futures (right "F")
+    A future's P&L is linear in S: units * (value - entry). At its own expiry value = S (exact).
+    A future expiring after the first option expiry is valued at that date with cost of carry,
+    S * exp(carry * days_left / 365) - still linear in S, so the strike-breakpoint method stays
+    exact for the payoff shape; the carry is a stated MODEL assumption. Futures add no kinks.
 """
 from __future__ import annotations
 
@@ -24,6 +30,7 @@ import numpy as np
 from app.core.models import CostConfig, Leg, PriceBasis
 from app.engine.bs import bs_delta, bs_gamma, bs_price, bs_theta_per_day, bs_vega_per_pct
 from app.engine.costs import close_costs_breakdown, close_costs_vec, entry_costs
+from app.engine.futures import FUT_CARRY_RATE, carry_factor
 
 IST = timezone(timedelta(hours=5, minutes=30))
 EXPIRY_TIME = time(15, 30)
@@ -66,7 +73,8 @@ def validate_legs(legs: list[Leg], max_lots_per_strike: int | None = None,
     dups = [k for k, n in counts.items() if n > 1]
     if dups:
         e, k, r = dups[0]
-        raise StrategyError(f"Duplicate instrument {e} {k:g} {r}E. Each instrument must appear once "
+        name = f"{e} future" if r == "F" else f"{e} {k:g} {r}E"
+        raise StrategyError(f"Duplicate instrument {name}. Each instrument must appear once "
                             "with a net quantity.")
     for leg in legs:
         if leg.lots == 0:
@@ -75,6 +83,10 @@ def validate_legs(legs: list[Leg], max_lots_per_strike: int | None = None,
         if limit_scope == "strike":
             per: dict = {}
             for leg in legs:
+                if leg.is_future:
+                    if abs(leg.lots) > max_lots_per_strike:
+                        raise StrategyError(f"{abs(leg.lots)} lots on {leg.label} exceed the limit of {max_lots_per_strike}.")
+                    continue
                 per[(leg.expiry, leg.strike)] = per.get((leg.expiry, leg.strike), 0) + abs(leg.lots)
             for (e, k), n in per.items():
                 if n > max_lots_per_strike:
@@ -82,30 +94,41 @@ def validate_legs(legs: list[Leg], max_lots_per_strike: int | None = None,
         else:
             for leg in legs:
                 if abs(leg.lots) > max_lots_per_strike:
-                    raise StrategyError(f"{abs(leg.lots)} lots on {leg.strike:g} {leg.right}E exceed the limit "
-                                        f"of {max_lots_per_strike} per strike.")
+                    raise StrategyError(f"{abs(leg.lots)} lots on {leg.label} exceed the limit "
+                                        f"of {max_lots_per_strike} per instrument.")
 
 
 def intrinsic(S, strike: float, right: str):
+    """Per-unit settlement value: options at intrinsic, a future at the index level itself."""
     S = np.asarray(S, dtype=float)
+    if right == "F":
+        return S.copy()
     return np.maximum(S - strike, 0.0) if right == "C" else np.maximum(strike - S, 0.0)
 
 
 class PayoffEngine:
     def __init__(self, legs: list[Leg], lot_size: int, costs: CostConfig, spot: float,
-                 r: float = 0.065, now: datetime | None = None):
+                 r: float = 0.065, now: datetime | None = None, carry: float = FUT_CARRY_RATE):
         validate_legs(legs)
         self.legs = legs
         self.lot_size = lot_size
         self.costs = costs
         self.spot = spot
         self.r = r
+        self.carry = carry
         self.now = now or datetime.now(IST)
+        opt_exp = sorted({lg.expiry for lg in legs if not lg.is_future})
         self.expiries = sorted({lg.expiry for lg in legs})
-        self.first_expiry = self.expiries[0]
-        self.exact = len(self.expiries) == 1
-        self.strikes = sorted({float(lg.strike) for lg in legs})
-        self._entry = [entry_costs(lg.lots * lot_size, lg.entry_price, costs) for lg in legs]
+        # Options decide the evaluation date; a futures-only strategy is evaluated at its first future expiry.
+        self.first_expiry = (opt_exp or self.expiries)[0]
+        # Futures are linear in S (no kinks), so they never make the expiry payoff curved.
+        self.exact = len(opt_exp) <= 1
+        self.has_futures = any(lg.is_future for lg in legs)
+        # True when a future outlives the first option expiry: valued there with cost of carry (MODEL).
+        self.futures_carry_model = any(lg.is_future and lg.expiry > self.first_expiry for lg in legs)
+        self.strikes = sorted({float(lg.strike) for lg in legs if not lg.is_future})
+        self._kpts = self.strikes or [float(spot)]    # anchor levels for domains when there are no options
+        self._entry = [entry_costs(lg.lots * lot_size, lg.entry_price, costs, lg.is_future) for lg in legs]
 
     # ------------------------------------------------------------------ core P&L
     def units(self, leg: Leg) -> int:
@@ -115,18 +138,23 @@ class PayoffEngine:
         leg = self.legs[i]
         q = self.units(leg)
         S = np.asarray(S, dtype=float)
-        if leg.expiry == self.first_expiry:
+        if leg.is_future:
+            v = S * carry_factor((leg.expiry - self.first_expiry).days, self.carry)
+        elif leg.expiry == self.first_expiry:
             v = intrinsic(S, leg.strike, leg.right)
         else:  # later expiry: model value at first expiry -> estimate
             T = max((leg.expiry - self.first_expiry).days, 0) / 365.0
             v = bs_price(S, leg.strike, T, self.r, leg.iv or DEFAULT_IV, leg.right)
             v = np.asarray(v, dtype=float)
-        return q * (v - leg.entry_price) - self._entry[i]["total"] - close_costs_vec(q, v, self.costs)
+        return q * (v - leg.entry_price) - self._entry[i]["total"] - close_costs_vec(q, v, self.costs, leg.is_future)
 
     def leg_pnl_mtm(self, i: int, S, at: datetime, iv_shift: float = 0.0) -> np.ndarray:
         leg = self.legs[i]
         q = self.units(leg)
         T = years_to_expiry(leg.expiry, at)
+        if leg.is_future:   # fair futures value with cost of carry; IV does not move a future
+            v = np.asarray(S, dtype=float) * float(np.exp(self.carry * T))
+            return q * (v - leg.entry_price) - self._entry[i]["total"] - close_costs_vec(q, v, self.costs, True)
         v = np.asarray(bs_price(S, leg.strike, T, self.r, max((leg.iv or DEFAULT_IV) + iv_shift, 0.01), leg.right))
         # Closing at the model value; close costs estimated on that value.
         return q * (v - leg.entry_price) - self._entry[i]["total"] - close_costs_vec(q, v, self.costs)
@@ -156,11 +184,11 @@ class PayoffEngine:
                 "method": "exact: endpoints + strike breakpoints" if self.exact else "model: dense sampling"}
 
     def _domain(self) -> np.ndarray:
-        hi = max(self.strikes + [self.spot]) * 3.0
+        hi = max(self._kpts + [self.spot]) * 3.0
         return self._points(0.0, hi)
 
     def tail_slopes(self) -> tuple[float, float]:
-        kmin, kmax = min(self.strikes), max(self.strikes)
+        kmin, kmax = min(self._kpts), max(self._kpts)
         lo = (self.pnl([kmin]) - self.pnl([max(kmin - 100.0, 0.0)]))[0] / min(100.0, kmin)
         hi = (self.pnl([kmax + 100.0]) - self.pnl([kmax]))[0] / 100.0
         return float(lo), float(hi)
@@ -177,7 +205,7 @@ class PayoffEngine:
                 out.append(float(xs[k] - y0 * (xs[k + 1] - xs[k]) / (y1 - y0)))
         # tail beyond 3 x max strike (linear): solve if it crosses because of option exposure
         _, hi_slope = self.tail_slopes()
-        if self.net_lots()["calls"] != 0 and ys[-1] != 0 and (ys[-1] < 0) == (hi_slope > 0):
+        if self.net_lots()["upside"] != 0 and ys[-1] != 0 and (ys[-1] < 0) == (hi_slope > 0):
             out.append(float(xs[-1] - ys[-1] / hi_slope))
         return sorted({round(x, 2) for x in out})
 
@@ -185,11 +213,12 @@ class PayoffEngine:
         # Unlimited-ness is decided by net call exposure (option payoff), not by the tiny drift that
         # turnover-based closing costs add far beyond the strikes. Finite extremes are measured on
         # [0, 3 x highest strike], which covers every realistic NIFTY settlement.
-        lo = min(self.spot * (1 - EXTREME_DOMAIN), min(self.strikes))
-        hi = max(self.spot * (1 + EXTREME_DOMAIN), max(self.strikes))
+        lo = min(self.spot * (1 - EXTREME_DOMAIN), min(self._kpts))
+        hi = max(self.spot * (1 + EXTREME_DOMAIN), max(self._kpts))
         xs = self._points(lo, hi)
         ys = self.pnl(xs)
-        net_calls = self.net_lots()["calls"]
+        # Exposure far above the strikes: net calls plus net futures (a long future is like a long call there).
+        net_calls = self.net_lots()["upside"]
         max_profit = None if net_calls > 0 else float(ys.max())
         max_loss = None if net_calls < 0 else float(ys.min())
         return {
@@ -202,18 +231,23 @@ class PayoffEngine:
 
     # ------------------------------------------------------------------ risk structure
     def net_lots(self) -> dict:
+        """calls / puts / futures are signed net lots. upside = calls + futures (exposure as S rises without
+        limit); downside = puts - futures (protection as S falls: a long future loses like a short put)."""
         calls = sum(lg.lots for lg in self.legs if lg.right == "C")
         puts = sum(lg.lots for lg in self.legs if lg.right == "P")
-        return {"calls": calls, "puts": puts}
+        futs = sum(lg.lots for lg in self.legs if lg.is_future)
+        return {"calls": calls, "puts": puts, "futures": futs, "upside": calls + futs, "downside": puts - futs}
 
     def is_naked(self) -> bool:
-        """Uncovered = net short calls (unlimited upside loss) or net short puts (loss grows to S=0)."""
+        """Uncovered = loss grows without a long option behind it: net short calls / short futures not covered by
+        long calls (unlimited upside loss), or net short puts / long futures not covered by long puts (loss grows
+        to S=0)."""
         n = self.net_lots()
-        return n["calls"] < 0 or n["puts"] < 0
+        return n["upside"] < 0 or n["downside"] < 0
 
     def uncovered_units(self) -> int:
         n = self.net_lots()
-        return (max(-n["calls"], 0) + max(-n["puts"], 0)) * self.lot_size
+        return (max(-n["upside"], 0) + max(-n["downside"], 0)) * self.lot_size
 
     def margin_estimate(self, spot: float | None = None, scan_pct: float = 0.10,
                         exposure_pct: float = 0.02) -> dict:
@@ -238,8 +272,8 @@ class PayoffEngine:
 
     def cost_summary(self, at_price: float) -> dict:
         entry = {k: sum(e[k] for e in self._entry) for k in self._entry[0]}
-        closes = [close_costs_breakdown(self.units(lg), float(intrinsic(at_price, lg.strike, lg.right)), self.costs)
-                  for lg in self.legs]
+        closes = [close_costs_breakdown(self.units(lg), float(intrinsic(at_price, lg.strike, lg.right)), self.costs,
+                                        lg.is_future) for lg in self.legs]
         close = {k: sum(c[k] for c in closes) for k in closes[0]}
         orders = len(self.legs)
         return {
@@ -249,9 +283,13 @@ class PayoffEngine:
             "close_at_reference": {k: round(v, 2) for k, v in close.items()},
             "close_reference_price": at_price,
             "brokerage_total": round(entry["brokerage"] + close["brokerage"], 2),
-            "slippage_total": round(self.costs.slippage_per_unit * sum(abs(self.units(lg)) for lg in self.legs), 2),
+            "slippage_total": round(sum(abs(self.units(lg)) * (self.costs.fut_slippage_per_unit if lg.is_future
+                                                                 else self.costs.slippage_per_unit)
+                                        for lg in self.legs), 2),
             "note": "Brokerage is per order (one order per instrument), not per lot. "
-                    "Slippage is already inside the entry prices.",
+                    "Slippage is already inside the entry prices."
+                    + (" Futures are charged on full notional turnover (futures STT, exchange and stamp rates)."
+                       if self.has_futures else ""),
         }
 
     def greeks(self, spot: float | None = None) -> dict:
@@ -259,6 +297,9 @@ class PayoffEngine:
         delta = theta = gamma = vega = 0.0
         for lg in self.legs:
             T = years_to_expiry(lg.expiry, self.now)
+            if lg.is_future:   # delta = dF/dS = exp(carry*T), about 1 per unit; no gamma, theta or vega
+                delta += self.units(lg) * float(np.exp(self.carry * T))
+                continue
             sig = lg.iv or DEFAULT_IV
             delta += self.units(lg) * bs_delta(S, lg.strike, T, self.r, sig, lg.right)
             theta += self.units(lg) * bs_theta_per_day(S, lg.strike, T, self.r, sig, lg.right)

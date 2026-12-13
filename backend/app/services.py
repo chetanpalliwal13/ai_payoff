@@ -119,6 +119,21 @@ class MarketService:
             self._cache[key] = (ch, asyncio.get_event_loop().time())
             return ch
 
+    async def futures(self, underlying: str = "NIFTY", max_age: float = 2.0):
+        """Index futures quotes (next contract months), cached briefly like chains."""
+        key = ("FUT:" + underlying.upper(), None)
+        now = asyncio.get_event_loop().time()
+        hit = self._cache.get(key)  # type: ignore[arg-type]
+        if hit and now - hit[1] < max_age:
+            return hit[0]
+        fs = await self.adapter.get_futures(underlying)
+        self._cache[key] = (fs, asyncio.get_event_loop().time())  # type: ignore[index]
+        return fs
+
+    def cached_futures(self, underlying: str = "NIFTY"):
+        hit = self._cache.get(("FUT:" + underlying.upper(), None))  # type: ignore[arg-type]
+        return hit[0] if hit else None
+
     async def chains(self, expiries: list[date], underlying: str = "NIFTY") -> dict[date, OptionChain]:
         """IBKR streams one expiry at a time (market-data line limit), so expiries are fetched sequentially
         and each chain is a snapshot at its own `as_of` time."""
