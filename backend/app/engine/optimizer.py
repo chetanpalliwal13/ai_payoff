@@ -56,7 +56,7 @@ from app.engine.payoff import PayoffEngine, StrategyError, intrinsic, validate_l
 RISK_PROFILES = {
     # coverage = proposed historical percentile for the default range (computed from real data
     # by the history module; NOT a probability of profit). Only defaults; users can override.
-    "conservative": {"coverage_pct": 85, "defined_risk_only": True, "max_legs": 4},
+    "conservative": {"coverage_pct": 85, "defined_risk_only": False, "max_legs": 4},
     "balanced": {"coverage_pct": 70, "defined_risk_only": False, "max_legs": 4},
     "aggressive": {"coverage_pct": 60, "defined_risk_only": False, "max_legs": 6},
     "custom": {},
@@ -78,7 +78,8 @@ class OptimizeRequest(BaseModel):
     auto_expiries: int = 3
     risk_profile: str = "balanced"
     max_loss: float | None = None             # rupees, positive number
-    defined_risk_only: bool = False           # if True, no naked strategy even at rank 5
+    defined_risk_only: bool = False           # if True, no naked strategy anywhere (user's explicit choice)
+    num_strategies: int = Field(5, ge=1, le=20)   # ranked strategies to return; 1-5 are the fixed slots
     require_bid_ask: bool = True              # False allows LTP-priced INDICATIVE results
     max_spread_pct: float = 0.35              # skip quotes whose spread > 35% of mid
     min_open_interest: float = 0.0
@@ -352,14 +353,22 @@ def optimize(chains: dict[date, OptionChain], spot: float, req: OptimizeRequest,
             "consistent": milp_t is None or abs(a["min_profit_in_range"] - milp_t) < 1.0,
         }
         a["shape"] = shape_signature(legs)
+        # Naked strategies are shown even past the capital or max-loss limits: taking that risk is the
+        # trader's decision. The limit is reported on the strategy instead of hiding it.
+        warn = []
         if req.capital is not None and a["margin"]["estimate"] > req.capital:
-            a["excluded"] = "estimated capital/margin exceeds available capital"
+            warn.append("estimated capital/margin exceeds available capital")
         if req.max_loss is not None and (a["max_loss_unlimited"] or (a["max_loss"] is not None and -a["max_loss"] > req.max_loss)):
-            a["excluded"] = "maximum loss exceeds your limit"
+            warn.append("maximum loss exceeds your limit")
+        if warn and not a["naked"]:
+            a["excluded"] = warn[-1]
+        a["limit_warnings"] = warn if a["naked"] else []
         candidates[sig] = a
 
     # 1) price universes per expiry
     tasks = []
+    extra = max(0, req.num_strategies - 5)
+    more = (extra + 2) // 3          # extra solves per plan when more than five strategies are asked for
     for e in expiries:
         ch = chains.get(e)
         if ch is None:
@@ -370,14 +379,17 @@ def optimize(chains: dict[date, OptionChain], spot: float, req: OptimizeRequest,
         if len(inst) < 2:
             notes.append(f"{e}: not enough priced instruments to optimise.")
             continue
-        plans = [(req, False, "min_risk", True, 3, "defined/min_risk"),
-                 (req, False, "efficiency", True, 2, "defined/efficiency"),
-                 (req, False, "max_min_profit", True, 1, "defined/max_profit"),
+        plans = [(req, False, "min_risk", True, 3 + more, "defined/min_risk"),
+                 (req, False, "efficiency", True, 2 + more, "defined/efficiency"),
+                 (req, False, "max_min_profit", True, 1 + more, "defined/max_profit"),
                  (req, False, "max_min_profit", False, 2, "defined/closest")]
         if req.max_legs > 2:  # classic 2-leg spreads get a fair chance in the rankings
             plans.append((req.model_copy(update={"max_legs": 2}), False, "min_risk", True, 2, "defined/2-leg"))
         if not req.defined_risk_only:
-            plans.append((req, True, "min_risk", True, 2, "naked/min_risk"))
+            free = req.model_copy(update={"capital": None, "max_loss": None})
+            plans.append((req, True, "min_risk", True, 2 + more, "naked/min_risk"))
+            plans.append((free, True, "efficiency", True, 2 + more, "naked/max_return"))
+            plans.append((free, True, "max_min_profit", False, 1, "naked/closest"))
         if any(i.is_future for i in inst):   # futures-based alternatives (future covered by long options)
             plans.append((req, False, "min_risk", True, 1, "futures/min_risk"))
             plans.append((req, False, "max_min_profit", False, 1, "futures/closest"))
@@ -450,7 +462,7 @@ def optimize(chains: dict[date, OptionChain], spot: float, req: OptimizeRequest,
         for x in [c] + alts:
             decorate(x)
         c["combos"] = [dict(x, combos=None) for x in alts]
-    # Best strategy that uses the index future (shown next to the five slots, never replacing them)
+    # Best strategy that uses the index future (shown next to the ranked slots, never replacing them)
     with_f = [c for c in ok_all if any(l.get("instrument") == "FUT" for l in c["legs"])]
     with_f.sort(key=lambda x: (not x["meets_target"], -(x["max_loss"] or -1e18), -x["min_profit_in_range"]))
     fa = with_f[0] if with_f else None
@@ -521,13 +533,35 @@ def rank(cands: list[dict], req: OptimizeRequest) -> dict:
         c4 = pick(not_met, key=lambda c: -c["min_profit_in_range"])
         slot(4, "Closest alternative (target NOT met)", c4, "No further distinct strategy.",
              flag="TARGET_NOT_MET" if c4 else None)
+    def ret(c):
+        return c["return_on_margin"] or 0
+
     if req.defined_risk_only:
         slot(5, "Naked / uncovered", None, "Excluded: you chose defined-risk only.")
     else:
-        naked_ok = [c for c in ok if c["naked"] and c["meets_target"]]
-        c5 = pick(naked_ok, key=lambda c: -(c["return_on_margin"] or 0))
-        slot(5, "Naked / uncovered - HIGH RISK", c5,
-             "No uncovered strategy meets the target within your capital/limits.", flag="HIGH_RISK" if c5 else None)
+        naked_all = [c for c in ok if c["naked"]]
+        within = [c for c in naked_all if c["meets_target"] and not c.get("limit_warnings")]
+        c5 = (pick(within, key=lambda c: -ret(c))
+              or pick([c for c in naked_all if c["meets_target"]], key=lambda c: -ret(c)))
+        title = "Naked / uncovered - HIGH RISK"
+        if c5 is None:
+            c5 = pick(naked_all, key=lambda c: -c["min_profit_in_range"])
+            title = "Naked / uncovered - HIGH RISK, target NOT met"
+        slot(5, title, c5, "No uncovered strategy could be priced.", flag="HIGH_RISK" if c5 else None)
+    # 6 and beyond: the next best by return, naked included (unless the user chose defined-risk only)
+    rank_no = 6
+    while rank_no <= req.num_strategies:
+        pool = [c for c in ok if not (req.defined_risk_only and c["naked"])]
+        met = [c for c in pool if c["meets_target"]]
+        c = pick(met, key=lambda c: (-ret(c), -c["min_profit_in_range"]))
+        if c is None:
+            c = pick(pool, key=lambda c: -c["min_profit_in_range"])
+        if c is None:
+            break
+        flag = "HIGH_RISK" if c["naked"] else ("TARGET_NOT_MET" if not c["meets_target"] else None)
+        slot(rank_no, ("Next best return" + (" - HIGH RISK" if c["naked"] else "")
+                       + ("" if c["meets_target"] else ", target NOT met")), c, "", flag=flag)
+        rank_no += 1
     found = any(s["strategy"] and s["strategy"]["meets_target"] for s in slots)
     return {
         "found_qualifying": found,

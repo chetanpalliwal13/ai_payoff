@@ -451,10 +451,11 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
         <div className="min-w-0 flex-1">
           {title && <div className="t-label">{best && <span className="t-caption mr-2 rounded-lg border border-[var(--good)] px-1.5 py-0.5 font-medium normal-case !text-[var(--good-ink)]">Best on risk</span>}{title}</div>}
           <h2 className="t-heading">{a.name}</h2>
-          <div className="num t-small text-[var(--ink-2)]">{a.legs.length} legs · expiry {a.expiries.join(", ")} · spot {lvl(a.reference_spot)}</div>
+          <div className="num t-small text-[var(--ink-2)]">{a.legs.length} legs, expiry {a.expiries.join(", ")}, spot {lvl(a.reference_spot)}</div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {naked ? <Tag tone="bad">High risk, uncovered</Tag> : <Tag>Defined risk</Tag>}
+          {naked ? <Tag tone="bad">High risk, undefined loss</Tag> : <Tag>Defined risk</Tag>}
+          {!!a.limit_warnings?.length && <Tag tone="warn" title={a.limit_warnings.join(", ")}>Over your limits: {a.limit_warnings.map((w) => (w.startsWith("estimated") ? "capital" : "max loss")).join(", ")}</Tag>}
           {a.target !== null && (a.meets_target ? <Tag>Meets target</Tag> : <Tag tone="warn">Target not met</Tag>)}
           {flag === "TARGET_NOT_MET" && !a.target && <Tag tone="warn">Target not met</Tag>}
           <DataBadge status={a.data_status?.split("/")[0]} className="t-caption rounded-lg px-2 font-medium tracking-normal" />

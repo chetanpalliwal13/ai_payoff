@@ -106,7 +106,7 @@ export default function PlanSidePanel({ index, spot, feed, expiries, examples, d
         <button onClick={() => setHelp((h) => !h)} aria-expanded={help} className="flex items-center gap-1 hover:text-[var(--ink)]">
           How it works <CaretDown className={cn("size-3.5 transition-transform", help && "rotate-180")} />
         </button>
-        {help && <p className="t-caption mt-1.5 leading-relaxed">Set your view and limits, get five ranked strategies with max loss, margin and orders, then drag the payoff slider to see P&L at any level.</p>}
+        {help && <p className="t-caption mt-1.5 leading-relaxed">Set your view and limits, get ranked strategies (5 by default, up to 20) with max loss, margin and orders, then drag the payoff slider to see P&L at any level.</p>}
       </section>
     </aside>
   );

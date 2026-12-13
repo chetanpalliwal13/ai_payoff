@@ -75,7 +75,7 @@ export interface Analysis {
   };
   margin: { estimate: number; method: string; label: string };
   return_on_margin: number | null; reward_risk: number | null;
-  naked: boolean; risk_label: string; net_lots: { calls: number; puts: number; futures?: number; upside?: number; downside?: number };
+  naked: boolean; risk_label: string; limit_warnings?: string[]; net_lots: { calls: number; puts: number; futures?: number; upside?: number; downside?: number };
   has_futures?: boolean; futures_note?: string | null;
   executable: boolean; pricing_label: string; data_status: string | null;
   greeks: { delta_units: number; theta_per_day: number; gamma_units?: number; vega_per_pct?: number; label: string };
@@ -158,7 +158,7 @@ export interface OptimizeRequest {
   max_lots_per_strike: number; limit_scope: "instrument" | "strike"; max_total_lots: number | null;
   max_legs: number; expiries: string[] | null; auto_expiries: number; risk_profile: string;
   max_loss: number | null; defined_risk_only: boolean; require_bid_ask: boolean; max_spread_pct: number;
-  stress_points: number[];
+  stress_points: number[]; num_strategies?: number;
 }
 
 export interface Curve {
