@@ -23,8 +23,8 @@ limit_scope="strike", CE + PE lots at the same strike share the limit.
 Brokerage per ORDER: one order per used instrument (zb_i + zs_i), independent of lots.
 
 Index futures: when futures quotes are available, the covering future (first contract month on or after the
-option expiry) is one more instrument. Its value at the option expiry is S * carry (linear, no kink; exact when
-it expires with the options, cost-of-carry MODEL otherwise) and it is charged futures rates. In the netting rows
+option expiry) is one more instrument. Its value at the option expiry is S + modelled gap (linear, no kink; exact when
+it expires with the options, gap MODEL otherwise) and it is charged futures rates. In the netting rows
 a future counts as upside exposure (+calls) and as downside exposure (-puts), so a defined-risk result can only
 hold a future that long options cover (protective put, collar, short future + long call).
 
@@ -49,7 +49,7 @@ from app.engine.hedge import suggest_hedges
 from app.engine.payoff import stress_levels
 from app.engine.repair import suggest_repairs
 from app.engine.costs import execution_price, rates
-from app.engine.futures import carry_factor
+from app.engine.futures import basis_points
 from app.engine.hedge_plus import future_exec_price, pick_future
 from app.engine.payoff import PayoffEngine, StrategyError, intrinsic, validate_legs
 
@@ -104,7 +104,7 @@ class Instrument:
     iv: float | None
     spread_pct: float | None
     oi: float | None
-    carry_k: float = 1.0      # futures only: value at the option expiry = S * carry_k
+    basis_add: float = 0.0    # futures only: value at the option expiry = S + modelled gap on that date
     fut_expiry: date | None = None
 
     @property
@@ -144,7 +144,8 @@ def build_universe(chain: OptionChain, spot: float, req: OptimizeRequest,
                                                      or f.source in ("mock", "model"))
         if ok:
             out.append(Instrument(chain.expiry, 0.0, "F", bp, sp, bb, sb, f.bid, f.ask, f.ltp, None, None, None,
-                                  carry_factor((f.expiry - chain.expiry).days), f.expiry))
+                                  basis_points(f.expiry, chain.expiry, req.costs.fut_basis_start, req.costs.fut_basis_end),
+                                  f.expiry))
         else:
             notes.append(f"{chain.expiry}: index future not used (no usable bid/ask).")
     if skipped_no_ba:
@@ -178,7 +179,7 @@ class _Model:
             CB = np.zeros((n, len(points)))
             CS = np.zeros((n, len(points)))
             for k, it in enumerate(inst):
-                v = intrinsic(points, it.strike, it.right) * it.carry_k
+                v = intrinsic(points, it.strike, it.right) + it.basis_add
                 reg_k, stt_k, stamp_k = rates(c, it.is_future)
                 reg_k *= g
                 if c.close_mode == "settle":

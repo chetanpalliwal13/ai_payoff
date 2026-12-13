@@ -1,10 +1,8 @@
 """Advanced hedges, shown next to the classic same-expiry option hedge.
 
-1. Futures hedge (every strategy)
-   * Delta-neutral: the number of index-future lots that brings today's position delta closest to zero.
-   * Stress hedge: the long / short future (1..max lots) that most reduces the worst loss in the stress band.
-   * Adjustment levels: the index levels at which the position's delta reaches about one futures lot, with the
-     future to add there. All re-checked with the payoff engine; the trade-off (profit given up) is shown.
+1. Futures hedge (every strategy): a weekly plan. The future offsets 0.95-1.0x of the strategy's index exposure;
+   its value follows the decaying futures-vs-index gap model; options settle in cash on their expiries; charges
+   are included. It is suggested only when it still cuts the worst loss after charges.
 
 2. Next-expiry ("time") hedges
    A long option in a LATER expiry beyond the losing side. It decays slower (lower theta) than a same-expiry
@@ -19,15 +17,16 @@
 """
 from __future__ import annotations
 
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Callable
 
 import numpy as np
 
 from app.core.models import CostConfig, FutureQuote, Leg, PriceBasis
 from app.engine.bs import bs_price
-from app.engine.futures import futures_expiry_covering, model_future_quote
-from app.engine.payoff import DEFAULT_IV, IST, PayoffEngine, years_to_expiry
+from app.engine.costs import close_costs_vec, entry_costs
+from app.engine.futures import basis_points, cycle_days, futures_expiry_covering, model_future_quote
+from app.engine.payoff import DEFAULT_IV, EXPIRY_TIME, IST, PayoffEngine, years_to_expiry
 
 QuoteFn = Callable[[object, float, str], "tuple[float | None, str] | None"]
 MetricsFn = Callable[[PayoffEngine], dict]
@@ -74,140 +73,140 @@ def future_exec_price(f: FutureQuote, sign: int, slip: float) -> tuple[float | N
 
 
 def futures_hedge(legs: list[Leg], lot_size: int, costs: CostConfig, spot: float, metrics: MetricsFn,
-                  before: dict, base: PayoffEngine, future: FutureQuote, max_lots: int = 3, r: float = 0.065) -> dict:
+                  before: dict, base: PayoffEngine, future: FutureQuote, max_lots: int = 3, r: float = 0.065,
+                  hedge_ratio: float = 0.95, weekly_dates: list[date] | None = None) -> dict:
+    """Weekly futures hedge plan.
+
+    * Size: the future offsets `hedge_ratio` (0.95 to 1.0) of the strategy's index exposure (delta), rounded to
+      whole lots. When that rounds to zero, one lot against the side with the bigger stress loss is tested.
+    * Path: checkpoints from today to the futures expiry, one per weekly step (about a quarter of the monthly
+      cycle, so a 25-day cycle gives 6-day steps) plus every option expiry, where those options settle in cash.
+    * At each checkpoint and index level the future is worth index + modelled gap (gap model in the cost
+      settings); on its own expiry it settles in cash at the index. Opening and closing charges are included.
+    * The hedge is recommended only if, after charges, it cuts the worst loss at the strategy's settlement by a
+      clear margin. Otherwise a one-line reason is returned and no trade is suggested.
+    """
     lot = lot_size
-    g0 = base.greeks(spot)
-    delta_lots = g0["delta_units"] / lot
-    buy_px, buy_b = future_exec_price(future, +1, costs.fut_slippage_per_unit)
-    sell_px, sell_b = future_exec_price(future, -1, costs.fut_slippage_per_unit)
-    held_f = [l for l in legs if l.is_future and l.expiry == future.expiry]
-    contract = {"expiry": str(future.expiry), "name": future.contract, "bid": future.bid, "ask": future.ask,
-                "ltp": future.ltp, "status": future.status.value, "source": future.source,
-                "basis_points": None if not future.mid else round(future.mid - spot, 2),
-                "note": future.note}
+    now = datetime.now(IST)
+    today = now.date()
+    fexp = future.expiry
+    a_rng, b_rng = before["_range"]
+    lo_b, hi_b = before["_band"]
+    delta_lots = base.greeks(spot)["delta_units"] / lot
+    gap = lambda d: basis_points(fexp, d, costs.fut_basis_start, costs.fut_basis_end)  # noqa: E731
+    cyc = cycle_days(fexp)
 
-    def leg_for(n: int) -> Leg | None:
-        px, b = (buy_px, buy_b) if n > 0 else (sell_px, sell_b)
-        if not px:
-            return None
-        return Leg(expiry=future.expiry, strike=0.0, right="F", lots=n, entry_price=px, price_basis=_basis(b))
+    # ---- entry price: live bid/ask when the feed is real, else index + today's modelled gap
+    def entry(sign: int) -> tuple[float, str]:
+        px, b = future_exec_price(future, sign, costs.fut_slippage_per_unit)
+        if px and b == "BID_ASK":
+            return px, b
+        return round(spot + gap(today) + sign * costs.fut_slippage_per_unit, 2), (b if px else "MODEL")
 
-    def combine(n: int) -> list[Leg] | None:
-        """Add n future lots; if the strategy already holds this contract, change its net lots instead."""
-        if held_f:
-            cur = held_f[0]
-            new = cur.lots + n
-            rest = [l for l in legs if l is not cur]
-            if new == 0:
-                return rest or None
-            lg = leg_for(n)
-            if lg is None:
-                return None
-            # weighted entry for the net position (same contract)
-            px = (cur.entry_price * abs(cur.lots) + lg.entry_price * abs(n)) / (abs(cur.lots) + abs(n)) \
-                if (cur.lots > 0) == (n > 0) else cur.entry_price
-            return rest + [cur.model_copy(update={"lots": new, "entry_price": round(px, 2)})]
-        lg = leg_for(n)
-        return None if lg is None else legs + [lg]
+    one_lot_px = entry(+1)[0]
+    charges_lot = round(entry_costs(lot, one_lot_px, costs, True)["total"]
+                        + float(close_costs_vec(lot, np.array([one_lot_px]), costs, True)[0]), 2)
 
-    def describe(n: int, kind: str) -> dict | None:
-        new_legs = combine(n)
-        if not new_legs:
-            return None
-        eng = PayoffEngine(new_legs, lot, costs, spot, r)
-        after = metrics(eng)
-        g1 = eng.greeks(spot)
-        px = buy_px if n > 0 else sell_px
-        b = buy_b if n > 0 else sell_b
-        side = "BUY" if n > 0 else "SELL"
-        worst_b, worst_a = before["worst_in_stress_band"], after["worst_in_stress_band"]
-        given = before["min_profit_in_range"] - after["min_profit_in_range"]
-        parts = [f"Worst loss in the stress band {_inr(worst_b)} becomes {_inr(worst_a)}."]
-        if given > 0:
-            parts.append(f"Gives up {_inr(given)} of minimum profit inside your range.")
-        elif given < 0:
-            parts.append(f"Also adds {_inr(-given)} to the minimum profit inside your range.")
-        if after["max_loss_unlimited"] and not before["max_loss_unlimited"]:
-            parts.append("Warning: this makes the upside loss unlimited.")
-        if after["pnl_at_zero"] < 0 and after["pnl_at_zero"] < before["pnl_at_zero"] - 1:
-            parts.append(f"Warning: the loss if the index collapses grows to {_inr(after['pnl_at_zero'])}.")
-        return {
-            "kind": kind,
-            "title": f"{side} {abs(n)} lot{'s' if abs(n) > 1 else ''} {future.expiry:%d-%b} future",
-            "add_leg": {"expiry": str(future.expiry), "strike": 0.0, "right": "F", "lots": n, "price": px,
-                        "price_basis": b},
-            "notional": round(abs(n) * lot * (px or 0), 2),
-            "delta_before_lots": round(delta_lots, 2), "delta_after_lots": round(g1["delta_units"] / lot, 2),
-            "theta_after_per_day": g1["theta_per_day"],
-            "before": _clean(before), "after": after,
-            "worst_before": worst_b, "worst_after": worst_a,
-            "stress_loss_reduced_by": round(worst_a - worst_b, 2),
-            "min_profit_given_up": round(given, 2),
-            "margin_after": eng.margin_estimate(spot)["estimate"],
-            "verdict": " ".join(parts),
-            "pricing": _pricing_text(b),
-        }
+    # ---- checkpoints
+    opt_exps = sorted({l.expiry for l in legs if not l.is_future})
+    settle = next((e for e in opt_exps if e <= fexp), fexp)       # when the strategy's first options settle
+    step = max(4, round(cyc / 4))
+    pts = {today + timedelta(days=step * k) for k in range(1, 12) if today + timedelta(days=step * k) < fexp}
+    keep_exp = {e for e in opt_exps + list(weekly_dates or []) if today < e <= fexp} | {fexp}
+    pts = {d for d in pts if all(abs((d - e).days) > 2 for e in keep_exp)} | keep_exp
+    dates = sorted(set(sorted(pts)[:8]) | {settle, fexp})
 
-    neutral = None
-    n_neutral = -int(round(delta_lots))
-    if n_neutral:
-        n_neutral = int(np.clip(n_neutral, -max_lots * 3, max_lots * 3))
-        neutral = describe(n_neutral, "delta_neutral")
+    pcts = sorted({round((lo_b / spot - 1) * 100, 2), round((a_rng / spot - 1) * 100, 2), 0.0,
+                   round((b_rng / spot - 1) * 100, 2), round((hi_b / spot - 1) * 100, 2)})
+    levels = np.array([spot * (1 + p / 100) for p in pcts])
+    in_rng = np.array([a_rng - 1e-6 <= x <= b_rng + 1e-6 for x in levels])
+
+    def at(d: date) -> datetime:
+        return datetime.combine(d, EXPIRY_TIME, tzinfo=IST)
+
+    strat = {d: base.pnl_mtm(levels, at(d)) for d in dates}
+
+    def hedge_pnl(n: int, px: float, d: date) -> np.ndarray:
+        q = n * lot
+        v = levels + gap(d)
+        return q * (v - px) - entry_costs(q, px, costs, True)["total"] - close_costs_vec(q, v, costs, True)
+
+    # ---- candidate sizes
+    raw = -delta_lots * hedge_ratio
+    cands = []
+    if int(round(raw)):
+        cands.append(int(np.clip(round(raw), -max_lots, max_lots)))
+    s_key = strat[settle]
+    toward = -1 if s_key[0] < s_key[-1] else 1     # short future if the fall hurts more, long if the rally does
+    if toward not in cands:
+        cands.append(toward)
 
     best = None
-    for n in [k for k in range(-max_lots, max_lots + 1) if k]:
-        d = describe(n, "stress")
-        if not d:
-            continue
-        gain = d["stress_loss_reduced_by"]
-        if gain <= max(0.10 * abs(before["worst_in_stress_band"]), 500):
-            continue
-        if best is None or d["worst_after"] > best["worst_after"] + 1 or (
-                abs(d["worst_after"] - best["worst_after"]) <= 1 and abs(n) < abs(best["add_leg"]["lots"])):
-            best = d
-    if best and neutral and best["add_leg"]["lots"] == neutral["add_leg"]["lots"]:
-        best = None   # same trade: show it once
+    for n in cands:
+        px, b = entry(1 if n > 0 else -1)
+        h = hedge_pnl(n, px, settle)
+        w0, w1 = float(s_key.min()), float((s_key + h).min())
+        r0 = float(s_key[in_rng].min()) if in_rng.any() else w0
+        r1 = float((s_key + h)[in_rng].min()) if in_rng.any() else w1
+        gain = w1 - w0
+        if best is None or gain > best["gain"]:
+            best = {"n": n, "px": px, "basis": b, "gain": gain, "w0": w0, "w1": w1, "r0": r0, "r1": r1}
 
-    # Adjustment levels: where today's delta model says the position carries about one lot of index exposure.
-    triggers = []
-    pcts = np.arange(0.25, 10.01, 0.25)
-    for direction in (-1, +1):
-        for p in pcts:
-            S = spot * (1 + direction * p / 100)
-            d = base.greeks(S)["delta_units"] / lot
-            if abs(d) >= 1.0 and abs(d) >= abs(delta_lots) + 0.75:
-                n = -int(round(d))
-                triggers.append({
-                    "level": round(S, 2), "pct": round(direction * p, 2), "delta_lots": round(d, 2),
-                    "action": f"{'BUY' if n > 0 else 'SELL'} {abs(n)} lot{'s' if abs(n) > 1 else ''} future",
-                    "text": (f"If NIFTY {'falls' if direction < 0 else 'rises'} to {S:,.0f} ({direction * p:+.2f}%), "
-                             f"the position carries about {d:+.1f} lots of index exposure: "
-                             f"{'BUY' if n > 0 else 'SELL'} {abs(n)} lot{'s' if abs(n) > 1 else ''} of the future "
-                             "to bring it back near zero."),
-                })
-                break
+    contract = {"expiry": str(fexp), "name": future.contract, "bid": future.bid, "ask": future.ask, "ltp": future.ltp,
+                "status": future.status.value, "source": future.source,
+                "basis_points": None if not future.mid else round(future.mid - spot, 2), "note": future.note}
+    model = {"start": costs.fut_basis_start, "end": costs.fut_basis_end, "cycle_days": cyc,
+             "gap_today": round(gap(today), 1), "step_days": step}
+    common = {"contract": contract, "lot_size": lot, "delta_now_lots": round(delta_lots, 2), "hedge_ratio": hedge_ratio,
+              "gap_model": model, "charges_per_lot": charges_lot,
+              "scenarios": [{"pct": p, "level": round(float(x), 2)} for p, x in zip(pcts, levels)],
+              "settle_date": str(settle)}
+    assumptions = [
+        f"Futures-vs-index gap: {costs.fut_basis_start:.0f} points the day after the previous monthly expiry, falling in "
+        f"a straight line to {costs.fut_basis_end:.0f} in the final week and to 0 on expiry (cash settlement at the index). "
+        f"This cycle has {cyc} days, so each weekly step is about {step} days. Edit the gap in the panel or in Data & costs.",
+        f"Hedge size: the future offsets {hedge_ratio:.2f}x the strategy's index exposure (delta), rounded to whole lots.",
+        f"Charges per lot, open and close: about {_inr(charges_lot)} at today's rates (STT {costs.fut_stt_sell_rate:.2%} on "
+        "the sell side, exchange, stamp, SEBI, GST and Rs 50 brokerage per order). They are taken off every hedge result.",
+        "Option legs are cash-settled at intrinsic value on their expiry; before that they are marked with "
+        "Black-Scholes at today's IV (MODEL). Each column assumes the index has moved to that level by that date.",
+    ]
+    need = max(500.0, 0.10 * abs(best["w0"])) if best else 0
+    if best is None or best["gain"] < need:
+        why = ("No futures hedge: after charges of about "
+               f"{_inr(charges_lot)} per lot it does not cut the worst loss at the {settle:%d-%b} settlement by enough.")
+        return {**common, "recommended": None, "weeks": [], "no_hedge_reason": why, "assumptions": assumptions}
 
-    if neutral is None and best is None:
-        if abs(delta_lots) < 0.5:
-            reason = (f"Delta is already near zero ({delta_lots:+.2f} lots) and no futures position cut the "
-                      "stress-band loss by enough to be worth it.")
-        else:
-            reason = (f"Delta is {delta_lots:+.2f} lots, mostly from the future itself: offsetting it would simply close "
-                      "the future, and no other futures position cut the stress-band loss by enough. Use the option "
-                      "hedges instead.")
-    else:
-        reason = None
-    return {
-        "contract": contract, "lot_size": lot, "delta_now_lots": round(delta_lots, 2),
-        "delta_neutral": neutral, "stress_hedge": best, "triggers": triggers, "no_hedge_reason": reason,
-        "assumptions": [
-            "Futures delta is about 1 per unit (exp(carry x time)); futures have no theta or vega.",
-            "Futures are charged STT 0.05% on the sell side, exchange 0.00173%, stamp 0.002% on the buy side, "
-            "plus brokerage per order, on full notional turnover.",
-            "Delta and the adjustment levels use Black-Scholes with today's IV: they move when IV changes.",
-            "A future that expires after the options is valued at the option expiry with cost of carry (MODEL).",
-        ],
-    }
+    n, px = best["n"], best["px"]
+    weeks = []
+    for d in dates:
+        h = hedge_pnl(n, px, d)
+        s0 = strat[d]
+        tags = []
+        if d in opt_exps:
+            tags.append("options settle in cash")
+        if d == fexp:
+            tags.append("future settles in cash at the index")
+        weeks.append({"date": str(d), "days_to_fut_expiry": (fexp - d).days, "gap": round(gap(d), 1),
+                      "event": ", ".join(tags) or None, "is_settlement": d == settle,
+                      "without": [round(float(x), 2) for x in s0], "hedge": [round(float(x), 2) for x in h],
+                      "with": [round(float(x), 2) for x in s0 + h]})
+    side = "BUY" if n > 0 else "SELL"
+    title = f"{side} {abs(n)} lot{'s' if abs(n) > 1 else ''} {fexp:%d-%b} future"
+    verdict = (f"At the {settle:%d-%b} settlement the worst loss across these levels goes from {_inr(best['w0'])} to "
+               f"{_inr(best['w1'])} after {_inr(charges_lot * abs(n))} of charges.")
+    if best["r1"] < best["r0"] - 1:
+        verdict += f" Inside your range the minimum result drops from {_inr(best['r0'])} to {_inr(best['r1'])}."
+    rec = {"lots": n, "title": title, "entry_price": px, "pricing": _pricing_text(best["basis"]),
+           "add_leg": {"expiry": str(fexp), "strike": 0.0, "right": "F", "lots": n, "price": px,
+                       "price_basis": best["basis"]},
+           "worst_without": round(best["w0"], 2), "worst_with": round(best["w1"], 2),
+           "loss_cut_after_charges": round(best["gain"], 2),
+           "range_min_without": round(best["r0"], 2), "range_min_with": round(best["r1"], 2),
+           "delta_after_lots": round(delta_lots + n, 2), "verdict": verdict,
+           "close_note": (f"Close the future when the {settle:%d-%b} options settle, or keep it as the hedge of the next "
+                          "week's position; held to its own expiry it settles in cash at the index.")}
+    return {**common, "recommended": rec, "weeks": weeks, "no_hedge_reason": None, "assumptions": assumptions}
 
 
 # ====================================================================== next-expiry hedges

@@ -482,6 +482,45 @@ async def payoff_curve(body: CurveIn):
     return await _offload(work)
 
 
+class FuturesPlanIn(BaseModel):
+    """Re-run only the weekly futures hedge with your own gap model and hedge size."""
+    legs: list[Leg]
+    reference_spot: float = Field(gt=0)
+    lot_size: int = Field(65, ge=1)
+    down_pct: float = -2.0
+    up_pct: float = 2.0
+    underlying: str = "NIFTY"
+    basis_start: float = Field(200.0, ge=0, le=1000)
+    basis_end: float = Field(25.0, ge=0, le=500)
+    hedge_ratio: float = Field(0.95, ge=0.5, le=1.0)
+    max_lots_per_strike: int | None = None
+    static: bool = False          # static builder: never reads market data
+    costs: CostConfig | None = None
+
+
+@app.post("/api/hedge/futures-plan", dependencies=[api])
+async def hedge_futures_plan(body: FuturesPlanIn):
+    from app.engine.hedge import futures_plan
+    try:
+        spec = get_index(body.underlying)
+    except ValueError as e:
+        raise HTTPException(422, str(e)) from e
+    validate_legs(body.legs)
+    costs = (body.costs or get_costs()).model_copy(update={"fut_basis_start": body.basis_start,
+                                                          "fut_basis_end": body.basis_end})
+    futs, later = [], None
+    if not body.static:
+        ctx = await _hedge_context(spec.code)
+        futs, later = ctx["futures"], ctx["later_expiries"]
+
+    def work():
+        return futures_plan(body.legs, body.lot_size, costs, body.reference_spot, body.down_pct, body.up_pct, futs,
+                            spec.code, spec.expiry_weekday, later, body.hedge_ratio, 7.0,
+                            body.max_lots_per_strike or 3, settings.risk_free_rate)
+
+    return _label_underlying(await _offload(work), spec.code)
+
+
 # ---------------------------------------------------------------- optimizer
 def _label_underlying(node, code: str):
     """Engine text is written for NIFTY; relabel string values for another index and tag each analysis."""

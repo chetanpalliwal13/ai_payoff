@@ -245,20 +245,25 @@ def render_report(a: dict[str, Any], title: str, curve: dict[str, Any] | None, g
         hedge_html = f"<section class='card'><h2>Hedge suggestions</h2><div class='hgrid'>{cards}</div></section>"
     fh = hd.get("futures") or {}
     if fh:
-        rows = ""
-        for it in (fh.get("delta_neutral"), fh.get("stress_hedge")):
-            if it:
-                rows += (f"<div class='hcard'><div class='hside'>{'Delta-neutral' if it['kind'] == 'delta_neutral' else 'Cut the stress loss'}</div>"
-                         f"<div class='htitle'>{e(it['title'])}</div>"
-                         f"<div class='hrow'><span>Delta (lots)</span><b>{it['delta_before_lots']:+.2f} &rarr; {it['delta_after_lots']:+.2f}</b></div>"
-                         f"<div class='hrow'><span>Worst case in band</span><span><s class='lossc'>{inr(it['worst_before'])}</s> &rarr; <b class='{tone(it['worst_after'])}c'>{inr(it['worst_after'])}</b></span></div>"
-                         f"<div class='mut small'>{e(it['verdict'])}</div></div>")
-        trig = "".join(f"<li>{e(t['text'])}</li>" for t in fh.get("triggers") or [])
+        rec = fh.get("recommended")
         c = fh.get("contract") or {}
-        hedge_html += (f"<section class='card'><h2>Futures hedge</h2><p class='mut small'>{e(c.get('name') or '')}, "
-                       f"position delta now {fh.get('delta_now_lots', 0):+.2f} lots. {e(fh.get('no_hedge_reason') or '')}</p>"
-                       + (f"<div class='hgrid'>{rows}</div>" if rows else "")
-                       + (f"<ul class='small'>{trig}</ul>" if trig else "") + "</section>")
+        gm = fh.get("gap_model") or {}
+        head = (f"<p class='mut small'>{e(c.get('name') or '')}: gap model {gm.get('start', 0):.0f} points after the last "
+                f"expiry down to {gm.get('end', 0):.0f} in the final week, today {gm.get('gap_today', 0):.0f}. Charges about "
+                f"{inr(fh.get('charges_per_lot'))} per lot, open and close.</p>")
+        if not rec:
+            body = f"<p class='mut small'>{e(fh.get('no_hedge_reason') or '')}</p>"
+        else:
+            sc = fh.get("scenarios") or []
+            ths = "".join(f"<th class='r'>{s_['level']:,.0f}<br><span class='mut'>{s_['pct']:+.1f}%</span></th>" for s_ in sc)
+            trs = ""
+            for w in fh.get("weeks") or []:
+                tds = "".join(f"<td class='r {tone(v)}c'>{inr(v, True)}<br><span class='mut'>without {inr(w0, True)}</span></td>"
+                              for v, w0 in zip(w["with"], w["without"]))
+                trs += f"<tr><td>{e(w['date'])}<br><span class='mut'>{e(w.get('event') or '')}</span></td><td class='r'>{w['gap']:.0f}</td>{tds}</tr>"
+            body = (f"<div class='htitle'>{e(rec['title'])}</div><p class='small'>{e(rec['verdict'])} {e(rec['close_note'])}</p>"
+                    f"<table><thead><tr><th>Date</th><th class='r'>Gap</th>{ths}</tr></thead><tbody>{trs}</tbody></table>")
+        hedge_html += f"<section class='card'><h2>Futures hedge, week by week</h2>{head}{body}</section>"
     th = (hd.get("time_hedges") or {}).get("suggestions") or []
     if th:
         cards = ""

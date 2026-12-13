@@ -127,6 +127,19 @@ class MarketService:
         if hit and now - hit[1] < max_age:
             return hit[0]
         fs = await self.adapter.get_futures(underlying)
+        # Model / mock quotes follow the gap model in the user's cost settings (editable start and end gap).
+        from app.engine.futures import BASIS_END, BASIS_START, basis_points
+        c = get_costs()
+        today = datetime.now(IST).date()
+        for f in fs:
+            if f.source in ("mock", "model") and f.ltp:
+                idx = f.ltp - basis_points(f.expiry, today, BASIS_START, BASIS_END)
+                gap = basis_points(f.expiry, today, c.fut_basis_start, c.fut_basis_end)
+                f.ltp = round(idx + gap, 2)
+                f.bid, f.ask = round(f.ltp - 1.0, 2), round(f.ltp + 1.0, 2)
+                f.note = (f"{'MOCK' if f.source == 'mock' else 'Model'} price: index plus a {gap:.0f}-point gap "
+                          f"(gap model {c.fut_basis_start:.0f} points after the last expiry, {c.fut_basis_end:.0f} in the "
+                          "final week). Not a market price.")
         self._cache[key] = (fs, asyncio.get_event_loop().time())  # type: ignore[index]
         return fs
 

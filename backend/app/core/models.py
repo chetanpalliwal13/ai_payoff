@@ -168,7 +168,10 @@ class CostConfig(BaseModel):
     fut_stt_sell_rate: float = 0.0005
     fut_exchange_txn_rate: float = 0.0000173
     fut_stamp_buy_rate: float = 0.00002
-    fut_slippage_per_unit: float = 0.5  # index futures: about one tick each side of a liquid book, in points
+    fut_slippage_per_unit: float = 0.5
+    # Futures-vs-index gap model (points): start = day after the previous monthly expiry, end = final week.
+    fut_basis_start: float = Field(200.0, ge=0, le=1000)
+    fut_basis_end: float = Field(25.0, ge=0, le=500)  # index futures: about one tick each side of a liquid book, in points
     slippage_per_unit: float = 0.25     # applied to entry: buy at ask+slip, sell at bid-slip
     rates_effective_date: str = "2026-04-01"
     rates_verified_on: str = "2026-12-05"

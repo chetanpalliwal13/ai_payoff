@@ -16,9 +16,9 @@ Interim MTM
 
 Index futures (right "F")
     A future's P&L is linear in S: units * (value - entry). At its own expiry value = S (exact).
-    A future expiring after the first option expiry is valued at that date with cost of carry,
-    S * exp(carry * days_left / 365) - still linear in S, so the strike-breakpoint method stays
-    exact for the payoff shape; the carry is a stated MODEL assumption. Futures add no kinks.
+    A future expiring after the first option expiry is valued at that date as S + basis, where the basis
+    (futures-vs-index gap) follows the decaying gap model in engine/futures.py - still linear in S, so the
+    strike-breakpoint method stays exact for the payoff shape; the gap is a stated MODEL assumption.
 """
 from __future__ import annotations
 
@@ -30,7 +30,7 @@ import numpy as np
 from app.core.models import CostConfig, Leg, PriceBasis
 from app.engine.bs import bs_delta, bs_gamma, bs_price, bs_theta_per_day, bs_vega_per_pct
 from app.engine.costs import close_costs_breakdown, close_costs_vec, entry_costs
-from app.engine.futures import FUT_CARRY_RATE, carry_factor
+from app.engine.futures import basis_points
 
 IST = timezone(timedelta(hours=5, minutes=30))
 EXPIRY_TIME = time(15, 30)
@@ -108,14 +108,13 @@ def intrinsic(S, strike: float, right: str):
 
 class PayoffEngine:
     def __init__(self, legs: list[Leg], lot_size: int, costs: CostConfig, spot: float,
-                 r: float = 0.065, now: datetime | None = None, carry: float = FUT_CARRY_RATE):
+                 r: float = 0.065, now: datetime | None = None):
         validate_legs(legs)
         self.legs = legs
         self.lot_size = lot_size
         self.costs = costs
         self.spot = spot
         self.r = r
-        self.carry = carry
         self.now = now or datetime.now(IST)
         opt_exp = sorted({lg.expiry for lg in legs if not lg.is_future})
         self.expiries = sorted({lg.expiry for lg in legs})
@@ -131,6 +130,10 @@ class PayoffEngine:
         self._entry = [entry_costs(lg.lots * lot_size, lg.entry_price, costs, lg.is_future) for lg in legs]
 
     # ------------------------------------------------------------------ core P&L
+    def basis(self, fut_expiry, on) -> float:
+        """Futures-vs-index gap (points) on date `on` from the gap model in the cost settings."""
+        return basis_points(fut_expiry, on, self.costs.fut_basis_start, self.costs.fut_basis_end)
+
     def units(self, leg: Leg) -> int:
         return leg.lots * self.lot_size
 
@@ -139,7 +142,7 @@ class PayoffEngine:
         q = self.units(leg)
         S = np.asarray(S, dtype=float)
         if leg.is_future:
-            v = S * carry_factor((leg.expiry - self.first_expiry).days, self.carry)
+            v = S + self.basis(leg.expiry, self.first_expiry)
         elif leg.expiry == self.first_expiry:
             v = intrinsic(S, leg.strike, leg.right)
         else:  # later expiry: model value at first expiry -> estimate
@@ -152,8 +155,8 @@ class PayoffEngine:
         leg = self.legs[i]
         q = self.units(leg)
         T = years_to_expiry(leg.expiry, at)
-        if leg.is_future:   # fair futures value with cost of carry; IV does not move a future
-            v = np.asarray(S, dtype=float) * float(np.exp(self.carry * T))
+        if leg.is_future:   # index plus the modelled gap on that date; IV does not move a future
+            v = np.asarray(S, dtype=float) + self.basis(leg.expiry, at.date())
             return q * (v - leg.entry_price) - self._entry[i]["total"] - close_costs_vec(q, v, self.costs, True)
         v = np.asarray(bs_price(S, leg.strike, T, self.r, max((leg.iv or DEFAULT_IV) + iv_shift, 0.01), leg.right))
         # Closing at the model value; close costs estimated on that value.
@@ -208,8 +211,7 @@ class PayoffEngine:
         if self.net_lots()["upside"] != 0 and ys[-1] != 0 and (ys[-1] < 0) == (hi_slope > 0):
             out.append(float(xs[-1] - ys[-1] / hi_slope))
         if self.futures_carry_model:
-            # A later-month future valued with carry gives a tiny residual slope far beyond the strikes; a crossing
-            # there is an artefact of the carry assumption, not a real breakeven. Keep realistic levels only.
+            # Keep realistic levels only when a later-month future is valued with the gap model.
             lo, hi = self.spot * (1 - EXTREME_DOMAIN), self.spot * (1 + EXTREME_DOMAIN)
             out = [x for x in out if lo <= x <= hi]
         return sorted({round(x, 2) for x in out})
@@ -299,12 +301,13 @@ class PayoffEngine:
         }
 
     def greeks(self, spot: float | None = None) -> dict:
+        """Option Greeks from Black-Scholes; a future adds delta 1 per unit (the gap does not move with the index)."""
         S = spot or self.spot
         delta = theta = gamma = vega = 0.0
         for lg in self.legs:
             T = years_to_expiry(lg.expiry, self.now)
-            if lg.is_future:   # delta = dF/dS = exp(carry*T), about 1 per unit; no gamma, theta or vega
-                delta += self.units(lg) * float(np.exp(self.carry * T))
+            if lg.is_future:   # delta 1 per unit; no gamma, theta or vega
+                delta += self.units(lg)
                 continue
             sig = lg.iv or DEFAULT_IV
             delta += self.units(lg) * bs_delta(S, lg.strike, T, self.r, sig, lg.right)

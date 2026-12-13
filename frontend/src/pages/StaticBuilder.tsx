@@ -10,7 +10,7 @@ import { Button, Card, Chip, ErrorNote, Field, NumberInput, Spinner } from "../c
 import StrategyGallery from "../components/StrategyGallery";
 import { bsPrice } from "../lib/bs";
 import { TEMPLATES, templateByName } from "../lib/templates";
-import { daysTo, futExpiryCovering, legAction, legName } from "../lib/format";
+import { daysTo, futExpiryCovering, futGap, legAction, legName } from "../lib/format";
 
 /** `expiry` overrides the page expiry for this row (futures, next-expiry hedges). A future (right "F") has no strike. */
 interface Row { id: number; side: "BUY" | "SELL"; right: Right; strike: number; lots: number; premium: number | null; manual?: boolean; expiry?: string }
@@ -70,10 +70,10 @@ export default function StaticBuilder() {
   const atm = Math.round(spot / step) * step;
   const T = Math.max(daysTo(expiry), 0.01) / 365;
   const futExp = futExpiryCovering(expiry);
-  // Futures: fair value with 5.3% net cost of carry (same assumption as the engine); options: Black-Scholes.
+  // Futures: index plus the default futures gap model (same as the engine); options: Black-Scholes.
   const model = (k: number, r: Right, exp?: string) => {
     const t = Math.max(daysTo(exp ?? (r === "F" ? futExp : expiry)), 0.01) / 365;
-    if (r === "F") return Math.round(spot * Math.exp(0.053 * t) * 20) / 20;
+    if (r === "F") return Math.round((spot + futGap(exp ?? futExp)) * 20) / 20;
     return Math.max(0.05, Math.round(bsPrice(spot, k, exp ? t : T, 0.065, iv / 100, r) * 20) / 20);
   };
 
@@ -228,7 +228,7 @@ export default function StaticBuilder() {
           {rows.length > 0 && <Button kind="ghost" onClick={() => setRows([])}>Clear</Button>}
           {busy && <Spinner />}
         </div>
-        <p className="mt-2 text-[12.5px] text-[var(--ink-3)]">Premium = the price per unit you expect to get (sell) or pay (buy). Model estimates use Black-Scholes with the IV above; they are not market prices. Each strike + type can appear once per expiry. A future (FUT) is one lot of the index future: its price is the futures price, its model estimate is fair value with 5.3% net cost of carry.</p>
+        <p className="mt-2 text-[12.5px] text-[var(--ink-3)]">Premium = the price per unit you expect to get (sell) or pay (buy). Model estimates use Black-Scholes with the IV above; they are not market prices. Each strike + type can appear once per expiry. A future (FUT) is one lot of the index future: its price is the futures price, its model estimate is the index plus the expected futures gap (about 200 points just after the last monthly expiry, falling to 25 in the final week, 0 on expiry).</p>
         {dupes && <div className="mt-2"><ErrorNote>The same instrument appears twice. Combine them into one leg.</ErrorNote></div>}
         {err && <div className="mt-2"><ErrorNote>{err}</ErrorNote></div>}
         {a && okAt && !busy && <div className="mt-2 text-xs text-[var(--good-ink)]">✓ All sections are up to date for the legs above ({new Date(okAt).toLocaleTimeString("en-IN")}){rows.some((r) => r.manual) ? ` · ${rows.filter((r) => r.manual).length} manual leg${rows.filter((r) => r.manual).length > 1 ? "s" : ""}` : ""}</div>}

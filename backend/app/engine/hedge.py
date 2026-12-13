@@ -40,7 +40,7 @@ def suggest_hedges(legs: list[Leg], lot_size: int, costs: CostConfig, spot: floa
                    quote: QuoteFn | None = None, max_lots: int = 3, step: float = 50.0, band_pct: float = 7.0,
                    r: float = 0.065, underlying: str = "NIFTY", futures: list[FutureQuote] | None = None,
                    later_expiries: list | None = None, iv_by_expiry: dict | None = None,
-                   expiry_weekday: int = 1, advanced: bool = True) -> dict:
+                   expiry_weekday: int = 1, advanced: bool = True, hedge_ratio: float = 0.95) -> dict:
     a, b = spot * (1 + down_pct / 100), spot * (1 + up_pct / 100)
     band = band_pct / 100
     base = PayoffEngine(legs, lot_size, costs, spot, r)
@@ -136,7 +136,8 @@ def suggest_hedges(legs: list[Leg], lot_size: int, costs: CostConfig, spot: floa
 
         before = dict(before, _band=(spot * (1 - band), spot * (1 + band)), _range=(a, b))
         fut = pick_future(futures, expiry, underlying, spot, expiry_weekday)
-        result["futures"] = futures_hedge(legs, lot_size, costs, spot, metrics, before, base, fut, max_lots, r)
+        result["futures"] = futures_hedge(legs, lot_size, costs, spot, metrics, before, base, fut, max_lots, r,
+                                          hedge_ratio, later_expiries)
 
         def iv_for(e) -> float:
             v = (iv_by_expiry or {}).get(e)
@@ -150,3 +151,17 @@ def suggest_hedges(legs: list[Leg], lot_size: int, costs: CostConfig, spot: floa
         result["time_hedges"] = time_hedges(legs, lot_size, costs, spot, metrics, before, base,
                                             list(later_expiries), quote, iv_for, step, max_lots, r)
     return result
+
+
+def futures_plan(legs: list[Leg], lot_size: int, costs: CostConfig, spot: float, down_pct: float, up_pct: float,
+                 futures: list[FutureQuote] | None = None, underlying: str = "NIFTY", expiry_weekday: int = 1,
+                 later_expiries: list | None = None, hedge_ratio: float = 0.95, band_pct: float = 7.0,
+                 max_lots: int = 3, r: float = 0.065) -> dict:
+    """Only the weekly futures hedge plan (used when the user edits the gap model or the hedge ratio)."""
+    a, b = spot * (1 + down_pct / 100), spot * (1 + up_pct / 100)
+    band = band_pct / 100
+    base = PayoffEngine(legs, lot_size, costs, spot, r)
+    before = dict(_metrics(base, spot, a, b, band), _band=(spot * (1 - band), spot * (1 + band)), _range=(a, b))
+    fut = pick_future(futures, base.first_expiry, underlying, spot, expiry_weekday)
+    return futures_hedge(legs, lot_size, costs, spot, lambda e: _metrics(e, spot, a, b, band), before, base, fut,
+                         max_lots, r, hedge_ratio, later_expiries)

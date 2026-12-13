@@ -68,3 +68,18 @@ export function futExpiryCovering(iso: string, weekday = 2): string {
   }
   return iso;
 }
+
+/** Futures minus index gap (points) by the app's default model: about 200 points right after
+ * the previous monthly expiry, falling in a straight line to 25 in the final days, 0 on expiry.
+ * Same model as the backend (`engine/futures.py`); editable there in Data & costs. */
+export function futGap(futExpiry: string, start = 200, end = 25, weekday = 2): number {
+  const fe = new Date(futExpiry + "T00:00:00");
+  const prev = new Date(fe.getFullYear(), fe.getMonth(), 0);
+  while (prev.getDay() !== weekday) prev.setDate(prev.getDate() - 1);
+  const day = 86400000;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const cycle = Math.max(1, Math.round((fe.getTime() - prev.getTime()) / day));
+  const left = Math.round((fe.getTime() - today.getTime()) / day);
+  if (left <= 0) return 0;
+  return end + ((start - end) * Math.min(left, cycle)) / cycle;
+}

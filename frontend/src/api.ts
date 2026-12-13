@@ -39,6 +39,8 @@ export interface CostConfig {
   close_mode: "square_off" | "settle";
   stt_sell_rate: number; stt_exercise_rate: number; exchange_txn_rate: number; sebi_rate: number;
   ipft_rate: number; stamp_buy_rate: number; gst_rate: number; slippage_per_unit: number;
+  fut_stt_sell_rate: number; fut_exchange_txn_rate: number; fut_stamp_buy_rate: number; fut_slippage_per_unit: number;
+  fut_basis_start: number; fut_basis_end: number;
   rates_effective_date: string; rates_verified_on: string;
 }
 
@@ -95,17 +97,21 @@ export interface HedgeMetrics {
   pnl_down_band: number; pnl_up_band: number; max_loss: number | null; max_loss_unlimited: boolean; pnl_at_zero?: number;
 }
 export interface AddLeg { expiry: string; strike: number; right: Right; lots: number; price: number | null; price_basis: string }
-export interface FuturesHedgeItem {
-  kind: "delta_neutral" | "stress"; title: string; add_leg: AddLeg; notional: number;
-  delta_before_lots: number; delta_after_lots: number; theta_after_per_day: number;
-  before: HedgeMetrics; after: HedgeMetrics; worst_before: number; worst_after: number;
-  stress_loss_reduced_by: number; min_profit_given_up: number; margin_after: number; verdict: string; pricing: string;
+export interface FuturesWeek {
+  date: string; days_to_fut_expiry: number; gap: number; event: string | null; is_settlement: boolean;
+  without: number[]; hedge: number[]; with: number[];
 }
 export interface FuturesHedge {
   contract: { expiry: string; name: string | null; bid: number | null; ask: number | null; ltp: number | null; status: string; source: string; basis_points: number | null; note: string | null };
-  lot_size: number; delta_now_lots: number; delta_neutral: FuturesHedgeItem | null; stress_hedge: FuturesHedgeItem | null;
-  triggers: { level: number; pct: number; delta_lots: number; action: string; text: string }[];
-  no_hedge_reason: string | null; assumptions: string[];
+  lot_size: number; delta_now_lots: number; hedge_ratio: number;
+  gap_model: { start: number; end: number; cycle_days: number; gap_today: number; step_days: number };
+  charges_per_lot: number; scenarios: { pct: number; level: number }[]; settle_date: string;
+  recommended: null | {
+    lots: number; title: string; entry_price: number; pricing: string; add_leg: AddLeg;
+    worst_without: number; worst_with: number; loss_cut_after_charges: number;
+    range_min_without: number; range_min_with: number; delta_after_lots: number; verdict: string; close_note: string;
+  };
+  weeks: FuturesWeek[]; no_hedge_reason: string | null; assumptions: string[];
 }
 export interface TimeHedge {
   side: "upside" | "downside"; kind: "calendar" | "next_expiry_wing"; title: string; add_leg: AddLeg; hedge_cost: number;
@@ -195,6 +201,7 @@ export const api = {
   expiries: (underlying = "NIFTY") => req<{ expiries: string[] }>(`/api/market/expiries?underlying=${underlying}`),
   indices: () => req<{ indices: IndexInfo[]; lot_size_note: string }>("/api/indices"),
   indexQuotes: () => req<{ quotes: IndexQuote[] }>("/api/market/indices"),
+  futuresPlan: (body: Record<string, unknown>) => post<FuturesHedge>("/api/hedge/futures-plan", body),
   futures: (underlying = "NIFTY") => req<{ underlying: string; lot_size: number; futures: FutureQuote[] }>(`/api/market/futures?underlying=${underlying}`),
   chain: (expiry: string, underlying = "NIFTY") => req<OptionChain>(`/api/market/chain?expiry=${expiry}&underlying=${underlying}`),
   record: () => post<{ path: string; chains: number; recorded_at: string }>("/api/market/record", {}),

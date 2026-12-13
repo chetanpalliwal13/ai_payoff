@@ -171,8 +171,9 @@ def analyze(eng: PayoffEngine, ref_spot: float, down_pct: float, up_pct: float,
         "valuation": "EXACT_EXPIRY" if eng.exact else "MODEL_FIRST_EXPIRY",
         "has_futures": eng.has_futures,
         "futures_note": (None if not eng.has_futures else
-                         ("A future that expires after the options is valued at the option expiry with "
-                          f"{eng.carry:.1%} net cost of carry (MODEL): its real basis can differ."
+                         ("A future that expires after the options is valued at the option expiry as the index plus "
+                          f"the modelled futures gap ({eng.costs.fut_basis_start:.0f} points after the last expiry, "
+                          f"{eng.costs.fut_basis_end:.0f} in the final week): MODEL, the real gap can differ."
                           if eng.futures_carry_model else
                           "Futures settle in cash at the index level on their expiry: their P&L is exact.")),
         "reference_spot": ref_spot,
