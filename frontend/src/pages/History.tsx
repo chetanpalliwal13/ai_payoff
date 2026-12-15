@@ -148,7 +148,7 @@ export default function History() {
                 <thead><tr><th>Measure</th>{P.map((p) => <th key={p}>P{p}</th>)}</tr></thead>
                 <tbody>
                   {([["Up weeks: close-to-close", "up_moves"], ["Down weeks: close-to-close (size)", "down_moves"], ["Any week: |close-to-close|", "abs_close_to_close"], ["Max rise during week (MFE)", "up_excursion"], ["Max fall during week (MAE)", "down_excursion"], ["|Open-to-close|", "open_to_close_abs"]] as const).map(([label, key]) => (
-                    <tr key={key} ><td>{label}</td>{P.map((p) => <td key={p}>{rep.all.percentiles[key][p]?.toFixed(2) ?? "—"}</td>)}</tr>
+                    <tr key={key} ><td className="min-w-[13rem] sm:min-w-0">{label}</td>{P.map((p) => <td key={p}>{rep.all.percentiles[key][p]?.toFixed(2) ?? "—"}</td>)}</tr>
                   ))}
                 </tbody>
               </table></div>
