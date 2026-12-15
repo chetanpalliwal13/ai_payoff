@@ -101,8 +101,8 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
   const sg = (n: number, d: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(d)}`;
   /** the measures shown as columns of the table, in order */
   const rows: { key: string; label: string; cell: (a: Analysis, s: StrategySlot | null) => ReactNode }[] = [
-    { key: "profit", label: "Max profit", cell: (a, s) => <span className="inline-flex items-start gap-1.5 text-[16px] font-semibold text-[var(--good-ink)]">{profitText(a)}{s && mark(win.profit === s.id)}</span> },
-    { key: "loss", label: "Max loss", cell: (a, s) => <span className="inline-flex items-start gap-1.5 text-[16px] font-semibold text-[var(--bad-ink)]">{lossText(a)}{s && mark(win.loss === s.id)}</span> },
+    { key: "profit", label: "Max profit", cell: (a, s) => <span className="inline-flex items-start gap-1.5 text-[15px] font-semibold text-[var(--good-ink)]">{profitText(a)}{s && mark(win.profit === s.id)}</span> },
+    { key: "loss", label: "Max loss", cell: (a, s) => <span className="inline-flex items-start gap-1.5 text-[15px] font-semibold text-[var(--bad-ink)]">{lossText(a)}{s && mark(win.loss === s.id)}</span> },
     { key: "rr", label: "Risk / reward", cell: (a) => {
       const mp = a.max_profit_unlimited ? null : a.max_profit, ml = a.max_loss_unlimited || a.max_loss === null ? null : Math.abs(a.max_loss);
       return <span className="font-medium">{mp !== null && ml !== null && ml > 0 ? (Math.abs(mp) / ml).toFixed(2) : "—"}</span>;
@@ -111,8 +111,8 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
     { key: "net", label: "Net premium", cell: (a) => <span className="font-medium">{a.net_premium >= 0 ? "Credit" : "Debit"} {inr(Math.abs(a.net_premium))}</span> },
     { key: "margin", label: "Margin (est.)", cell: (a, s) => <span className="inline-flex items-start gap-1.5 font-medium">{inr(a.margin.estimate)}{s && mark(win.margin === s.id)}</span> },
     { key: "delta", label: "Delta", cell: (a) => <span className="font-medium">{sg(a.greeks.delta_units, 1)}</span> },
-    { key: "theta", label: "Theta per day", cell: (a) => <span className="font-medium">{a.greeks.theta_per_day >= 0 ? "+" : "−"}{inr(Math.abs(a.greeks.theta_per_day))}</span> },
-    { key: "target", label: "Your target", cell: (a) => {
+    { key: "theta", label: "Theta / day", cell: (a) => <span className="font-medium">{a.greeks.theta_per_day >= 0 ? "+" : "−"}{inr(Math.abs(a.greeks.theta_per_day))}</span> },
+    { key: "target", label: "Target", cell: (a) => {
       const meets = a.target === null ? null : a.meets_target;
       return (
         <span className="flex flex-wrap items-center justify-end gap-1.5">
@@ -177,9 +177,9 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
           <button type="button" className="rounded-full bg-[var(--sunken)] px-2.5 py-1 text-[12.5px] font-medium text-[var(--ink-2)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)] disabled:opacity-40" disabled={shown.length === 0} onClick={() => setAllOnChart(false)}>Clear</button>
         </span>
         <span className="ml-auto inline-flex flex-wrap items-center gap-x-3 gap-y-1">
-          {slots.map((s) => (
-            <span key={s.id} className={cn("inline-flex items-center gap-1.5 text-[12.5px]", s.includeInCompare && live.includes(s) ? "text-[var(--ink)]" : "text-[var(--ink-3)] line-through decoration-[var(--line)]")}>
-              <span className="h-[3px] w-3.5 rounded" style={{ background: s.color }} aria-hidden />{s.name}
+          {slots.filter((s) => s.legs.length > 0).map((s) => (
+            <span key={s.id} title={s.name} className={cn("inline-flex items-center gap-1.5 text-[12.5px]", s.includeInCompare && live.includes(s) ? "text-[var(--ink)]" : "text-[var(--ink-3)] line-through decoration-[var(--line)]")}>
+              <span className="h-[3px] w-3.5 shrink-0 rounded" style={{ background: s.color }} aria-hidden /><span className="max-w-[9rem] truncate">{s.name}</span>
             </span>
           ))}
         </span>
@@ -238,7 +238,7 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
                   </dl>
                 ) : <p className="text-[13px] text-[var(--ink-3)]">{whyNot(s)}</p>}
 
-                <div className="mt-auto rounded-[8px] bg-[var(--sunken)]">
+                <div className={cn("mt-auto rounded-[8px] bg-[var(--sunken)]", s.legs.length === 0 && "hidden")}>
                   <button type="button" onClick={() => toggleLegs(s.id)} aria-expanded={legsOpen(s.id)} aria-controls={`legs-${s.id}`}
                     className="flex w-full items-center justify-between gap-2 rounded-[8px] px-3 py-2 text-left text-[13px] font-medium text-[var(--ink-2)] transition-colors hover:text-[var(--ink)]">
                     <span>Legs <span className="num text-[var(--ink-3)]">{s.legs.length}</span></span>
@@ -262,7 +262,7 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
       <div className="border-t border-[var(--line-soft)] p-4">
         <div className="overflow-hidden rounded-[10px] border border-[var(--line)]">
         <div className="max-h-[30rem] overflow-auto thin-scroll">
-        <table className="tbl tbl-premium min-w-[920px]" aria-label="Strategies">
+        <table className="tbl tbl-premium min-w-[860px] [&_th]:!text-[12.5px]" aria-label="Strategies">
           <thead>
             <tr>
               <th className="w-12 !pl-4"><input type="checkbox" className="size-4 accent-[var(--accent)]" checked={live.length > 0 && shown.length === live.length} disabled={live.length === 0} onChange={() => setAllOnChart(shown.length !== live.length)} aria-label="Compare every strategy that has legs" title="Compare every strategy that has legs" /></th>
@@ -278,7 +278,7 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
             </tr>
           </thead>
           <tbody>
-            {slots.map((s) => {
+            {slots.filter((s) => s.legs.length > 0 || s.id === active.id).map((s) => {
               const on = s.id === active.id;
               const d = data[s.id];
               const can = live.includes(s);
@@ -298,15 +298,15 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
                           onKeyDown={(e) => { if (e.key === "Enter") done(); if (e.key === "Escape") setEditing(null); }}
                           className="h-7 w-32 rounded bg-[var(--sunken)] px-2 text-[14px] font-medium focus:outline-none" />
                       ) : (
-                        <button type="button" onClick={() => wsApi.setActive(s.id)} onDoubleClick={() => { setEditing(s.id); setDraft(s.name); }} className="min-w-0 truncate text-left font-semibold hover:text-[var(--accent)]" title="Click to edit this strategy, double-click to rename">{s.name}</button>
+                        <button type="button" onClick={() => wsApi.setActive(s.id)} onDoubleClick={() => { setEditing(s.id); setDraft(s.name); }} className="min-w-0 max-w-[13rem] truncate text-left font-semibold hover:text-[var(--accent)]" title={`${s.name}. Click to edit this strategy, double-click to rename`}>{s.name}</button>
                       )}
-                      {on && <span className="shrink-0 rounded-full bg-[var(--surface)] px-2 py-0.5 text-[12.5px] font-medium text-[var(--accent)] shadow-[inset_0_0_0_1px_var(--accent)]">Editing</span>}
+                      {on && <span className="shrink-0 rounded-full bg-[var(--surface)] px-2 py-0.5 text-[12px] font-medium text-[var(--accent)] shadow-[inset_0_0_0_1px_var(--accent)]">Editing</span>}
                     </div>
                   </td>
                   <td className={cell}>
-                    {s.legs.length === 0 ? <span className="text-[13px] text-[var(--ink-3)]">No legs yet</span> : (
+                    {s.legs.length === 0 ? <span className="text-[13px] text-[var(--ink-3)]">None</span> : (
                       <>
-                        <button type="button" onClick={() => toggleRowLegs(s.id)} aria-expanded={open} className="num inline-flex items-center gap-1 text-[13px] font-medium text-[var(--ink-2)] transition-colors hover:text-[var(--ink)]">
+                        <button type="button" onClick={() => toggleRowLegs(s.id)} aria-expanded={open} className="num inline-flex items-center gap-1 whitespace-nowrap text-[13px] font-medium text-[var(--ink-2)] transition-colors hover:text-[var(--ink)]">
                           {s.legs.length} leg{s.legs.length === 1 ? "" : "s"}{nLegs < s.legs.length ? `, ${s.legs.length - nLegs} off` : ""}
                           <CaretDown className={cn("size-3.5 transition-transform", open && "rotate-180")} aria-hidden />
                         </button>
@@ -340,6 +340,13 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
           </tbody>
         </table>
         </div>
+        {slots.some((s) => s.legs.length === 0 && s.id !== active.id) && (
+          <div className="flex flex-wrap items-center gap-2 border-t border-[var(--line-soft)] bg-[var(--sunken)] px-4 py-2 text-[12px] text-[var(--ink-3)]">
+            <span className="min-w-0 truncate">{slots.filter((s) => s.legs.length === 0 && s.id !== active.id).length} empty, not shown: {slots.filter((s) => s.legs.length === 0 && s.id !== active.id).map((s) => s.name).join(", ")}</span>
+            <button type="button" className="ml-auto rounded-full px-2.5 py-1 font-medium text-[var(--ink-2)] transition-colors hover:bg-[var(--accent-soft)] hover:text-[var(--accent)]"
+              onClick={() => slots.filter((s) => s.legs.length === 0 && s.id !== active.id).forEach((s) => wsApi.remove(s.id))}>Remove empty</button>
+          </div>
+        )}
         </div>
       </div>
       )}

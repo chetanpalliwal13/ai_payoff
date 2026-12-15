@@ -2,7 +2,8 @@ import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { ChevronRight, Laptop, Lock, Tag } from "lucide-react";
 import { api, type CostConfig } from "../api";
 import { useApp } from "../App";
-import { Button, Card, DataBadge, ErrorNote, Field, NumberInput, Pill, Segmented, Spinner } from "../components/ui";
+import { PlugsConnected } from "@phosphor-icons/react";
+import { Button, Card, DataBadge, ErrorNote, Field, NumberInput, PageHeader, Pill, Segmented, Spinner } from "../components/ui";
 import { ago, lvl } from "../lib/format";
 
 type Src = "ibkr" | "mock" | "replay" | "angelone";
@@ -92,10 +93,7 @@ export default function Connect() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div>
-        <h1 className="text-[22px] font-semibold tracking-tight">Data &amp; costs</h1>
-        <p className="text-[14px] text-[var(--ink-3)]">Where prices come from, and the charges used in every payoff.</p>
-      </div>
+      <PageHeader icon={<PlugsConnected weight="fill" />} tone="warn" title="Data & costs" hint="Where prices come from, and the charges used in every payoff." />
 
       <Card bodyClassName="px-5 py-0">
         <Section title="Market data source" desc="Pick where option prices come from. You can switch any time.">

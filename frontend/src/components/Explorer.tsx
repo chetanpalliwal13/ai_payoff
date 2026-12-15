@@ -211,30 +211,23 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
               className={`h-8 rounded-full px-4 text-[13px] font-semibold transition-colors ${view === v ? "bg-[var(--accent)] text-[var(--accent-ink)] shadow-sm" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>{l}</button>
           ))}
         </div>
-        <span className="num text-[12.5px] text-[var(--ink-2)]">
-          Spot <b className="font-semibold text-[var(--ink)]">{lvl(reference)}</b>
-          {Math.abs(fromRef) > 0.004 && <> → Target <b className="font-semibold text-[var(--ink)]">{lvl(level)}</b> ({pct(fromRef)})</>}
-        </span>
-      </div>
-
-      {view === "greeks" && greeks && (
-        <div className="flex flex-col gap-1.5"><GreekTiles g={greeks} className="sm:grid-cols-4" /><span className="t-caption">Model estimate (Black-Scholes), for the whole position.</span></div>
-      )}
-
-      {/* chart toolbar: zoom on the left, overlays on the right */}
-      <div className={`${view === "greeks" ? "hidden" : "flex"} flex-wrap items-center justify-between gap-2`}>
-        <div role="radiogroup" className="flex gap-0.5 rounded-full bg-[var(--sunken)] p-0.5">
-          {[15, 10, 5, 3, 1].map((z) => (
-            <button key={z} role="radio" aria-checked={zoom === z} title={`Show ±${z}% around the level`} onClick={() => setZoom(z)}
-              className={`num inline-flex h-7 items-center rounded-full px-3 text-[12.5px] font-semibold transition-colors ${zoom === z ? "bg-[var(--surface)] text-[var(--accent)] shadow-[0_1px_3px_rgba(16,24,40,.18)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>±{z}%</button>
-          ))}
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
+        {/* zoom on the left of this group, overlays on the right; hidden on the Greeks view */}
+        <div className={`${view === "greeks" ? "hidden" : "flex"} flex-wrap items-center gap-2`}>
+          <div role="radiogroup" aria-label="Zoom" className="flex gap-0.5 rounded-full bg-[var(--sunken)] p-0.5">
+            {[15, 10, 5, 3, 1].map((z) => (
+              <button key={z} role="radio" aria-checked={zoom === z} title={`Show ±${z}% around the level`} onClick={() => setZoom(z)}
+                className={`num inline-flex h-7 items-center rounded-full px-3 text-[12.5px] font-semibold transition-colors ${zoom === z ? "bg-[var(--surface)] text-[var(--accent)] shadow-[0_1px_3px_rgba(16,24,40,.18)]" : "text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>±{z}%</button>
+            ))}
+          </div>
           <QChip on={showMtm} onClick={() => setShowMtm((v) => !v)} title="Dashed line: estimated value before expiry">Value today</QChip>
           <QChip on={showLegs} onClick={() => setShowLegs((v) => !v)} title="Draw each leg on its own">Each leg</QChip>
           {loading && <Spinner />}
         </div>
       </div>
+
+      {view === "greeks" && greeks && (
+        <div className="flex flex-col gap-1.5"><GreekTiles g={greeks} className="sm:grid-cols-4" /><span className="t-caption">Model estimate (Black-Scholes), for the whole position.</span></div>
+      )}
 
       {view === "table" && curve && (() => {
         const lv = [-10, -7, -5, -3, -2, -1, 0, 1, 2, 3, 5, 7, 10].map((q) => reference * (1 + q / 100));

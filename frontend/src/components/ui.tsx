@@ -224,15 +224,50 @@ export function CountUp({ value, format = (n: number) => Math.round(n).toLocaleS
   return <span className={`num ${className}`}>{text}</span>;
 }
 
-/** Consistent page title block: title, one-line purpose, optional right-hand actions. */
-export function PageHeader({ title, hint, actions }: { title: string; hint?: string; icon?: ReactNode; actions?: ReactNode }) {
+const HEADER_TILE = {
+  accent: "bg-[var(--accent-soft)] text-[var(--accent)]",
+  good: "bg-[var(--good-soft)] text-[var(--good-ink)]",
+  bad: "bg-[var(--bad-soft)] text-[var(--bad-ink)]",
+  warn: "bg-[color-mix(in_srgb,var(--warn)_16%,transparent)] text-[var(--warn-ink)]",
+} as const;
+
+/**
+ * Rich page header: tinted icon tile, title, one-line purpose, optional stat chips and right-hand actions.
+ * Enters with a short stagger (icon pops, text rises); plain under reduced motion.
+ */
+export function PageHeader({ title, hint, icon, tone = "accent", stats, actions, className }: {
+  title: string; hint?: ReactNode; icon?: ReactNode; tone?: keyof typeof HEADER_TILE;
+  stats?: { label: string; value: ReactNode }[]; actions?: ReactNode; className?: string;
+}) {
+  const reduce = useReducedMotion();
+  const rise = (delay: number) => reduce ? {} : { initial: { opacity: 0, y: 8 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.4, ease: [0.22, 1, 0.36, 1] as const, delay } };
   return (
-    <div className="mb-4 flex flex-wrap items-end gap-3">
-      <div className="min-w-0">
-        <h1 className="text-[18px] font-semibold">{title}</h1>
-        {hint && <p className="text-[13px] text-[var(--ink-3)]">{hint}</p>}
+    <div className={cn("relative overflow-hidden rounded-[12px] border border-[var(--line)] bg-[var(--surface)] px-5 py-4 shadow-[0_1px_2px_rgba(15,23,42,.04)]", className)}>
+      {/* soft accent wash from the icon side, gone before the actions */}
+      <div aria-hidden className="pointer-events-none absolute inset-0 bg-[linear-gradient(100deg,color-mix(in_srgb,var(--accent)_7%,transparent),transparent_55%)]" />
+      <div className="relative flex flex-wrap items-center gap-x-4 gap-y-3">
+        {icon && (
+          <motion.span aria-hidden className={cn("grid size-11 shrink-0 place-items-center rounded-[10px] text-[22px]", HEADER_TILE[tone])}
+            initial={reduce ? false : { opacity: 0, scale: 0.6, rotate: -8 }} animate={{ opacity: 1, scale: 1, rotate: 0 }} transition={spring}>
+            {icon}
+          </motion.span>
+        )}
+        <div className="min-w-0 flex-1 basis-64">
+          <motion.h1 className="text-[22px] font-semibold leading-tight tracking-tight [text-wrap:balance]" {...rise(0.04)}>{title}</motion.h1>
+          {hint && <motion.p className="mt-0.5 text-[14px] text-[var(--ink-3)] [text-wrap:pretty]" {...rise(0.1)}>{hint}</motion.p>}
+        </div>
+        {stats && stats.length > 0 && (
+          <motion.dl className="flex flex-wrap items-stretch gap-2" {...rise(0.14)}>
+            {stats.map((s) => (
+              <div key={s.label} className="rounded-[8px] bg-[var(--sunken)] px-3 py-1.5">
+                <dt className="text-[12px] text-[var(--ink-3)]">{s.label}</dt>
+                <dd className="num text-[15px] font-semibold">{s.value}</dd>
+              </div>
+            ))}
+          </motion.dl>
+        )}
+        {actions && <motion.div className="ml-auto flex flex-wrap items-center gap-2" {...rise(0.18)}>{actions}</motion.div>}
       </div>
-      {actions && <div className="ml-auto flex items-center gap-2">{actions}</div>}
     </div>
   );
 }

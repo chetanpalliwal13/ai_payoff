@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useMotionValueEvent, useReducedMotion, useScroll } from "framer-motion";
 import { Activity, Bookmark, History as HistoryIcon, Moon, Plug, Rows3, Rows4, Search, SlidersHorizontal, Sparkles, Sun, type LucideIcon } from "lucide-react";
 import type { AdapterStatus, IndexQuote, LegIn } from "./api";
 import ErrorBoundary from "./components/ErrorBoundary";
@@ -100,6 +100,12 @@ export default function App() {
   const scrollAt = useRef(0);
   const { status, socketUp } = useMarket(null);
   const [, tick] = useState(0);
+  // header condenses once the page is scrolled: the ticker row folds away and the bar gains a shadow
+  const reduceMotion = useReducedMotion();
+  const { scrollY } = useScroll();
+  const [scrolled, setScrolled] = useState(false);
+  useMotionValueEvent(scrollY, "change", (y) => setScrolled((was) => (was ? y > 12 : y > 56)));
+  const [navHover, setNavHover] = useState<Page | null>(null);
 
   useEffect(() => { document.documentElement.dataset.theme = theme; localStorage.setItem("qd_theme", theme); }, [theme]);
   useEffect(() => { document.documentElement.dataset.density = density; localStorage.setItem("qd_density", density); }, [density]);
@@ -155,8 +161,8 @@ export default function App() {
           })}
         </nav>
         <div className="flex min-h-full min-w-0 flex-1 flex-col pb-16 md:pb-0">
-        <header ref={headerRef} className="sticky top-0 z-30">
-          <div className="grid h-14 grid-cols-[auto_1fr] items-center gap-4 border-b border-[var(--line)] bg-[var(--surface)] px-4 md:grid-cols-[1fr_auto_1fr]">
+        <motion.header ref={headerRef} className="sticky top-0 z-30" initial={reduceMotion ? false : { y: -12, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
+          <div className={`grid h-14 grid-cols-[auto_1fr] items-center gap-4 border-b border-[var(--line)] bg-[var(--surface)] px-4 transition-shadow duration-200 md:grid-cols-[1fr_auto_1fr] ${scrolled ? "shadow-[0_6px_16px_-10px_rgba(15,23,42,.35)]" : ""}`}>
             <div className="flex min-w-0 items-center gap-3">
               <a href="#plan" onClick={() => go("plan")} aria-label="QuantDrift home" className="flex shrink-0 items-center gap-2">
                 <img src="/favicon.svg" alt="" className="size-7 shrink-0" />
@@ -171,8 +177,12 @@ export default function App() {
                 const NavIcon = NAV_ICONS[p.id];
                 return (
                   <button key={p.id} title={`${p.hint} (${i + 1})`} onClick={() => go(p.id)} aria-current={on ? "page" : undefined}
+                    onMouseEnter={() => setNavHover(p.id)} onMouseLeave={() => setNavHover((h) => (h === p.id ? null : h))} onFocus={() => setNavHover(p.id)} onBlur={() => setNavHover((h) => (h === p.id ? null : h))}
                     className={`relative flex h-14 items-center gap-2 whitespace-nowrap px-3.5 text-[13.5px] transition-colors ${on ? "font-semibold text-[var(--accent)]" : "font-medium text-[var(--ink-2)] hover:text-[var(--ink)]"}`}>
-                    <NavIcon className="size-5" weight={on ? "fill" : "regular"} aria-hidden />
+                    {navHover === p.id && !on && <motion.span aria-hidden layoutId="nav-hover" transition={spring} className="absolute inset-x-1 inset-y-2.5 -z-10 rounded-[8px] bg-[var(--hover)]" />}
+                    <motion.span className="flex" whileTap={reduceMotion ? undefined : { scale: 0.88 }} animate={on && !reduceMotion ? { scale: [1, 1.18, 1] } : { scale: 1 }} transition={{ duration: 0.3 }}>
+                      <NavIcon className="size-5" weight={on ? "fill" : "regular"} aria-hidden />
+                    </motion.span>
                     {p.nav}
                     {on && <motion.span layoutId="nav-underline" transition={spring} className="absolute inset-x-2 bottom-0 h-[2.5px] rounded-full bg-[var(--accent)]" />}
                   </button>
@@ -190,7 +200,11 @@ export default function App() {
               </button>
               <button aria-label="Toggle light/dark theme" title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
                 className="flex size-9 items-center justify-center rounded-[6px] text-[var(--ink-2)] transition hover:bg-[var(--hover)] hover:text-[var(--ink)]">
-                {theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
+                <AnimatePresence mode="wait" initial={false}>
+                  <motion.span key={theme} className="flex" initial={reduceMotion ? false : { rotate: -70, scale: 0.5, opacity: 0 }} animate={{ rotate: 0, scale: 1, opacity: 1 }} exit={reduceMotion ? undefined : { rotate: 70, scale: 0.5, opacity: 0 }} transition={{ duration: 0.18 }}>
+                    {theme === "dark" ? <Sun className="size-[18px]" /> : <Moon className="size-[18px]" />}
+                  </motion.span>
+                </AnimatePresence>
               </button>
               <button aria-label="Row density" title={density === "compact" ? "Row density: compact (click for comfortable)" : "Row density: comfortable (click for compact)"} onClick={() => setDensity(density === "compact" ? "comfortable" : "compact")}
                 className="flex size-9 items-center justify-center rounded-[6px] text-[var(--ink-2)] transition hover:bg-[var(--hover)] hover:text-[var(--ink)]">
@@ -198,10 +212,11 @@ export default function App() {
               </button>
             </div>
           </div>
-          <div className="h-9 border-b border-[var(--line)] bg-[var(--surface)] px-4">
-            <Ticker quotes={quotes} active={planIndex} onPick={(c) => { setPlanIndex(c); go("plan"); }} />
-          </div>
-          {status && status.status !== "LIVE" && (
+          <motion.div className="overflow-hidden border-[var(--line)] bg-[var(--surface)] px-4" initial={false}
+            animate={{ height: scrolled ? 0 : 36, borderBottomWidth: scrolled ? 0 : 1 }} transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
+            <div className="h-9"><Ticker quotes={quotes} active={planIndex} onPick={(c) => { setPlanIndex(c); go("plan"); }} /></div>
+          </motion.div>
+          {status && status.status !== "LIVE" && !scrolled && (
             <div className="bg-[var(--sunken)] px-4 py-1 text-center text-[12px] text-[var(--ink-3)]">
               {status.status === "MOCK" && "Mock data: synthetic prices for testing."}
               {status.status === "DELAYED" && "Delayed market data: results are indicative, not executable. Check your IBKR NSE market-data subscription."}
@@ -212,7 +227,7 @@ export default function App() {
               {status.status !== "MOCK" && status.status !== "REPLAY" && <button className="underline" onClick={() => go("connect")}>Open connection settings</button>}
             </div>
           )}
-        </header>
+        </motion.header>
         <CommandPalette onLeg={(r) => { go("build"); requestLeg(r); }} items={[
           ...PAGES.map((p, i) => ({ id: p.id, group: "Go to", label: p.label, hint: p.hint, shortcut: String(i + 1), icon: <p.icon className="size-4" />, run: () => go(p.id) })),
           ...quotes.map((q) => ({ id: `idx-${q.code}`, group: "Plan for index", label: `Plan ${q.code}`, hint: q.name, run: () => { setPlanIndex(q.code); go("plan"); } })),

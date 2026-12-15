@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { Change, Level, Px } from "../components/Live";
 import { fadeSwap, spring } from "../lib/motion";
 import { indexLook } from "../components/plan/IndexPicker";
-import { ArrowCounterClockwise, ArrowsClockwise, CaretUp, CheckCircle, FloppyDisk, Plus, Eye, EyeSlash, PencilSimple, SlidersHorizontal, Trash, WarningCircle } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, ArrowsClockwise, CaretUp, CheckCircle, FloppyDisk, Plus, Eye, EyeSlash, PencilSimple, SlidersHorizontal, WarningCircle } from "@phosphor-icons/react";
 import { PRIMARY_BTN, TOOL_BTN } from "../components/builder/buttons";
 import Hint from "../components/builder/Tip";
 import { Skeleton } from "../components/shadcn/skeleton";
@@ -151,8 +151,8 @@ function IndexBar({ infos, quotes, value, onChange, chain, spot, info }: {
   };
   const quote = quotes.find((x) => x.code === value);
   const item = (label: string, v: string, title?: string, tone?: Tone) => (
-    <div className="min-w-[104px] shrink-0 rounded-[8px] bg-[var(--sunken)] px-3 py-2" title={title} style={tone ? toneStyle(tone) : undefined}>
-      <div className="text-[12px] font-medium text-[var(--ink-3)]">{label}</div>
+    <div className="shrink-0 border-l border-[var(--line)] px-4" title={title} style={tone ? toneStyle(tone) : undefined}>
+      <div className="text-[12px] text-[var(--ink-3)]">{label}</div>
       <div className="num text-[15px] font-semibold" style={tone ? { color: "var(--t)" } : undefined}>{v}</div>
     </div>
   );
@@ -167,7 +167,7 @@ function IndexBar({ infos, quotes, value, onChange, chain, spot, info }: {
             <button key={i.code} type="button" role="radio" aria-checked={on} tabIndex={on ? 0 : -1} disabled={!i.available}
               title={i.available ? `${i.name}, lot ${i.lot_size ?? "?"}, ${i.weekly ? "weekly" : "monthly"} expiry` : (i.unavailable_reason || "Not available on this data source yet (switch to Mock on the Connect page)")}
               onClick={() => onChange(i.code)} style={toneStyle(look.tone)}
-              className={cn("inline-flex h-9 shrink-0 items-center gap-2 rounded-full pl-1.5 pr-3.5 text-[13.5px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45",
+              className={cn("inline-flex h-8 shrink-0 items-center gap-2 rounded-full pl-1 pr-3 text-[13px] transition-colors focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-[var(--accent)] disabled:cursor-not-allowed disabled:opacity-45",
                 on ? "bg-[color-mix(in_srgb,var(--t)_13%,var(--surface))] font-semibold text-[var(--ink)] shadow-[inset_0_0_0_1.5px_var(--t)]" : "bg-[var(--sunken)] font-medium text-[var(--ink-2)] hover:text-[var(--ink)]")}>
               <span className="grid size-6 place-items-center rounded-full bg-[color-mix(in_srgb,var(--t)_16%,transparent)] text-[9.5px] font-bold text-[var(--t)]">{look.mark}</span>
               {i.code}
@@ -175,10 +175,10 @@ function IndexBar({ infos, quotes, value, onChange, chain, spot, info }: {
           );
         })}
       </div>
-      <div className="no-scrollbar mt-3.5 flex items-stretch gap-2 overflow-x-auto border-t border-[var(--line)] pt-3.5">
-        <div className="mr-3 shrink-0 self-center">
-          <div className="text-[12px] font-medium text-[var(--ink-3)]">{info?.name ?? value}</div>
-          <div className="flex items-baseline gap-2"><Level value={spot} className="text-[20px] font-semibold leading-7" /><Change value={quote?.change_pct} className="text-[13px]" /></div>
+      <div className="no-scrollbar mt-3 flex items-center overflow-x-auto border-t border-[var(--line)] pt-3">
+        <div className="mr-4 shrink-0 self-center">
+          <div className="text-[12px] text-[var(--ink-3)]">{info?.name ?? value}</div>
+          <div className="flex items-baseline gap-2"><Level value={spot} className="text-[20px] font-semibold leading-6" /><Change value={quote?.change_pct} className="text-[13px]" /></div>
         </div>
         {item("Lot size", String(chain?.lot_size ?? info?.lot_size ?? "—"), info ? `strike step ${info.strike_step}` : undefined)}
         {item("ATM IV", st?.iv ? `${st.iv.toFixed(1)}%` : "—", st ? `strike ${st.atm}` : undefined)}
@@ -563,13 +563,13 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                   <DropdownMenuItem disabled={!canShift(1)} onSelect={() => shiftAll(1)}><span className="font-medium">Shift all strikes up</span><span className="text-[12px] text-[var(--ink-3)]">{step} points, the shape stays the same</span></DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem disabled={!legs.some((l) => l.price !== undefined && l.price !== null)} onSelect={useLivePrices}><span className="font-medium">Use live prices</span><span className="text-[12px] text-[var(--ink-3)]">Remove every price you typed in</span></DropdownMenuItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem onSelect={() => setLegs([])}><span className="font-medium text-[var(--bad-ink)]">Clear all legs</span><span className="text-[12px] text-[var(--ink-3)]">Remove every leg from this strategy</span></DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
               {originalItem && <Hint label="Load the strategy exactly as we gave it to you, without your additions"><button type="button" className={TOOL_BTN} onClick={() => restore(originalItem.id)} disabled={isOriginalShown}><ArrowCounterClockwise className="size-4" aria-hidden />{fromPlan ? "Reset to ours" : "Reset"}</button></Hint>}
-              <Hint label="Remove every leg from this strategy"><button type="button" className={cn(TOOL_BTN, !legs.length && "!hidden", "border-[color-mix(in_srgb,var(--bad)_35%,var(--line))] text-[var(--bad-ink)] hover:!border-[var(--bad)] hover:!bg-[var(--bad-soft)] hover:!text-[var(--bad-ink)]")} onClick={() => setLegs([])} disabled={!legs.length}><Trash className="size-4" aria-hidden />Clear legs</button></Hint>
             </div>
           </div>
-          {legs.length > 0 && <p className="mt-1.5 text-[12.5px] text-[var(--ink-3)]">Click the eye to leave a leg out without deleting it. Click the BUY or SELL badge to flip the side.</p>}
           <button type="button" onClick={() => document.getElementById("payoff-card")?.scrollIntoView({ behavior: "smooth", block: "start" })}
             className="mt-2 inline-flex items-center gap-1.5 text-[12.5px] font-medium text-[var(--accent)] hover:underline xl:hidden">See payoff</button>
         </header>
@@ -654,8 +654,11 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                 <button className={stepBtn} disabled={loLots >= maxLots} onClick={() => stepAll(1)} aria-label="Add 1 lot to every leg" title={`Add 1 lot to every leg (max ${maxLots})`}>+</button>
               </div>
             </div>
-            <div className={cn("rounded-[8px] px-3 py-1.5", netPerUnit === null ? "bg-[var(--sunken)]" : netPerUnit >= 0 ? "bg-[var(--good-soft)]" : "bg-[var(--bad-soft)]")}><div className="text-[12px] font-medium text-[var(--ink-2)]">Price per unit</div>{netPerUnit === null ? <span className="text-[var(--ink-3)]">{busy ? "Pricing" : "—"}</span> : <b className={cn("num text-[14px]", netPerUnit >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{netPerUnit >= 0 ? "Get" : "Pay"} ₹{Math.abs(netPerUnit).toFixed(2)}</b>}</div>
-            <div className={cn("rounded-[8px] px-3 py-1.5", netPrem === null ? "bg-[var(--sunken)]" : netPrem >= 0 ? "bg-[var(--good-soft)]" : "bg-[var(--bad-soft)]")}><div className="text-[12px] font-medium text-[var(--ink-2)]">Premium</div>{netPrem === null ? <span className="text-[var(--ink-3)]">{busy ? "Pricing" : "—"}</span> : <b className={cn("num text-[14px]", netPrem >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{netPrem >= 0 ? "Get" : "Pay"} {inr(Math.abs(netPrem))}</b>}</div>
+            <div className={cn("ml-auto rounded-[8px] px-3 py-1.5 text-right", netPrem === null ? "bg-[var(--sunken)]" : netPrem >= 0 ? "bg-[var(--good-soft)]" : "bg-[var(--bad-soft)]")}>
+              <div className="text-[12px] font-medium text-[var(--ink-2)]">Premium</div>
+              {netPrem === null ? <span className="text-[var(--ink-3)]">{busy ? "Pricing" : "—"}</span> : <b className={cn("num text-[15px]", netPrem >= 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]")}>{netPrem >= 0 ? "Get" : "Pay"} {inr(Math.abs(netPrem))}</b>}
+              {netPerUnit !== null && <div className="num text-[12px] text-[var(--ink-3)]">₹{Math.abs(netPerUnit).toFixed(2)} per unit</div>}
+            </div>
           </> : <span className="text-[var(--ink-3)]">No position yet</span>}
         </div>
         <div className="flex flex-wrap gap-2 px-4 pb-3 pt-1">
@@ -690,11 +693,11 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
         {(busy || (okAt && analysis) || err || (analysis && analysis.target !== null)) && (
           <div className="flex flex-wrap items-center gap-2 border-t border-[var(--line-soft)] px-4 py-3">
             {busy ? <span className="inline-flex items-center gap-2 rounded-full bg-[var(--sunken)] px-3 py-1 text-[12.5px] font-medium text-[var(--ink-2)]"><Spinner /> Recalculating every section</span>
-              : okAt && analysis ? <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--good-soft)] px-3 py-1 text-[12.5px] font-medium text-[var(--good-ink)]"><CheckCircle weight="fill" className="size-4" aria-hidden />Up to date at {new Date(okAt).toLocaleTimeString("en-IN")}{manual.length ? `, ${manual.length} manual change${manual.length > 1 ? "s" : ""}` : ""}</span> : null}
+              : okAt && analysis ? <span className="inline-flex items-center gap-1.5 text-[12.5px] text-[var(--ink-3)]"><CheckCircle className="size-4" aria-hidden />Updated {new Date(okAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}{manual.length ? `, ${manual.length} manual change${manual.length > 1 ? "s" : ""}` : ""}</span> : null}
             {analysis && analysis.target !== null && (
-              <span className={cn("inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-medium", analysis.meets_target ? "bg-[var(--good-soft)] text-[var(--good-ink)]" : "bg-[var(--bad-soft)] text-[var(--bad-ink)]")}>
+              <span className={cn("ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-medium", analysis.meets_target ? "bg-[var(--good-soft)] text-[var(--good-ink)]" : "bg-[var(--bad-soft)] text-[var(--bad-ink)]")}>
                 {analysis.meets_target ? <CheckCircle weight="fill" className="size-4" aria-hidden /> : <WarningCircle weight="fill" className="size-4" aria-hidden />}
-                {analysis.meets_target ? "Meets your target across the whole range" : "Does not meet your target across the whole range"}
+                {analysis.meets_target ? "Meets your target" : "Misses your target"}
               </span>
             )}
             {err && <div className="w-full"><ErrorNote>{err}</ErrorNote></div>}
@@ -719,8 +722,9 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
               <div className="mb-2 flex flex-wrap items-center gap-x-3 gap-y-1">
                 <DataBadge status={chain?.status} />
                 <span className="num text-[12.5px] text-[var(--ink-3)]">{index} {lvl(spot)}, lot {chain?.lot_size ?? "—"}, {ago(chain?.as_of)}</span>
+                {wsApi.slots.length > 1 && <span className="ml-auto inline-flex items-center gap-2 text-[12.5px] text-[var(--ink-2)]"><span className="size-2.5 rounded-full" style={{ background: slot.color }} aria-hidden />Adding to {slot.name}</span>}
               </div>
-              <div className="no-scrollbar -mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1 sm:flex-wrap sm:overflow-visible" role="group" aria-label="Expiry">
+              <div className="no-scrollbar -mx-1 mb-3 flex gap-1.5 overflow-x-auto px-1 pb-1" role="group" aria-label="Expiry">
                 {expiries.slice(0, 8).map((e) => (
                   <Chip key={e} on={e === expiry} onClick={() => setExpiry(e)} className="shrink-0">
                     <span className="num">{fmtDate(e)}</span> <span className={cn("num font-normal", e === expiry ? "opacity-80" : "text-[var(--ink-2)]")}>{daysTo(e).toFixed(0)}d</span>
@@ -728,17 +732,16 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                 ))}
               </div>
               {chainError && <ErrorNote>{chainError}</ErrorNote>}
-              {chain?.notes.map((n, i) => <p key={i} className="t-caption mb-1">{n}</p>)}
-              {wsApi.slots.length > 1 && <p className="mb-2 inline-flex items-center gap-2 rounded-full bg-[var(--sunken)] px-3 py-1 text-[12.5px] font-medium"><span className="size-2.5 rounded-full" style={{ background: slot.color }} aria-hidden />Clicks add to {slot.name}</p>}
-              <p className="t-caption mb-3">Click a <b className="text-[var(--bad-ink)]">bid</b> to sell 1 lot or an <b className="text-[var(--accent)]">ask</b> to buy 1 lot. Click again to add lots (max {maxLots} per strike) or the other side to reduce.</p>
+              {chain && chain.notes.length > 0 && <p className="t-caption mb-1">{chain.notes.join(" ")}</p>}
+              <p className="t-caption mb-3">Click a <b className="text-[var(--bad-ink)]">bid</b> to sell or an <b className="text-[var(--accent)]">ask</b> to buy 1 lot. Click again to add lots (max {maxLots} per strike).</p>
               <div ref={chainBox} className="no-scrollbar relative max-h-[22rem] overflow-auto rounded-[6px] xl:max-h-[560px] border border-[var(--line)]">
                 <table className="w-full text-sm" aria-label={`${index} option chain`}>
                   <thead className="sticky top-0 z-10 bg-[var(--sunken)] shadow-[0_2px_0_var(--line)]">
                     <tr><th colSpan={5} className="bg-[var(--bad-soft)] py-1 text-center text-[11px] font-semibold text-[var(--bad-ink)]">Calls</th><th className="bg-[var(--surface)]" /><th colSpan={5} className="bg-[var(--good-soft)] py-1 text-center text-[11px] font-semibold text-[var(--good-ink)]">Puts</th></tr>
                     <tr className="bg-[var(--sunken)] text-right">
-                      <th className="px-2 py-1 text-[12px] font-semibold text-[var(--ink)]">OI</th><th className="px-2 py-1 text-[12px] font-semibold text-[var(--ink)]">IV</th><th className="px-2 py-1 text-[12px] font-semibold text-[var(--ink)]">LTP</th><th className="px-2 py-1 text-[12px] font-semibold text-[var(--ink)]">Bid</th><th className="px-2 py-1 text-[12px] font-semibold text-[var(--ink)]">Ask</th>
-                      <th className="px-2 py-1 text-center text-[11px] font-semibold text-[var(--ink)]">Strike</th>
-                      <th className="px-2 py-1 text-[12px] font-semibold text-[var(--ink)]">Ask</th><th className="px-2 py-1 text-[12px] font-semibold text-[var(--ink)]">Bid</th><th className="px-2 py-1 text-[12px] font-semibold text-[var(--ink)]">LTP</th><th className="px-2 py-1 text-[12px] font-semibold text-[var(--ink)]">IV</th><th className="px-2 py-1 text-[12px] font-semibold text-[var(--ink)]">OI</th>
+                      {["OI", "IV", "LTP", "Bid", "Ask"].map((h) => <th key={`c${h}`} className="px-2 py-1.5 text-[12px] font-medium text-[var(--ink-2)]">{h}</th>)}
+                      <th className="px-2 py-1.5 text-center text-[12px] font-semibold text-[var(--ink)]">Strike</th>
+                      {["Ask", "Bid", "LTP", "IV", "OI"].map((h) => <th key={`p${h}`} className="px-2 py-1.5 text-[12px] font-medium text-[var(--ink-2)]">{h}</th>)}
                     </tr>
                   </thead>
                   <tbody>

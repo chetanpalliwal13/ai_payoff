@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from "react";
 import { Activity, AlertTriangle, BarChart3, Crosshair, LineChart } from "lucide-react";
 import { api, type HistoryReport } from "../api";
 import { useApp } from "../App";
-import { Button, Card, EmptyState, ErrorNote, FeatureTile, Pill, Segmented, Spinner } from "../components/ui";
+import { ClockCounterClockwise } from "@phosphor-icons/react";
+import { Button, Card, EmptyState, ErrorNote, FeatureTile, PageHeader, Pill, Segmented, Spinner } from "../components/ui";
 import { pct } from "../lib/format";
 
 const P = ["50", "60", "70", "80", "90", "95", "99"];
@@ -55,13 +56,8 @@ export default function History() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-tight">History</h1>
-          <p className="text-[14px] text-[var(--ink-3)]">How far NIFTY has really moved in a week, and what range that suggests.</p>
-        </div>
-        <div className="ml-auto"><Segmented size="sm" value={conv} onChange={setConv} options={[{ value: "expiry", label: "Expiry weeks (Wed→Tue)" }, { value: "calendar", label: "Calendar weeks" }]} /></div>
-      </div>
+      <PageHeader icon={<ClockCounterClockwise weight="fill" />} title="History" hint="How far NIFTY has really moved in a week, and what range that suggests."
+        actions={<Segmented size="sm" value={conv} onChange={setConv} options={[{ value: "expiry", label: "Expiry weeks (Wed→Tue)" }, { value: "calendar", label: "Calendar weeks" }]} />} />
       <Card title="Data" bodyClassName="flex flex-col gap-3 p-5">
         <div className="flex flex-wrap items-center gap-2">
           <Button onClick={fetchIbkr} disabled={busy}>{busy ? <Spinner /> : null} Fetch 10 years from {status?.adapter === "ibkr" ? "IBKR" : "current source"}</Button>

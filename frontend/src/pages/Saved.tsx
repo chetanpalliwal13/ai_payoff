@@ -4,7 +4,8 @@ import { api, type Analysis, type Curve, type SavedRow } from "../api";
 import PayoffChart, { type Series } from "../components/PayoffChart";
 import { StrategyDetail } from "../components/Strategy";
 import { useApp } from "../App";
-import { Button, Card, EmptyState, ErrorNote, FeatureTile, Pill, Segmented } from "../components/ui";
+import { BookmarkSimple } from "@phosphor-icons/react";
+import { Button, Card, EmptyState, ErrorNote, FeatureTile, PageHeader, Pill, Segmented } from "../components/ui";
 import { inr } from "../lib/format";
 
 const COLORS = ["var(--series-1)", "var(--series-2)", "var(--series-3)"]; // max 3 compared: palette stays distinguishable
@@ -119,19 +120,15 @@ export default function Saved() {
 
   return (
     <div className="flex flex-col gap-5">
-      <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-        <div>
-          <h1 className="text-[22px] font-semibold tracking-tight">Saved strategies</h1>
-          <p className="text-[14px] text-[var(--ink-3)]">Tick up to 3 to compare side by side.</p>
-        </div>
-        <div className="ml-auto flex flex-wrap items-center gap-2">
+      <PageHeader icon={<BookmarkSimple weight="fill" />} tone="good" title="Saved strategies" hint="Tick up to 3 to compare side by side."
+        stats={[{ label: "Saved", value: rows.length }, { label: "Ticked", value: `${picked.length} of 3` }]}
+        actions={<>
           <Segmented size="sm" value={filter} onChange={setFilter} options={[
             { value: "all", label: `All ${rows.length}` }, { value: "defined", label: "Defined risk" }, { value: "open", label: "Open risk" },
           ]} />
           <Button kind="primary" disabled={picked.length < 2} onClick={() => document.getElementById("saved-compare")?.scrollIntoView({ behavior: "smooth", block: "start" })}>Compare ({picked.length})</Button>
-        </div>
-      </div>
-      {err && <ErrorNote>{err}</ErrorNote>}
+        </>} />
+      {err &&<ErrorNote>{err}</ErrorNote>}
 
       {empty && (
         <>
