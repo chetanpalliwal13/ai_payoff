@@ -1,5 +1,4 @@
-import { Coins, Crosshair, Hourglass } from "@phosphor-icons/react";
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { api, type Analysis, type Curve, type PricedLeg } from "../api";
 import NumberFlow from "@number-flow/react";
 import { GreekTiles } from "./Live";
@@ -166,16 +165,14 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
 
       {/* readout: what happens if the index ends at the marked level */}
       {hero ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="grid grid-cols-1 gap-px overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--line)] sm:grid-cols-3">
           {([
-            { ic: <Crosshair weight="fill" className="size-4" />, c: "var(--accent)", label: `${u} at expiry`, big: lvl(level), sub: `${pct(fromRef)} from spot ${lvl(reference)}`, bg: "var(--sunken)", valCls: "text-[var(--ink)]" },
-            { ic: <Coins weight="fill" className="size-4" />, c: expAt !== null && expAt < 0 ? "var(--bad)" : "var(--good)", label: "P&L at expiry", big: expAt === null ? "—" : inr(expAt, { sign: true }), sub: curve?.expiry_exact ? "After costs, exact settlement" : "After costs, model (mixed expiries)", bg: expAt !== null && expAt < 0 ? "var(--bad-soft)" : "var(--good-soft)", valCls: tone(expAt), hero: true },
-            { ic: <Hourglass weight="fill" className="size-4" />, c: "hsl(262 70% 58%)", label: `If it happened ${mtmDays ? `in ${mtmDays}d` : "today"}`, big: mtmAt === null ? "—" : inr(mtmAt, { sign: true }), sub: "Est. mark-to-market", bg: "var(--sunken)", valCls: tone(mtmAt) },
-          ] as { ic: ReactNode; c: string; label: string; big: string; sub: string; bg: string; valCls: string; hero?: boolean }[]).map((t) => (
-            <div key={t.label} style={{ background: t.bg }} className="flex flex-col gap-1 rounded-[10px] border border-[var(--line)] px-4 py-3">
-              <span className="flex items-center gap-2 text-[13px] font-semibold text-[var(--ink-2)]">
-                <span style={{ background: `color-mix(in srgb, ${t.c} 16%, transparent)`, color: t.c }} className="grid size-7 place-items-center rounded-lg">{t.ic}</span>{t.label}
-              </span>
+            { label: `${u} at expiry`, big: lvl(level), sub: `${pct(fromRef)} from spot ${lvl(reference)}`, bg: "var(--surface)", valCls: "text-[var(--ink)]" },
+            { label: "P&L at expiry", big: expAt === null ? "—" : inr(expAt, { sign: true }), sub: curve?.expiry_exact ? "After costs, exact settlement" : "After costs, model (mixed expiries)", bg: expAt !== null && expAt < 0 ? "var(--bad-soft)" : "var(--good-soft)", valCls: tone(expAt), hero: true },
+            { label: `If it happened ${mtmDays ? `in ${mtmDays}d` : "today"}`, big: mtmAt === null ? "—" : inr(mtmAt, { sign: true }), sub: "Est. mark-to-market", bg: "var(--surface)", valCls: tone(mtmAt) },
+          ] as { label: string; big: string; sub: string; bg: string; valCls: string; hero?: boolean }[]).map((t) => (
+            <div key={t.label} style={{ background: t.bg }} className="flex min-w-0 flex-col gap-1 px-4 py-3">
+              <span className="text-[13px] font-medium text-[var(--ink-2)]">{t.label}</span>
               <span className={`num font-semibold leading-tight ${t.hero ? "text-[30px]" : "text-[22px]"} ${t.valCls}`}>{t.big}</span>
               <span className="num t-caption">{t.sub}</span>
             </div>

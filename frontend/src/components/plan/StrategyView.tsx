@@ -1,5 +1,5 @@
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { ChartBar, Receipt, SealCheck, ShieldPlus, ArrowLineDown, ArrowLineUp, ChartPieSlice, Gauge, Trophy, TrendDown, Wallet, CheckCircle, ChartLineUp, Coins, Database, ShieldCheck as PhShield, Target, Warning, WarningCircle, Info, ListChecks, Percent, Scales, Skull, TrendUp } from "@phosphor-icons/react";
+import { ChartBar, Receipt, SealCheck, ShieldPlus, Gauge, TrendDown, CheckCircle, ChartLineUp, Coins, Database, ShieldCheck as PhShield, Target, Warning, WarningCircle, Info, ListChecks, Percent, Scales, Skull, TrendUp } from "@phosphor-icons/react";
 import { toneStyle, type Tone } from "./RangeInput";
 import { Copy, Download, Pencil, Save, Star } from "lucide-react";
 import { useApp } from "../../App";
@@ -158,13 +158,10 @@ function RiskBar({ a }: { a: Analysis }) {
   );
 }
 
-function Row({ k, v, tone, icon, c = "accent" }: { k: ReactNode; v: ReactNode; tone?: "good" | "bad"; icon?: ReactNode; c?: Tone }) {
+function Row({ k, v, tone }: { k: ReactNode; v: ReactNode; tone?: "good" | "bad" }) {
   return (
     <div className="flex items-center justify-between gap-4 py-2.5">
-      <dt className="flex shrink-0 items-center gap-2.5 whitespace-nowrap text-[13.5px] font-medium text-[var(--ink-2)]">
-        {icon && <span style={toneStyle(c) as CSSProperties} className="grid size-7 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--t)_14%,transparent)] text-[var(--t)]">{icon}</span>}
-        {k}
-      </dt>
+      <dt className="shrink-0 whitespace-nowrap text-[13.5px] font-medium text-[var(--ink-2)]">{k}</dt>
       <dd className={cn("num text-right text-[14.5px] font-semibold", tone === "good" && good, tone === "bad" && bad)}>{v}</dd>
     </div>
   );
@@ -237,12 +234,12 @@ function RiskReward({ a, capital }: { a: Analysis; capital: number | null | unde
       <h3 className="t-title flex items-center gap-2.5"><span style={toneStyle("good") as CSSProperties} className="grid size-8 place-items-center rounded-lg bg-[color-mix(in_srgb,var(--t)_14%,transparent)] text-[var(--t)]"><Coins weight="fill" className="size-[18px]" /></span>Risk and reward</h3>
       <RiskBar a={a} />
       <dl className="divide-y divide-[var(--line)] border-t border-[var(--line)]">
-        <Row k="Margin (est.)" c="cyan" icon={<Wallet weight="fill" className="size-3.5" />} v={inr(a.margin.estimate)} />
-        {used !== null && <Row k="Share of your capital" c="violet" icon={<ChartPieSlice weight="fill" className="size-3.5" />} v={`${(used * 100).toFixed(0)}%`} />}
-        {low !== undefined && <Row k={`At ${lvl(a.range.low)} (range low)`} c="rose" icon={<ArrowLineDown weight="bold" className="size-3.5" />} v={inr(low, { sign: true })} tone={tn(low)} />}
-        {high !== undefined && <Row k={`At ${lvl(a.range.high)} (range high)`} c="teal" icon={<ArrowLineUp weight="bold" className="size-3.5" />} v={inr(high, { sign: true })} tone={tn(high)} />}
-        <Row k="Best in range" c="good" icon={<Trophy weight="fill" className="size-3.5" />} v={inr(a.max_profit_in_range, { sign: true })} tone={tn(a.max_profit_in_range)} />
-        <Row k="Delta, theta/day" c="warn" icon={<Gauge weight="fill" className="size-3.5" />} v={`${a.greeks.delta_units}, ${inr(a.greeks.theta_per_day)}`} />
+        <Row k="Margin (est.)" v={inr(a.margin.estimate)} />
+        {used !== null && <Row k="Share of your capital" v={`${(used * 100).toFixed(0)}%`} />}
+        {low !== undefined && <Row k={`At ${lvl(a.range.low)} (range low)`} v={inr(low, { sign: true })} tone={tn(low)} />}
+        {high !== undefined && <Row k={`At ${lvl(a.range.high)} (range high)`} v={inr(high, { sign: true })} tone={tn(high)} />}
+        <Row k="Best in range" v={inr(a.max_profit_in_range, { sign: true })} tone={tn(a.max_profit_in_range)} />
+        <Row k="Delta, theta/day" v={`${a.greeks.delta_units}, ${inr(a.greeks.theta_per_day)}`} />
       </dl>
     </section>
   );

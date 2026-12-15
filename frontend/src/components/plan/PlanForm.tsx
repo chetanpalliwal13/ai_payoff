@@ -37,8 +37,8 @@ function Section({ icon, tone, title, aside, summary, done, open, onToggle, next
   return (
     <section style={toneStyle(tone)} className="card mb-4 overflow-hidden">
       <button type="button" onClick={onToggle} aria-expanded={open}
-        className={cn("flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 bg-[color-mix(in_srgb,var(--t)_6%,var(--surface))] px-4 py-3 text-left transition-colors hover:bg-[color-mix(in_srgb,var(--t)_10%,var(--surface))]", open && "border-b border-[var(--line-soft)]")}>
-        <span aria-hidden className="relative inline-flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-[var(--t)] text-white [&_svg]:size-[18px]">
+        className={cn("flex w-full flex-wrap items-center gap-x-3 gap-y-0.5 bg-[var(--surface)] px-4 py-3 text-left transition-colors hover:bg-[var(--surface-2)]", open && "border-b border-[var(--line-soft)]")}>
+        <span aria-hidden className="relative inline-flex size-8 shrink-0 items-center justify-center rounded-[8px] bg-[color-mix(in_srgb,var(--t)_14%,transparent)] text-[var(--t)] [&_svg]:size-[18px]">
           {icon}
           <AnimatePresence>
             {done && (
