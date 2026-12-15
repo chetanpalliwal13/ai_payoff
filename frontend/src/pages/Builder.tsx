@@ -260,7 +260,16 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
   const [lowTab, setLowTab] = useState<"chain" | "ready" | "saved">("chain");
   /** open interest and IV columns are off by default so Bid and Ask read clearly */
   const [showOiIv, setShowOiIv] = useState(false);
-  const nCols = showOiIv ? 5 : 3;
+  /** on phones the chain drops its LTP columns so Calls, Strike and Puts fit without sideways scrolling */
+  const [phone, setPhone] = useState(() => matchMedia("(max-width: 639px)").matches);
+  useEffect(() => {
+    const m = matchMedia("(max-width: 639px)");
+    const f = () => setPhone(m.matches);
+    m.addEventListener("change", f);
+    return () => m.removeEventListener("change", f);
+  }, []);
+  const chainCols = ["OI", "IV", "LTP", "Bid", "Ask"].filter((h) => (showOiIv || (h !== "OI" && h !== "IV")) && !(phone && h === "LTP"));
+  const nCols = chainCols.length;
   const [saveName, setSaveName] = useState("");
   const [saving, setSaving] = useState(false);
   /** each index has its own workspace, so switching keeps every strategy and brings the other index's back */
@@ -450,11 +459,11 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
     const sold = !!pos && pos.lots < 0, bought = !!pos && pos.lots > 0;
     const bidBtn = (
       <button disabled={!quote?.bid && !quote?.ltp} onClick={() => add(k, r, -1)} {...hoverProps(k, r, -1, quote?.bid)} title="Sell at bid" aria-label={`Sell 1 lot ${k} ${r === "C" ? "call" : "put"} at bid ${quote?.bid ?? "n/a"}${sold ? ", currently sold" : ""}`}
-        className={cn("num w-full rounded px-1.5 py-1 text-right text-[12px] font-medium transition-colors max-sm:py-2.5 hover:bg-[var(--bad-fill)] disabled:opacity-40", sold && `${SELL_CLS} font-semibold`)}><Px value={quote?.bid} /></button>
+        className={cn("num w-full rounded px-1.5 max-sm:px-0.5 py-1 text-right text-[12px] font-medium transition-colors max-sm:py-2.5 hover:bg-[var(--bad-fill)] disabled:opacity-40", sold && `${SELL_CLS} font-semibold`)}><Px value={quote?.bid} /></button>
     );
     const askBtn = (
       <button disabled={!quote?.ask && !quote?.ltp} onClick={() => add(k, r, 1)} {...hoverProps(k, r, 1, quote?.ask)} title="Buy at ask" aria-label={`Buy 1 lot ${k} ${r === "C" ? "call" : "put"} at ask ${quote?.ask ?? "n/a"}${bought ? ", currently bought" : ""}`}
-        className={cn("num w-full rounded px-1.5 py-1 text-right text-[12px] font-medium transition-colors max-sm:py-2.5 hover:bg-[var(--accent-soft)] disabled:opacity-40", bought && `${BUY_CLS} font-semibold`)}><Px value={quote?.ask} /></button>
+        className={cn("num w-full rounded px-1.5 max-sm:px-0.5 py-1 text-right text-[12px] font-medium transition-colors max-sm:py-2.5 hover:bg-[var(--accent-soft)] disabled:opacity-40", bought && `${BUY_CLS} font-semibold`)}><Px value={quote?.ask} /></button>
     );
     const bg = itm ? "bg-[var(--itm-fill)]" : "";
     const oiPct = quote?.open_interest ? Math.min(100, (quote.open_interest / maxOI[r]) * 100) : 0;
@@ -463,11 +472,11 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
       <td key="oi" className={`num px-2 py-1 text-right text-[12px] text-[var(--ink-2)] ${bg}`} style={oiBar}>{fmtOI(quote?.open_interest ?? null)}</td>,
       <td key="iv" className={`num px-2 py-1 text-right text-[12px] text-[var(--ink-2)] ${bg}`}>{quote?.iv ? (quote.iv * 100).toFixed(1) : "—"}</td>,
       <td key="ltp" className={`num px-2 py-1 text-right text-[12px] font-semibold ${bg}`}><Px value={quote?.ltp} /></td>,
-      <td key="bid" className={`px-0.5 ${bg}`}>{bidBtn}</td>,
-      <td key="ask" className={`px-0.5 ${bg}`}>{askBtn}</td>,
+      <td key="bid" className={`px-0.5 max-sm:px-0 ${bg}`}>{bidBtn}</td>,
+      <td key="ask" className={`px-0.5 max-sm:px-0 ${bg}`}>{askBtn}</td>,
     ];
     const tag = pos ? <span className={cn("rounded px-1 text-[12px] font-semibold", pos.lots > 0 ? BUY_CLS : SELL_CLS)}>{pos.lots > 0 ? "B" : "S"}{Math.abs(pos.lots)}</span> : null;
-    const shown = showOiIv ? cols : cols.slice(2);
+    const shown = cols.filter((c) => (showOiIv || (c.key !== "oi" && c.key !== "iv")) && !(phone && c.key === "ltp"));
     return { cells: r === "C" ? shown : [...shown].reverse(), tag };
   };
 
@@ -708,13 +717,13 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
           </div>)}
 
         <div className="border-t border-[var(--line)] px-4 pt-3">
-          <div role="tablist" aria-label="Strategy tools" className="flex gap-1 border-b border-[var(--line)]">
+          <div role="tablist" aria-label="Strategy tools" className="no-scrollbar flex gap-1 overflow-x-auto border-b border-[var(--line)]">
             {lowTabs.map((t) => {
               const on = lowTab === t.id;
               return (
                 <button key={t.id} type="button" role="tab" aria-selected={on} onClick={() => setLowTab(t.id)}
-                  className={cn(t.id === "saved" && "ml-auto", "relative -mb-px h-10 rounded-t-[8px] px-4 text-[13.5px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)] after:absolute after:inset-x-3 after:bottom-0 after:h-[2.5px] after:rounded-full after:transition-colors", on ? "font-semibold text-[var(--ink)] after:bg-[var(--accent)]" : "font-medium text-[var(--ink-2)] after:bg-transparent hover:bg-[var(--hover)] hover:text-[var(--ink)]")}>
-                  <span className="inline-flex items-center gap-2"><span aria-hidden className={cn("inline-flex [&_svg]:size-4", on ? "text-[var(--accent)]" : "text-[var(--ink-3)]")}>{t.icon}</span>{t.label}</span>
+                  className={cn(t.id === "saved" && "ml-auto", "relative -mb-px h-10 shrink-0 whitespace-nowrap rounded-t-[8px] px-4 max-sm:px-3 text-[13.5px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)] after:absolute after:inset-x-3 after:bottom-0 after:h-[2.5px] after:rounded-full after:transition-colors", on ? "font-semibold text-[var(--ink)] after:bg-[var(--accent)]" : "font-medium text-[var(--ink-2)] after:bg-transparent hover:bg-[var(--hover)] hover:text-[var(--ink)]")}>
+                  <span className="inline-flex items-center gap-2"><span aria-hidden className={cn("inline-flex max-sm:hidden [&_svg]:size-4", on ? "text-[var(--accent)]" : "text-[var(--ink-3)]")}>{t.icon}</span>{t.label}</span>
                 </button>
               );
             })}
@@ -743,13 +752,13 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
               {chain && chain.notes.length > 0 && <p className="t-caption mb-1">{chain.notes.join(" ")}</p>}
               <p className="t-caption mb-3">Click a <b className="text-[var(--bad-ink)]">bid</b> to sell or an <b className="text-[var(--accent)]">ask</b> to buy 1 lot. Click again to add lots (max {maxLots} per strike).</p>
               <div ref={chainBox} className="no-scrollbar relative max-h-[22rem] overflow-auto rounded-[6px] xl:max-h-[560px] border border-[var(--line)]">
-                <table className="w-full text-sm" aria-label={`${index} option chain`}>
+                <table className="w-full text-sm max-sm:text-[13px]" aria-label={`${index} option chain`}>
                   <thead className="sticky top-0 z-10 bg-[var(--sunken)] shadow-[0_2px_0_var(--line)]">
                     <tr><th colSpan={nCols} className="bg-[var(--bad-soft)] py-1 text-center text-[12px] font-semibold text-[var(--bad-ink)]">Calls</th><th className="bg-[var(--surface)]" /><th colSpan={nCols} className="bg-[var(--good-soft)] py-1 text-center text-[12px] font-semibold text-[var(--good-ink)]">Puts</th></tr>
                     <tr className="bg-[var(--sunken)] text-right">
-                      {(showOiIv ? ["OI", "IV", "LTP", "Bid", "Ask"] : ["LTP", "Bid", "Ask"]).map((h) => <th key={`c${h}`} className="px-2 py-1.5 text-[12px] font-medium text-[var(--ink-2)]">{h}</th>)}
-                      <th className="px-2 py-1.5 text-center text-[12px] font-semibold text-[var(--ink)]">Strike</th>
-                      {(showOiIv ? ["Ask", "Bid", "LTP", "IV", "OI"] : ["Ask", "Bid", "LTP"]).map((h) => <th key={`p${h}`} className="px-2 py-1.5 text-[12px] font-medium text-[var(--ink-2)]">{h}</th>)}
+                      {chainCols.map((h) => <th key={`c${h}`} className="px-2 max-sm:px-1 py-1.5 text-[12px] font-medium text-[var(--ink-2)]">{h}</th>)}
+                      <th className="px-2 max-sm:px-1 py-1.5 text-center text-[12px] font-semibold text-[var(--ink)]">Strike</th>
+                      {[...chainCols].reverse().map((h) => <th key={`p${h}`} className="px-2 max-sm:px-1 py-1.5 text-[12px] font-medium text-[var(--ink-2)]">{h}</th>)}
                     </tr>
                   </thead>
                   <tbody>
@@ -761,7 +770,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                         <Fragment key={k}>
                         <tr data-atm={k === atmStrike ? "" : undefined} className={cn("border-t border-[var(--line-soft)] transition-colors hover:bg-[var(--surface-2)] [&:hover_td.strike]:font-bold", k === atmStrike && "border-t-2 border-t-[var(--atm-line)] bg-[color-mix(in_srgb,var(--accent-soft)_55%,transparent)]")}>
                           {c.cells}
-                          <td className={cn("strike num px-2 py-1 text-center text-[12px] font-semibold whitespace-nowrap border-x border-[var(--line)]", k === atmStrike ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--surface)]")}><span className="inline-flex items-center justify-center gap-1.5">{c.tag}{k}{p.tag}</span></td>
+                          <td className={cn("strike num px-2 max-sm:px-1 py-1 text-center text-[12px] font-semibold whitespace-nowrap border-x border-[var(--line)]", k === atmStrike ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--surface)]")}><span className="inline-flex items-center justify-center gap-1.5">{c.tag}{k}{p.tag}</span></td>
                           {p.cells}
                         </tr>
                         {spot !== null && k <= spot && strikes[i + 1] > spot && (
@@ -769,7 +778,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                             <span className="absolute inset-x-0 top-0 h-px bg-[var(--accent)] opacity-60" />
                             <span className="num absolute left-1/2 top-0 z-[5] flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 whitespace-nowrap rounded bg-[var(--accent)] px-2 py-0.5 text-[12px] font-semibold text-white">
                               {index} <Level value={spot} />
-                              {(() => { const c = quotes.find((x) => x.code === index)?.change_pct; return c === null || c === undefined ? null : <span className="opacity-90">{c >= 0 ? "+" : "−"}{Math.abs(c).toFixed(2)}%</span>; })()}
+                              {(() => { const c = quotes.find((x) => x.code === index)?.change_pct; return c === null || c === undefined ? null : <span className="opacity-90 max-sm:hidden">{c >= 0 ? "+" : "−"}{Math.abs(c).toFixed(2)}%</span>; })()}
                             </span>
                           </td></tr>
                         )}
