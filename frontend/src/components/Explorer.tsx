@@ -153,8 +153,8 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
   const expAt = curve ? interp(curve.x, curve.expiry, level) : null;
   const mtmAt = curve?.mtm ? interp(curve.x, curve.mtm, level) : null;
 
-  const tile = "flex flex-col gap-0.5 rounded-[6px] border border-[var(--line)] px-3 py-2";
-  const pnlTile = `flex flex-col gap-0.5 rounded-[6px] border px-3 py-2 ${expAt === null ? "border-[var(--line)]" : expAt < 0 ? "border-[var(--bad)]/30 bg-[var(--bad-fill)]" : "border-[var(--good)]/30 bg-[var(--good-fill)]"}`;
+  const tile = "flex min-w-0 flex-col gap-0.5 bg-[var(--surface)] px-3.5 py-2.5";
+  const pnlTile = `flex min-w-0 flex-col gap-0.5 px-3.5 py-2.5 ${expAt === null ? "bg-[var(--surface)]" : expAt < 0 ? "bg-[var(--bad-fill)]" : "bg-[var(--good-fill)]"}`;
   const cap = "t-label";
   const tone = (v: number | null) => (v !== null && v < 0 ? "text-[var(--bad-ink)]" : "text-[var(--good-ink)]");
   const [more, setMore] = useState(false);
@@ -182,7 +182,7 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
           ))}
         </div>
       ) : (
-      <div className={`grid gap-2 grid-cols-1 sm:grid-cols-3`}>
+      <div className="grid grid-cols-1 gap-px overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--line)] sm:grid-cols-3">
         <div className={tile}>
           <span className={cap}>{u} at expiry</span>
           <span className="num t-title">{lvl(level)}</span>

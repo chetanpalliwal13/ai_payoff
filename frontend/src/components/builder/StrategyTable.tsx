@@ -135,11 +135,8 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
   // one strategy only: a quiet way in, no table
   if (slots.length === 1) {
     return (
-      <section className="card flex flex-wrap items-center gap-2 px-4 py-3" aria-label="Compare strategies">
-        <div className="mr-auto min-w-0">
-          <h2 className="text-[16px] font-semibold">Compare strategies</h2>
-          <p className="text-[12.5px] text-[var(--ink-3)]">Copy this one to try a variant, or open one you saved. Each appears here with its numbers.</p>
-        </div>
+      <section className="card flex flex-wrap items-center gap-2 px-4 py-2.5" aria-label="Compare strategies">
+        <h2 className="mr-auto text-[15px] font-semibold" title="Copy this one to try a variant, or open one you saved">Compare strategies</h2>
         <button type="button" onClick={() => wsApi.duplicate(active.id)} disabled={!active.legs.length} className={TOOL_BTN_ACCENT} title={active.legs.length ? "Copy this strategy, then change the copy and compare" : "Add legs first"}><Copy className="size-4" aria-hidden />Duplicate to compare</button>
         <button type="button" onClick={() => wsApi.add()} className={TOOL_BTN}><Plus className="size-4" aria-hidden />New strategy</button>
         <SavedPicker index={index} disabled={false} onOpen={(over) => wsApi.add(over)} />
