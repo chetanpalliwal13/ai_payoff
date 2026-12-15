@@ -180,6 +180,9 @@
 
 .fade-in { animation: fadeIn .35s ease-out both; }
 @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+/* page scrollbar hidden: scrolling still works, and the layout no longer jumps when it appears */
+html { scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
 .no-scrollbar { scrollbar-width: none; }
 .no-scrollbar::-webkit-scrollbar { display: none; }
 /* Slim scrollbar for panels that scroll inside a card, so the arrows and a fat track do not frame the content. */
