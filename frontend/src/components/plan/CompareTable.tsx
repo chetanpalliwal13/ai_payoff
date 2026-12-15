@@ -75,12 +75,12 @@ export default function CompareTable({ rows, selected, bestRank, onSelect, flat 
                 onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); onSelect(r.rank); } }}
                 aria-selected={on}
                 className="cursor-pointer">
-                <td>
+                <td className="min-w-[15rem]">
                   <div className="flex items-center gap-3">
                     <span className={`num grid size-7 shrink-0 place-items-center rounded-lg text-xs font-bold ${r.rank === bestRank ? "bg-[var(--good-soft)] text-[var(--good-ink)]" : "bg-[var(--accent-soft)] text-[var(--accent)]"}`}>{r.rank === bestRank ? <Trophy weight="fill" className="size-3.5" /> : r.rank}</span>
                     <div className="min-w-0">
-                      <div className="t-body font-medium">{a.name}{r.rank === bestRank && <span className="t-caption ml-2 font-medium !text-[var(--good-ink)]">Best on risk</span>}</div>
-                      <div className="t-caption">{r.title}</div>
+                      <div className="t-body font-medium">{a.name}</div>
+                      <div className="t-caption">{r.rank === bestRank && <span className="font-medium !text-[var(--good-ink)]">Best on risk, </span>}{r.title}</div>
                     </div>
                   </div>
                 </td>
