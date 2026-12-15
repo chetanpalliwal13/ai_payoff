@@ -25,7 +25,7 @@ export default function ViewBar({ req, index, lotSize, busy, canRun, onEdit, onR
   return (
     <div className="card flex flex-wrap items-center gap-3 px-4 py-3">
       <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-        <Chip tone={look.tone} icon={<span className="text-[9px] font-bold">{look.mark.slice(0, 2)}</span>}>{index}</Chip>
+        <Chip tone={look.tone} icon={<span className="text-[12px] font-bold">{look.mark.slice(0, 2)}</span>}>{index}</Chip>
         <Chip tone="rose" icon={<ArrowsHorizontal weight="bold" className={ic} />}>{pct(req.down_pct)} to {pct(req.up_pct)}</Chip>
         {expiries && expiries.length > 0 && <Chip tone="cyan" icon={<CalendarCheck weight="fill" className={ic} />}>{expiries.length} expir{expiries.length > 1 ? "ies" : "y"}</Chip>}
         <Chip tone="good" icon={<Coins weight="fill" className={ic} />}>Min profit {inr(req.target_profit)}</Chip>

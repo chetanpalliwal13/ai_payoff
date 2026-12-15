@@ -27,7 +27,7 @@ function Th({ k, children, right, cur, dir, onSort }: { k?: SortKey; children: s
       className={`!border-b-2 !border-[var(--line)] !bg-[linear-gradient(180deg,var(--sunken),color-mix(in_srgb,var(--sunken)_55%,var(--surface)))] !py-3.5 !text-[13.5px] !font-semibold !tracking-[0.01em] !text-[var(--ink)] first:rounded-tl-[9px] last:rounded-tr-[9px] ${right ? "text-right" : ""}`}>
       {k ? (
         <button onClick={() => onSort(k)} className={`inline-flex items-center gap-1.5 rounded-md transition-colors hover:text-[var(--ink)] ${k === cur ? "text-[var(--ink)]" : ""}`}>
-          {body}<span aria-hidden className={`text-[10px] ${k === cur ? "text-[var(--accent)]" : "text-[var(--ink-3)] opacity-60"}`}>{k === cur ? (dir === 1 ? "▲" : "▼") : "⇅"}</span>
+          {body}<span aria-hidden className={`text-[12px] ${k === cur ? "text-[var(--accent)]" : "text-[var(--ink-3)] opacity-60"}`}>{k === cur ? (dir === 1 ? "▲" : "▼") : "⇅"}</span>
         </button>
       ) : body}
     </th>

@@ -1,4 +1,4 @@
-import { CaretDown, CheckCircle, Copy, PencilSimple, Plus, SquaresFour, Stack, Table, WarningCircle } from "@phosphor-icons/react";
+import { CaretDown, ChartLineUp, CheckCircle, Copy, PencilSimple, Plus, SquaresFour, Stack, Table, WarningCircle } from "@phosphor-icons/react";
 import { useMemo, useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/lib/utils";
@@ -101,8 +101,8 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
   const sg = (n: number, d: number) => `${n > 0 ? "+" : n < 0 ? "−" : ""}${Math.abs(n).toFixed(d)}`;
   /** the measures shown as columns of the table, in order */
   const rows: { key: string; label: string; cell: (a: Analysis, s: StrategySlot | null) => ReactNode }[] = [
-    { key: "profit", label: "Max profit", cell: (a, s) => <span className="inline-flex items-start gap-1.5 text-[15px] font-semibold text-[var(--good-ink)]">{profitText(a)}{s && mark(win.profit === s.id)}</span> },
-    { key: "loss", label: "Max loss", cell: (a, s) => <span className="inline-flex items-start gap-1.5 text-[15px] font-semibold text-[var(--bad-ink)]">{lossText(a)}{s && mark(win.loss === s.id)}</span> },
+    { key: "profit", label: "Max profit", cell: (a, s) => <span className="num inline-flex items-start gap-1.5 whitespace-nowrap text-[15px] font-semibold text-[var(--good-ink)]">{profitText(a)}{s && mark(win.profit === s.id)}</span> },
+    { key: "loss", label: "Max loss", cell: (a, s) => <span className="num inline-flex items-start gap-1.5 whitespace-nowrap text-[15px] font-semibold text-[var(--bad-ink)]">{lossText(a)}{s && mark(win.loss === s.id)}</span> },
     { key: "rr", label: "Risk / reward", cell: (a) => {
       const mp = a.max_profit_unlimited ? null : a.max_profit, ml = a.max_loss_unlimited || a.max_loss === null ? null : Math.abs(a.max_loss);
       return <span className="font-medium">{mp !== null && ml !== null && ml > 0 ? (Math.abs(mp) / ml).toFixed(2) : "—"}</span>;
@@ -136,7 +136,7 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
   if (slots.length === 1) {
     return (
       <section className="card flex flex-wrap items-center gap-2 px-4 py-2.5" aria-label="Compare strategies">
-        <h2 className="mr-auto text-[15px] font-semibold" title="Copy this one to try a variant, or open one you saved">Compare strategies</h2>
+        <h2 className="mr-auto flex items-center gap-2.5 text-[15px] font-semibold" title="Copy this one to try a variant, or open one you saved"><span aria-hidden className="grid size-8 place-items-center rounded-[9px] bg-[var(--accent-soft)] text-[var(--accent)]"><Stack weight="fill" className="size-[18px]" /></span>Compare strategies</h2>
         <button type="button" onClick={() => wsApi.duplicate(active.id)} disabled={!active.legs.length} className={TOOL_BTN_ACCENT} title={active.legs.length ? "Copy this strategy, then change the copy and compare" : "Add legs first"}><Copy className="size-4" aria-hidden />Duplicate to compare</button>
         <button type="button" onClick={() => wsApi.add()} className={TOOL_BTN}><Plus className="size-4" aria-hidden />New strategy</button>
         <SavedPicker index={index} disabled={false} onOpen={(over) => wsApi.add(over)} />
@@ -148,7 +148,7 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
     <section className="card overflow-hidden p-0" aria-label="Strategies in this workspace">
       <div className="flex flex-wrap items-center gap-2 px-4 pb-3 pt-3.5">
         <div className="mr-auto min-w-0">
-          <h2 className="flex items-center gap-2 text-[16px] font-semibold">Compare strategies <span className="num font-normal text-[var(--ink-3)]">{slots.length} of {MAX_SLOTS}</span>{busy && <span className="inline-flex items-center gap-1.5 text-[12.5px] font-normal text-[var(--ink-3)]"><Spinner /> Updating</span>}</h2>
+          <h2 className="flex items-center gap-2.5 text-[16px] font-semibold"><span aria-hidden className="grid size-9 place-items-center rounded-[10px] bg-[var(--accent-soft)] text-[var(--accent)]"><Stack weight="fill" className="size-5" /></span>Compare strategies <span className="num font-normal text-[var(--ink-3)]">{slots.length} of {MAX_SLOTS}</span>{busy && <span className="inline-flex items-center gap-1.5 text-[12.5px] font-normal text-[var(--ink-3)]"><Spinner /> Updating</span>}</h2>
           <p className="text-[12.5px] text-[var(--ink-3)]">Click a name to edit that strategy. Tick Compare to draw it on the chart below.</p>
         </div>
         <div role="radiogroup" aria-label="Compare view" className="inline-flex h-9 items-center rounded-[8px] bg-[var(--sunken)] p-0.5">
@@ -223,8 +223,8 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
 
                 {a ? (
                   <dl className="grid grid-cols-2 gap-x-3 gap-y-2.5">
-                    <div><dt className="text-[12.5px] text-[var(--ink-3)]">Max profit</dt><dd className="num inline-flex items-start gap-1 text-[16px] font-semibold text-[var(--good-ink)]">{profitText(a)}{mark(win.profit === s.id)}</dd></div>
-                    <div><dt className="text-[12.5px] text-[var(--ink-3)]">Max loss</dt><dd className="num inline-flex items-start gap-1 text-[16px] font-semibold text-[var(--bad-ink)]">{lossText(a)}{mark(win.loss === s.id)}</dd></div>
+                    <div><dt className="text-[12.5px] text-[var(--ink-3)]">Max profit</dt><dd className="num inline-flex items-start gap-1 whitespace-nowrap text-[16px] font-semibold text-[var(--good-ink)]">{profitText(a)}{mark(win.profit === s.id)}</dd></div>
+                    <div><dt className="text-[12.5px] text-[var(--ink-3)]">Max loss</dt><dd className="num inline-flex items-start gap-1 whitespace-nowrap text-[16px] font-semibold text-[var(--bad-ink)]">{lossText(a)}{mark(win.loss === s.id)}</dd></div>
                     <div><dt className="text-[12.5px] text-[var(--ink-3)]">Breakevens</dt><dd className="num text-[14px] font-medium">{a.breakevens.length ? <span className="flex flex-col gap-0.5">{a.breakevens.map((b, i) => <span key={i}>{lvl(b.level)}</span>)}</span> : <span className="font-normal text-[var(--ink-3)]">none in range</span>}</dd></div>
                     <div><dt className="text-[12.5px] text-[var(--ink-3)]">Margin (est.)</dt><dd className="num inline-flex items-start gap-1 text-[14px] font-medium">{inr(a.margin.estimate)}{mark(win.margin === s.id)}</dd></div>
                     <div className="col-span-2 flex flex-wrap items-center gap-1.5 border-t border-[var(--line-soft)] pt-2.5 text-[12.5px]">
@@ -352,7 +352,7 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
       {ready.length >= 2 && spot !== null && (
         <div className="border-t border-[var(--line-soft)] px-4 pb-3 pt-3">
           <div className="mb-1 flex flex-wrap items-center gap-2">
-            <h3 className="text-[13.5px] font-semibold">Payoff of the ticked strategies at expiry</h3>
+            <h3 className="flex items-center gap-2.5 text-[15px] font-semibold"><span aria-hidden className="grid size-8 place-items-center rounded-[9px] bg-[var(--accent-soft)] text-[var(--accent)]"><ChartLineUp weight="fill" className="size-[18px]" /></span>Payoff of the ticked strategies at expiry</h3>
             <div className="ml-auto flex gap-1" role="group" aria-label="Zoom">
               {ZOOMS.map((z) => (
                 <button key={z} type="button" aria-pressed={zoom === z} onClick={() => setZoom(z)}

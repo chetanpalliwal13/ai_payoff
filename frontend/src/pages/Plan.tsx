@@ -142,7 +142,7 @@ export default function Plan() {
       {err && <ErrorNote>{err}</ErrorNote>}
       <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_360px]">
         <Reveal i={1}><div className="min-w-0">{renderForm(true)}</div></Reveal>
-        <Reveal i={2} className="lg:sticky lg:top-[132px]"><PlanSidePanel index={planIndex} spot={spot} feed={status?.status} expiries={expiries} examples={examples}
+        <Reveal i={2} className="lg:sticky lg:top-[calc(var(--header-h,56px)+16px)]"><PlanSidePanel index={planIndex} spot={spot} feed={status?.status} expiries={expiries} examples={examples}
           down={req.down_pct} up={req.up_pct} onExample={applyExample}
           req={req} expiriesChosen={chosen && chosen.length ? chosen : expiries.slice(0, req.auto_expiries)} onRun={run} busy={busy} canRun={!!spot} /></Reveal>
       </div>

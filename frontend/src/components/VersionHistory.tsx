@@ -16,7 +16,7 @@ export interface VersionDetail {
   params: string;
 }
 
-const badge = "inline-flex h-5 min-w-[40px] items-center justify-center rounded-[4px] px-1.5 text-[11px] font-bold";
+const badge = "inline-flex h-5 min-w-[40px] items-center justify-center rounded-[4px] px-1.5 text-[12px] font-bold";
 const chipCls = "inline-flex items-center gap-1 rounded-[6px] border border-[var(--line)] bg-[var(--surface)] px-2 py-1 text-[12.5px] font-medium";
 const SHOW_FIRST = 6;
 
@@ -77,7 +77,7 @@ export default function VersionHistory<S>({ items, currentId, onRestore, onClear
   const bestItem = items.find((v) => v.id === bestId);
 
   const pin = (v: Version<S>, active: boolean) => {
-    const base = "relative z-[1] mt-3.5 grid size-6 place-items-center rounded-full border-2 text-[11px] font-bold";
+    const base = "relative z-[1] mt-3.5 grid size-6 place-items-center rounded-full border-2 text-[12px] font-bold";
     if (active) return <span className={cn(base, "border-[var(--accent)] bg-[var(--accent)]")}><span className="size-1.5 rounded-full bg-white" /></span>;
     if (v.id === bestId) return <span className={cn(base, "border-[var(--good)] bg-[var(--surface)] text-[var(--good-ink)]")}><Star className="size-3 fill-current" aria-hidden /></span>;
     if (v.original) return <span className={cn(base, "border-[var(--ink-3)] bg-[var(--surface)] text-[var(--ink-3)]")}>O</span>;

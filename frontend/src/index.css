@@ -127,10 +127,13 @@
     background: var(--page);
     color: var(--ink);
     font-family: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    font-feature-settings: "cv11", "ss03", "tnum" 1;
+    font-feature-settings: "cv11", "ss03";  /* tabular digits only where .num or a table asks for them, so prose keeps natural spacing */
     font-size: 13.5px; line-height: 1.5;
     -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
   }
+  h1, h2, h3, h4 { text-wrap: balance; }
+  p { text-wrap: pretty; }
   * { border-color: var(--line); }
   input, select, textarea {
     background: transparent; color: var(--ink); border: 1px solid var(--line); border-radius: 6px;
@@ -145,10 +148,10 @@
 
 /* Type scale (use these instead of ad-hoc text-[..px]). Research: hero number ~3-4x supporting figures;
    secondary text muted; weights 400/500/600 only; tight tracking on big numerals. */
-.t-caption { font-size: 12.5px; line-height: 17px; color: var(--ink-2); }
-.t-small   { font-size: 12.5px; line-height: 17px; }
-.t-body    { font-size: 13.5px; line-height: 19px; }
-.t-label   { font-size: 12px; line-height: 16px; font-weight: 500; color: var(--ink-2); }
+.t-caption { font-size: 13px; line-height: 18px; color: var(--ink-2); }
+.t-small   { font-size: 13px; line-height: 18px; }
+.t-body    { font-size: 14px; line-height: 20px; }
+.t-label   { font-size: 12.5px; line-height: 17px; font-weight: 500; color: var(--ink-2); }
 .t-title   { font-size: 15px; line-height: 20px; font-weight: 600; letter-spacing: -0.01em; }
 .font-display, .t-hero, .t-heading { font-family: "Bricolage Grotesque Variable", "Inter Variable", system-ui, sans-serif; }
 .t-heading { font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.02em; }

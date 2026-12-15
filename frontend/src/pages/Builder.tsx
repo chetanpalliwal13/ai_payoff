@@ -22,7 +22,7 @@ import { cn } from "@/lib/utils";
 import { Change, Level, Px } from "../components/Live";
 import { fadeSwap, spring } from "../lib/motion";
 import { indexLook } from "../components/plan/IndexPicker";
-import { ArrowCounterClockwise, ArrowsClockwise, CaretUp, CheckCircle, FloppyDisk, Plus, Eye, EyeSlash, PencilSimple, SlidersHorizontal, WarningCircle } from "@phosphor-icons/react";
+import { ArrowCounterClockwise, ArrowsClockwise, CaretUp, ChartLineUp, ChatText, CheckCircle, ClockCounterClockwise, FloppyDisk, Lightbulb, ListBullets, Plus, Eye, EyeSlash, PencilSimple, SlidersHorizontal, Stack, WarningCircle } from "@phosphor-icons/react";
 import { PRIMARY_BTN, TOOL_BTN } from "../components/builder/buttons";
 import Hint from "../components/builder/Tip";
 import { Skeleton } from "../components/shadcn/skeleton";
@@ -466,7 +466,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
       <td key="bid" className={`px-0.5 ${bg}`}>{bidBtn}</td>,
       <td key="ask" className={`px-0.5 ${bg}`}>{askBtn}</td>,
     ];
-    const tag = pos ? <span className={cn("rounded px-1 text-[11px] font-semibold", pos.lots > 0 ? BUY_CLS : SELL_CLS)}>{pos.lots > 0 ? "B" : "S"}{Math.abs(pos.lots)}</span> : null;
+    const tag = pos ? <span className={cn("rounded px-1 text-[12px] font-semibold", pos.lots > 0 ? BUY_CLS : SELL_CLS)}>{pos.lots > 0 ? "B" : "S"}{Math.abs(pos.lots)}</span> : null;
     const shown = showOiIv ? cols : cols.slice(2);
     return { cells: r === "C" ? shown : [...shown].reverse(), tag };
   };
@@ -505,8 +505,8 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
     setLegs((ls) => ls.map((l) => ({ ...l, strike: l.strike + d * step, price: null })));
   };
   const useLivePrices = () => { ver.setNote("Back to live prices"); setLegs((ls) => ls.map((l) => ({ ...l, price: null }))); setAdjOpen(false); };
-  const lowTabs: { id: "chain" | "ready" | "saved"; label: string }[] = [
-    { id: "chain", label: "Option chain" }, { id: "ready", label: "Ready-made ideas" }, { id: "saved", label: `Edit history (${ver.items.length})` },
+  const lowTabs: { id: "chain" | "ready" | "saved"; label: string; icon: ReactNode }[] = [
+    { id: "chain", label: "Option chain", icon: <ListBullets weight="bold" /> }, { id: "ready", label: "Ready-made ideas", icon: <Lightbulb weight="bold" /> }, { id: "saved", label: `Edit history (${ver.items.length})`, icon: <ClockCounterClockwise weight="bold" /> },
   ];
   const statItems = (a: Analysis) => {
     const mp = a.max_profit_unlimited ? null : a.max_profit, ml = a.max_loss_unlimited || a.max_loss === null ? null : Math.abs(a.max_loss);
@@ -548,8 +548,8 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                 className="h-8 w-56 rounded-[8px] border border-[var(--accent)] bg-[var(--surface)] px-2.5 text-[14px] font-semibold focus:outline-none" />
             ) : (
               <button type="button" onClick={() => { setNameDraft(slot.name); setRenaming(true); }} className="group inline-flex min-w-0 max-w-full items-center gap-1.5 rounded-[8px] py-1 pr-2 text-left hover:bg-[var(--hover)]" title="Rename this strategy">
-                <span className="h-[3px] w-4 shrink-0 rounded" style={{ background: slot.color }} aria-hidden />
-                <h2 className="truncate text-[15px] font-semibold">{slot.name}</h2>
+                <span className="grid size-8 shrink-0 place-items-center rounded-[9px]" style={{ background: `color-mix(in srgb, ${slot.color} 16%, transparent)`, color: slot.color }} aria-hidden><Stack weight="fill" className="size-[18px]" /></span>
+                <h2 className="truncate text-[16px] font-semibold">{slot.name}</h2>
                 <PencilSimple className="size-4 shrink-0 text-[var(--ink-3)] group-hover:text-[var(--ink)]" aria-hidden />
               </button>
             )}
@@ -714,7 +714,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
               return (
                 <button key={t.id} type="button" role="tab" aria-selected={on} onClick={() => setLowTab(t.id)}
                   className={cn(t.id === "saved" && "ml-auto", "relative -mb-px h-10 rounded-t-[8px] px-4 text-[13.5px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)] after:absolute after:inset-x-3 after:bottom-0 after:h-[2.5px] after:rounded-full after:transition-colors", on ? "font-semibold text-[var(--ink)] after:bg-[var(--accent)]" : "font-medium text-[var(--ink-2)] after:bg-transparent hover:bg-[var(--hover)] hover:text-[var(--ink)]")}>
-                  {t.label}
+                  <span className="inline-flex items-center gap-2"><span aria-hidden className={cn("inline-flex [&_svg]:size-4", on ? "text-[var(--accent)]" : "text-[var(--ink-3)]")}>{t.icon}</span>{t.label}</span>
                 </button>
               );
             })}
@@ -745,7 +745,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
               <div ref={chainBox} className="no-scrollbar relative max-h-[22rem] overflow-auto rounded-[6px] xl:max-h-[560px] border border-[var(--line)]">
                 <table className="w-full text-sm" aria-label={`${index} option chain`}>
                   <thead className="sticky top-0 z-10 bg-[var(--sunken)] shadow-[0_2px_0_var(--line)]">
-                    <tr><th colSpan={nCols} className="bg-[var(--bad-soft)] py-1 text-center text-[11px] font-semibold text-[var(--bad-ink)]">Calls</th><th className="bg-[var(--surface)]" /><th colSpan={nCols} className="bg-[var(--good-soft)] py-1 text-center text-[11px] font-semibold text-[var(--good-ink)]">Puts</th></tr>
+                    <tr><th colSpan={nCols} className="bg-[var(--bad-soft)] py-1 text-center text-[12px] font-semibold text-[var(--bad-ink)]">Calls</th><th className="bg-[var(--surface)]" /><th colSpan={nCols} className="bg-[var(--good-soft)] py-1 text-center text-[12px] font-semibold text-[var(--good-ink)]">Puts</th></tr>
                     <tr className="bg-[var(--sunken)] text-right">
                       {(showOiIv ? ["OI", "IV", "LTP", "Bid", "Ask"] : ["LTP", "Bid", "Ask"]).map((h) => <th key={`c${h}`} className="px-2 py-1.5 text-[12px] font-medium text-[var(--ink-2)]">{h}</th>)}
                       <th className="px-2 py-1.5 text-center text-[12px] font-semibold text-[var(--ink)]">Strike</th>
@@ -767,7 +767,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                         {spot !== null && k <= spot && strikes[i + 1] > spot && (
                           <tr aria-hidden><td colSpan={nCols * 2 + 1} className="relative h-0 p-0">
                             <span className="absolute inset-x-0 top-0 h-px bg-[var(--accent)] opacity-60" />
-                            <span className="num absolute left-1/2 top-0 z-[5] flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 whitespace-nowrap rounded bg-[var(--accent)] px-2 py-0.5 text-[11px] font-semibold text-white">
+                            <span className="num absolute left-1/2 top-0 z-[5] flex -translate-x-1/2 -translate-y-1/2 items-center gap-2 whitespace-nowrap rounded bg-[var(--accent)] px-2 py-0.5 text-[12px] font-semibold text-white">
                               {index} <Level value={spot} />
                               {(() => { const c = quotes.find((x) => x.code === index)?.change_pct; return c === null || c === undefined ? null : <span className="opacity-90">{c >= 0 ? "+" : "−"}{Math.abs(c).toFixed(2)}%</span>; })()}
                             </span>
@@ -810,7 +810,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
         <StrategyTable wsApi={wsApi} index={index} />
         <div id="payoff-card" className="scroll-mt-20">
         {analysis?.priced_legs?.length ? (
-          <Card title={<span className="flex items-center gap-2 text-[16px]">Payoff of {slot.name} {busy && <Spinner />}</span>} right={<span className="num t-caption">{analysis.lot_size ? `lot ${analysis.lot_size}` : ""}</span>}>
+          <Card icon={<ChartLineUp weight="fill" />} title={<span className="flex items-center gap-2 text-[16px]">Payoff of {slot.name} {busy && <Spinner />}</span>} right={<span className="num t-caption">{analysis.lot_size ? `lot ${analysis.lot_size}` : ""}</span>}>
             <KpiStrip a={analysis} />
             <Explorer compact greeks={analysis.greeks} legs={analysis.priced_legs} reference={analysis.reference_spot} range={[analysis.range.low, analysis.range.high]} sigma={sigma} lotSize={analysis.lot_size} />
             <GreeksStrip a={analysis} capital={capital} />
@@ -821,7 +821,10 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
         </div>
         {legs.length > 0 && (
           <div className="card p-4">
-            <h2 className="mb-3 text-[16px] font-semibold">In plain words</h2>
+            <div className="mb-3 flex items-center gap-2.5">
+              <span aria-hidden className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-[var(--accent-soft)] text-[18px] text-[var(--accent)]"><ChatText weight="fill" /></span>
+              <h2 className="text-[16px] font-semibold">In plain words</h2>
+            </div>
             {analysis ? <>
               <p className="rounded-[8px] bg-[var(--sunken)] px-3.5 py-3 text-[14px] leading-6 text-[var(--ink-2)]">{plainSummary(analysis).join(" ")}</p>
               <div className="mt-3"><StatGrid cols={2} items={statItems(analysis).filter((s) => s.label === "Best in range" || s.label === "Worst in range")} /></div>

@@ -46,7 +46,7 @@ export default function PlanSidePanel({ index, spot, feed, expiries, examples, d
   return (
     <aside className="flex flex-col gap-4">
       <section className="card p-4">
-        <Head tone={indexLook(index).tone} icon={<span className="num text-[10px] font-bold">{indexLook(index).mark}</span>}>Market now</Head>
+        <Head tone={indexLook(index).tone} icon={<span className="num text-[12px] font-bold">{indexLook(index).mark}</span>}>Market now</Head>
         <dl className="divide-y divide-[var(--line-soft)]">
           <Row icon={<ChartLineUp weight="fill" />} label={index} tone="accent"><span className="num text-[16px] font-bold">{spot ? lvl(spot) : "—"}</span></Row>
           <Row icon={<Broadcast weight="fill" />} label="Data feed" tone="teal"><DataBadge status={feed} /></Row>

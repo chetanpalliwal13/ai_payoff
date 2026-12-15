@@ -188,8 +188,8 @@ export function StressTable({ a, onMap, onHover }: { a: Analysis; onMap?: (add: 
                   onClick={(e) => loss && r && pop.toggle(key, e.currentTarget)}>
                   <td className={`border-l-[3px] ${inRange(row.pct) ? "border-l-[var(--accent)]" : "border-l-transparent"}`}>
                     {row.pct === 0 ? "0%" : pct(row.pct, Number.isInteger(row.pct) ? 0 : 2)}
-                    {row.pct === 0 && <span className="ml-2 inline-flex h-5 items-center rounded-full bg-[var(--accent)] px-2 text-[11px] font-bold !text-white">You are here</span>}
-                    {row.pct !== 0 && (Math.abs(row.pct - dn) < eps || Math.abs(row.pct - upp) < eps) && <span className="ml-2 inline-flex h-5 items-center rounded-full bg-[var(--accent-soft)] px-2 text-[11px] font-semibold text-[var(--accent)]">Range edge</span>}
+                    {row.pct === 0 && <span className="ml-2 inline-flex h-5 items-center rounded-full bg-[var(--accent)] px-2 text-[12px] font-bold !text-white">You are here</span>}
+                    {row.pct !== 0 && (Math.abs(row.pct - dn) < eps || Math.abs(row.pct - upp) < eps) && <span className="ml-2 inline-flex h-5 items-center rounded-full bg-[var(--accent-soft)] px-2 text-[12px] font-semibold text-[var(--accent)]">Range edge</span>}
                   </td><td>{lvl(row.nifty)}</td>
                   {[row.expiry_pnl, row.mtm_now_pnl, row.mtm_now_iv_plus5].map((v, i) => (
                     <Fragment key={i}>
@@ -262,7 +262,7 @@ function HedgeCard({ s, band, underlying, best, defaultOpen, onApply }: { s: Hed
           <span className="min-w-0 flex-1">
             <span className="flex flex-wrap items-center gap-2">
               <span className="text-[15px] font-semibold">{s.title}</span>
-              {best && <span className="inline-flex h-5 items-center rounded-md bg-[var(--good-fill)] px-1.5 text-[11px] font-semibold text-[var(--good-ink)]">Best</span>}
+              {best && <span className="inline-flex h-5 items-center rounded-md bg-[var(--good-fill)] px-1.5 text-[12px] font-semibold text-[var(--good-ink)]">Best</span>}
             </span>
             <span className="num mt-0.5 block text-[13px] text-[var(--ink-2)]">{up ? `If ${underlying} rallies` : `If ${underlying} falls`} · cost {inr(s.hedge_cost)}</span>
           </span>

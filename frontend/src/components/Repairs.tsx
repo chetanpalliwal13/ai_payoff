@@ -82,7 +82,7 @@ export function RepairList({ a, keyName, ids, onMap, heading }: {
                   <span className="min-w-0 flex-1">
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="text-[15.5px] font-semibold">{s.title}</span>
-                      {i === 0 && <span className="inline-flex h-5 items-center rounded-md bg-[var(--good-fill)] px-1.5 text-[11px] font-semibold text-[var(--good-ink)]">Best</span>}
+                      {i === 0 && <span className="inline-flex h-5 items-center rounded-md bg-[var(--good-fill)] px-1.5 text-[12px] font-semibold text-[var(--good-ink)]">Best</span>}
                     </span>
                     <span className="num mt-0.5 block text-[12.5px] text-[var(--ink-2)]">{s.add_legs.length} leg{s.add_legs.length > 1 ? "s" : ""}, {s.premium >= 0 ? "pay" : "receive"} {inr(Math.abs(s.premium))}</span>
                   </span>

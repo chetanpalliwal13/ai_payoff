@@ -7,7 +7,7 @@ import { Button as ShButton } from "@/components/shadcn/button";
 import { Switch } from "@/components/shadcn/switch";
 import { cn } from "@/lib/utils";
 
-export function Card({ children, className = "", bodyClassName = "", title, right, subtitle }: { children: ReactNode; className?: string; bodyClassName?: string; title?: ReactNode; right?: ReactNode; subtitle?: ReactNode }) {
+export function Card({ children, className = "", bodyClassName = "", title, right, subtitle, icon, tone = "accent" }: { children: ReactNode; className?: string; bodyClassName?: string; title?: ReactNode; right?: ReactNode; subtitle?: ReactNode; icon?: ReactNode; tone?: keyof typeof HEADER_TILE }) {
   const reduce = useReducedMotion();
   return (
     <motion.section
@@ -16,6 +16,7 @@ export function Card({ children, className = "", bodyClassName = "", title, righ
       className={cn("card", className)}>
       {(title || right) && (
         <header className="flex items-center gap-3 border-b border-[var(--line-soft)] px-4 py-3">
+          {icon && <span aria-hidden className={cn("grid size-9 shrink-0 place-items-center rounded-[10px] text-[18px]", HEADER_TILE[tone])}>{icon}</span>}
           <div className="min-w-0">
             <h2 className="text-[14.5px] font-semibold tracking-[-0.005em]">{title}</h2>
             {subtitle && <div className="text-[12.5px] text-[var(--ink-3)]">{subtitle}</div>}
@@ -304,7 +305,7 @@ export function KpiStrip({ items }: { items: { label: string; value: ReactNode; 
 /** Square buy/sell letter badge for leg rows. */
 export function SideBadge({ buy }: { buy: boolean }) {
   return (
-    <span title={buy ? "Buy" : "Sell"} className={cn("inline-grid size-5 shrink-0 place-items-center rounded-[4px] text-[11px] font-bold leading-none",
+    <span title={buy ? "Buy" : "Sell"} className={cn("inline-grid size-5 shrink-0 place-items-center rounded-[4px] text-[12px] font-bold leading-none",
       buy ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--bad-soft)] text-[var(--bad-ink)]")}>{buy ? "B" : "S"}</span>
   );
 }
@@ -318,7 +319,7 @@ export function StatGrid({ items, cols = 3 }: { items: { label: ReactNode; value
         const color = it.tone === "good" ? "text-[var(--good-ink)]" : it.tone === "bad" ? "text-[var(--bad-ink)]" : "";
         return (
           <div key={i} className="flex items-baseline justify-between gap-3 text-[13px]" title={it.hint}>
-            <span className="text-[var(--ink-2)]">{it.label}{it.hint && <span aria-hidden className="ml-1 text-[11px] text-[var(--ink-3)]">ⓘ</span>}</span>
+            <span className="text-[var(--ink-2)]">{it.label}{it.hint && <span aria-hidden className="ml-1 text-[12px] text-[var(--ink-3)]">ⓘ</span>}</span>
             <span className={cn("num font-semibold", color)}>{it.value}</span>
           </div>
         );

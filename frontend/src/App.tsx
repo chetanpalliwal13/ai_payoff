@@ -212,11 +212,13 @@ export default function App() {
               </button>
             </div>
           </div>
-          <motion.div className="overflow-hidden border-[var(--line)] bg-[var(--surface)] px-4" initial={false}
-            animate={{ height: scrolled ? 0 : 36, borderBottomWidth: scrolled ? 0 : 1 }} transition={reduceMotion ? { duration: 0 } : { duration: 0.22, ease: [0.22, 1, 0.36, 1] }}>
-            <div className="h-9"><Ticker quotes={quotes} active={planIndex} onPick={(c) => { setPlanIndex(c); go("plan"); }} /></div>
-          </motion.div>
-          {status && status.status !== "LIVE" && !scrolled && (
+        </motion.header>
+        {/* ticker and data note sit below the sticky bar and scroll away with the page, so the header never changes height */}
+        <div className="border-b border-[var(--line)] bg-[var(--surface)] px-4">
+          <div className="h-9"><Ticker quotes={quotes} active={planIndex} onPick={(c) => { setPlanIndex(c); go("plan"); }} /></div>
+        </div>
+        <div>
+          {status && status.status !== "LIVE" && (
             <div className="bg-[var(--sunken)] px-4 py-1 text-center text-[12px] text-[var(--ink-3)]">
               {status.status === "MOCK" && "Mock data: synthetic prices for testing."}
               {status.status === "DELAYED" && "Delayed market data: results are indicative, not executable. Check your IBKR NSE market-data subscription."}
@@ -227,7 +229,7 @@ export default function App() {
               {status.status !== "MOCK" && status.status !== "REPLAY" && <button className="underline" onClick={() => go("connect")}>Open connection settings</button>}
             </div>
           )}
-        </motion.header>
+        </div>
         <CommandPalette onLeg={(r) => { go("build"); requestLeg(r); }} items={[
           ...PAGES.map((p, i) => ({ id: p.id, group: "Go to", label: p.label, hint: p.hint, shortcut: String(i + 1), icon: <p.icon className="size-4" />, run: () => go(p.id) })),
           ...quotes.map((q) => ({ id: `idx-${q.code}`, group: "Plan for index", label: `Plan ${q.code}`, hint: q.name, run: () => { setPlanIndex(q.code); go("plan"); } })),
