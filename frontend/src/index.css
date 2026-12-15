@@ -121,6 +121,8 @@
 
 @layer base {
   html { font-size: 100%; }  /* 16px base; dense terminal UI uses explicit small sizes */
+  /* sr-only text inside scrolling rows is positioned against the page and would otherwise widen it, so phones could scroll sideways */
+  html, body { overflow-x: clip; }
   html, body, #root { height: 100%; }
   body {
     margin: 0;

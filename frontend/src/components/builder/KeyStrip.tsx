@@ -8,7 +8,7 @@ const signed = (n: number) => `${n >= 0 ? "+" : "−"}${inr(Math.abs(n))}`;
 
 function Tile({ label, tone, hint, children }: { label: string; tone?: "good" | "bad"; hint?: string; children: ReactNode }) {
   return (
-    <div title={hint} className={cn("min-w-0 flex-1 basis-[9.75rem] px-3.5 py-3", tone === "good" ? "bg-[var(--good-soft)]" : tone === "bad" ? "bg-[var(--bad-soft)]" : "bg-[var(--surface)]")}>
+    <div title={hint} className={cn("min-w-0 flex-1 basis-[8.5rem] px-3.5 py-3", tone === "good" ? "bg-[var(--good-soft)]" : tone === "bad" ? "bg-[var(--bad-soft)]" : "bg-[var(--surface)]")}>
       <div className="text-[13px] font-medium text-[var(--ink-2)]">{label}</div>
       <div className={cn("num mt-1 whitespace-nowrap text-[20px] font-semibold leading-tight", tone === "good" && "text-[var(--good-ink)]", tone === "bad" && "text-[var(--bad-ink)]")}>{children}</div>
     </div>

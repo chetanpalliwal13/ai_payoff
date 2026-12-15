@@ -501,9 +501,9 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
 
         {/* chart + orders */}
         {!hideChart && <Explorer legs={legs} reference={a.reference_spot} range={[a.range.low, a.range.high]} lotSize={lotSize ?? a.lot_size} />}
-        <div className="grid gap-4 xl:grid-cols-5">
-          <div className="xl:col-span-3"><Section title="Orders to Place" icon={<ListChecks weight="fill" />} subtitle="The legs of this strategy, ready to place yourself with your broker."><LegTable a={a} /></Section></div>
-          <div className="xl:col-span-2"><Section title="Costs and Margin" icon={<Receipt weight="fill" />} subtitle="Estimated charges and the margin this position needs."><CostPanel a={a} /></Section></div>
+        <div className="grid grid-cols-1 gap-4 xl:grid-cols-5">
+          <div className="min-w-0 xl:col-span-3"><Section title="Orders to Place" icon={<ListChecks weight="fill" />} subtitle="The legs of this strategy, ready to place yourself with your broker."><LegTable a={a} /></Section></div>
+          <div className="min-w-0 xl:col-span-2"><Section title="Costs and Margin" icon={<Receipt weight="fill" />} subtitle="Estimated charges and the margin this position needs."><CostPanel a={a} /></Section></div>
         </div>
 
         {a.hedges && (
