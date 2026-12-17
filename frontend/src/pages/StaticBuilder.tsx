@@ -81,7 +81,19 @@ export default function StaticBuilder() {
   const addRow = () => { ver.setNote("Manual leg added"); setRows((rs) => [...rs, { id: nextId++, side: "SELL", right: "C", strike: atm, lots: 1, premium: null, manual: true }]); };
   const template = (name: string) => {
     const t = templateByName(name);
-    if (t) setRows(t.legs.map(([o, r, side]) => ({ id: nextId++, side, right: r, strike: atm + o * step, lots: 1, premium: null })));
+    if (!t) return;
+    // Weekly expiries are Tuesdays, so the Nth upcoming one is N-1 weeks after the next Tuesday.
+    let exp = expiry;
+    if (t.expiryIndex !== undefined) {
+      const d = new Date(nextTuesday() + "T00:00:00");
+      d.setDate(d.getDate() + 7 * t.expiryIndex);
+      exp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+      setExpiry(exp);
+    }
+    const fx = futExpiryCovering(exp);
+    setRows(t.legs.map(([o, r, side, n]) => (r === "F"
+      ? { id: nextId++, side, right: r, strike: 0, lots: n ?? 1, premium: Math.round((spot + futGap(fx)) * 20) / 20, expiry: fx }
+      : { id: nextId++, side, right: r, strike: atm + o * step, lots: n ?? 1, premium: null })));
   };
   const fillModel = (onlyEmpty: boolean) => setRows((rs) => rs.map((r) => (onlyEmpty && r.premium !== null ? r : { ...r, premium: model(r.strike, r.right, r.expiry) })));
   const addFuture = (side: "BUY" | "SELL") => { ver.setNote(`${side} 1 lot future`); setRows((rs) => [...rs, { id: nextId++, side, right: "F", strike: 0, lots: 1, premium: model(0, "F", futExp), manual: true, expiry: futExp }]); };

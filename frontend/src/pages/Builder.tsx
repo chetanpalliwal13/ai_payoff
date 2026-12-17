@@ -9,7 +9,7 @@ import { useVersions } from "../hooks/useVersions";
 import { describeLegs, describeParams, joinLabel } from "../lib/versionLabels";
 import ManualLegForm from "../components/ManualLegForm";
 import StrategyGallery from "../components/StrategyGallery";
-import { templateByName } from "../lib/templates";
+import { futureFor, legLots, ordinal, templateByName } from "../lib/templates";
 import { StrategyDetail } from "../components/Strategy";
 import Explorer from "../components/Explorer";
 import { UnderlyingCtx } from "../lib/underlying";
@@ -450,7 +450,20 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
     const t = templateByName(name);
     if (!t || !expiry || !atmStrike) return;
     const s = info?.strike_step ?? 50;
-    setLegs(t.legs.map(([o, r, side]) => ({ expiry, strike: atmStrike + o * s, right: r, lots: side === "BUY" ? 1 : -1 })));
+    let exp = expiry;
+    if (t.expiryIndex !== undefined) {
+      const e = expiries[t.expiryIndex];
+      if (!e) { toast.warning(`${t.name} needs the ${ordinal(t.expiryIndex + 1)} expiry`, { description: `Only ${expiries.length} expiries are listed right now.` }); return; }
+      exp = e;
+      setExpiry(e);
+    }
+    const futExp = futureFor(exp, futs.map((f) => f.expiry));
+    const hasFut = t.legs.some((l) => l[1] === "F");
+    if (hasFut && !futExp) toast.warning("No index future is listed, so the futures leg was left out", { description: "Connect a data source that lists futures, or add it later from the futures strip." });
+    const next = t.legs.filter((l) => l[1] !== "F" || futExp)
+      .map((l) => (l[1] === "F" ? { expiry: futExp as string, strike: 0, right: l[1], lots: legLots(l) } : { expiry: exp, strike: atmStrike + l[0] * s, right: l[1], lots: legLots(l) }));
+    ver.setNote(`Template: ${t.name}`);
+    setLegs(next);
   };
 
   /** A leg typed into the command palette ("buy 24500 CE") lands here once the chain has an expiry to put it on. */
