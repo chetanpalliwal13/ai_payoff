@@ -11,6 +11,7 @@ import ManualLegForm from "../components/ManualLegForm";
 import StrategyGallery from "../components/StrategyGallery";
 import { futureFor, legLots, ordinal, templateByName } from "../lib/templates";
 import { StrategyDetail } from "../components/Strategy";
+import RollHelper from "../components/builder/RollHelper";
 import Explorer from "../components/Explorer";
 import { UnderlyingCtx } from "../lib/underlying";
 import { Button, Card, Chip, DataBadge, ErrorNote, Field, NumberInput, Spinner } from "../components/ui";
@@ -869,6 +870,9 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
         )}
       </div>
     </div>
+    {analysis && <RollHelper legs={legs} a={analysis} expiries={expiries} step={step}
+      preview={(L) => api.evaluate({ legs: L, down_pct: down, up_pct: up, target_profit: target, max_lots_per_strike: Math.max(maxLots, ...L.map((l) => Math.abs(l.lots))), light: true, underlying: index })}
+      onAdd={(add) => { ver.setNote(`Roll: ${add.map(legAction).join(", ")}`); setLegs((ls) => add.reduce((acc, n) => mergeLeg(acc, n), ls)); }} />}
     {analysis && <StrategyDetail key={tick} hideChart a={analysis} onMap={mapLegs} onApplyHedge={(h) => { ver.setNote(`Add hedge: ${legAction(h)}`); setLegs((ls) => mergeLeg(ls, { expiry: h.expiry, strike: h.right === "F" ? 0 : h.strike, right: h.right, lots: h.lots })); }} />}
     </div>
     </UnderlyingCtx.Provider>
