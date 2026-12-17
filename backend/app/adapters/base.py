@@ -11,7 +11,7 @@ from datetime import date, datetime
 
 from pydantic import BaseModel
 
-from app.core.models import DataStatus, OptionChain
+from app.core.models import DataStatus, FutureQuote, OptionChain
 
 
 class AdapterStatus(BaseModel):
@@ -75,6 +75,20 @@ class MarketDataAdapter(ABC):
 
     @abstractmethod
     async def get_chain(self, expiry: date, underlying: str = "NIFTY") -> OptionChain: ...
+
+    async def get_futures(self, underlying: str = "NIFTY", n: int = 3) -> list[FutureQuote]:
+        """Index futures for the next `n` contract months. Default: fair-value MODEL quotes from the spot
+        (cost of carry), labelled so they are never treated as executable. Real adapters override this."""
+        from app.core.indices import get_index
+        from app.engine.futures import futures_expiries, model_future_quote
+        from app.engine.payoff import IST
+        spot, _, _ = await self.get_spot(underlying)
+        if not spot:
+            return []
+        now = datetime.now(IST)
+        spec = get_index(underlying)
+        return [model_future_quote(spec.code, spot, e, now, DataStatus.UNAVAILABLE, "model")
+                for e in futures_expiries(spec, now.date(), n)]
 
     async def get_index_quotes(self) -> list[dict]:
         """Quotes for the header ticker. Default: only the one index this adapter streams (NIFTY)."""

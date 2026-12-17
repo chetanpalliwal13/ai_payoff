@@ -4,7 +4,7 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ChevronDown } from "lucide-react";
 import { ArrowRight, ShieldCheck, Trophy } from "@phosphor-icons/react";
 import type { Analysis, RepairLeg, RepairSuggestion } from "../api";
-import { inr } from "../lib/format";
+import { inr, legName } from "../lib/format";
 import { Button } from "./ui";
 import InsightSection from "./InsightSection";
 
@@ -112,7 +112,7 @@ export function RepairList({ a, keyName, ids, onMap, heading }: {
                               {s.add_legs.map((l, k) => (
                                 <tr key={k}>
                                   <td><span className={`inline-flex h-6 min-w-[48px] items-center justify-center rounded px-2 text-[12px] font-bold text-white ${l.lots > 0 ? "bg-[var(--accent)]" : "bg-[var(--bad)]"}`}>{l.lots > 0 ? "BUY" : "SELL"}</span></td>
-                                  <td className="font-medium">{a.underlying ?? "NIFTY"} {l.strike} {l.right}E <span className="ml-1 font-normal text-[var(--ink-2)]">{l.expiry}</span></td>
+                                  <td className="font-medium">{a.underlying ?? "NIFTY"} {legName(l)} <span className="ml-1 font-normal text-[var(--ink-2)]">{l.expiry}</span></td>
                                   <td className="text-right">{Math.abs(l.lots)}</td>
                                   <td className="text-right">₹{l.price.toFixed(2)}</td>
                                 </tr>

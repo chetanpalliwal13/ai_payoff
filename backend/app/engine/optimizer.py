@@ -22,6 +22,12 @@ limit_scope="strike", CE + PE lots at the same strike share the limit.
 
 Brokerage per ORDER: one order per used instrument (zb_i + zs_i), independent of lots.
 
+Index futures: when futures quotes are available, the covering future (first contract month on or after the
+option expiry) is one more instrument. Its value at the option expiry is S + modelled gap (linear, no kink; exact when
+it expires with the options, gap MODEL otherwise) and it is charged futures rates. In the netting rows
+a future counts as upside exposure (+calls) and as downside exposure (-puts), so a defined-risk result can only
+hold a future that long options cover (protective put, collar, short future + long call).
+
 Candidates from several objectives (+ no-good cuts for alternatives) are re-validated by
 the independent PayoffEngine; only engine-verified numbers are reported.
 """
@@ -42,13 +48,15 @@ from app.engine.analysis import analyze, legs_from_analysis, shape_signature, si
 from app.engine.hedge import suggest_hedges
 from app.engine.payoff import stress_levels
 from app.engine.repair import suggest_repairs
-from app.engine.costs import execution_price
+from app.engine.costs import execution_price, rates
+from app.engine.futures import basis_points
+from app.engine.hedge_plus import future_exec_price, pick_future
 from app.engine.payoff import PayoffEngine, StrategyError, intrinsic, validate_legs
 
 RISK_PROFILES = {
     # coverage = proposed historical percentile for the default range (computed from real data
     # by the history module; NOT a probability of profit). Only defaults; users can override.
-    "conservative": {"coverage_pct": 85, "defined_risk_only": True, "max_legs": 4},
+    "conservative": {"coverage_pct": 85, "defined_risk_only": False, "max_legs": 4},
     "balanced": {"coverage_pct": 70, "defined_risk_only": False, "max_legs": 4},
     "aggressive": {"coverage_pct": 60, "defined_risk_only": False, "max_legs": 6},
     "custom": {},
@@ -70,7 +78,8 @@ class OptimizeRequest(BaseModel):
     auto_expiries: int = 3
     risk_profile: str = "balanced"
     max_loss: float | None = None             # rupees, positive number
-    defined_risk_only: bool = False           # if True, no naked strategy even at rank 5
+    defined_risk_only: bool = False           # if True, no naked strategy anywhere (user's explicit choice)
+    num_strategies: int = Field(5, ge=1, le=20)   # ranked strategies to return; 1-5 are the fixed slots
     require_bid_ask: bool = True              # False allows LTP-priced INDICATIVE results
     max_spread_pct: float = 0.35              # skip quotes whose spread > 35% of mid
     min_open_interest: float = 0.0
@@ -78,6 +87,7 @@ class OptimizeRequest(BaseModel):
     stress_points: list[float] = Field(default_factory=list)
     costs: CostConfig = Field(default_factory=CostConfig)
     time_limit_per_solve: float = 1.5
+    allow_futures: bool = True                # let the optimizer combine the index future with options
 
 
 @dataclass
@@ -95,9 +105,16 @@ class Instrument:
     iv: float | None
     spread_pct: float | None
     oi: float | None
+    basis_add: float = 0.0    # futures only: value at the option expiry = S + modelled gap on that date
+    fut_expiry: date | None = None
+
+    @property
+    def is_future(self) -> bool:
+        return self.right == "F"
 
 
-def build_universe(chain: OptionChain, spot: float, req: OptimizeRequest) -> tuple[list[Instrument], list[str]]:
+def build_universe(chain: OptionChain, spot: float, req: OptimizeRequest,
+                   futures: list | None = None) -> tuple[list[Instrument], list[str]]:
     window = req.strike_window_pct or (max(abs(req.down_pct), abs(req.up_pct)) + 3.5)
     lo, hi = spot * (1 - window / 100), spot * (1 + window / 100)
     out, notes = [], []
@@ -120,6 +137,18 @@ def build_universe(chain: OptionChain, spot: float, req: OptimizeRequest) -> tup
             continue
         out.append(Instrument(chain.expiry, q.strike, q.right, bp, sp, bb, sb, q.bid, q.ask, q.ltp, q.iv,
                               q.spread_pct, q.open_interest))
+    if req.allow_futures and futures is not None:
+        f = pick_future(futures, chain.expiry, chain.underlying, spot)
+        bp, bb = future_exec_price(f, +1, req.costs.fut_slippage_per_unit)
+        sp, sb = future_exec_price(f, -1, req.costs.fut_slippage_per_unit)
+        ok = bp is not None and sp is not None and (not req.require_bid_ask or (bb == "BID_ASK" and sb == "BID_ASK")
+                                                     or f.source in ("mock", "model"))
+        if ok:
+            out.append(Instrument(chain.expiry, 0.0, "F", bp, sp, bb, sb, f.bid, f.ask, f.ltp, None, None, None,
+                                  basis_points(f.expiry, chain.expiry, req.costs.fut_basis_start, req.costs.fut_basis_end),
+                                  f.expiry))
+        else:
+            notes.append(f"{chain.expiry}: index future not used (no usable bid/ask).")
     if skipped_no_ba:
         notes.append(f"{chain.expiry}: {skipped_no_ba} quotes skipped (no live bid/ask).")
     if skipped_spread:
@@ -128,15 +157,17 @@ def build_universe(chain: OptionChain, spot: float, req: OptimizeRequest) -> tup
 
 
 class _Model:
-    def __init__(self, inst: list[Instrument], spot: float, req: OptimizeRequest, lot: int, naked: bool):
+    def __init__(self, inst: list[Instrument], spot: float, req: OptimizeRequest, lot: int, naked: bool,
+                 require_future: bool = False):
         self.inst, self.spot, self.req, self.lot, self.naked = inst, spot, req, lot, naked
+        self.require_future = require_future
         n = len(inst)
         self.n = n
         c = req.costs
         g = 1 + c.gst_rate
         reg = (c.exchange_txn_rate + c.sebi_rate + c.ipft_rate) * g
         a, b = spot * (1 + req.down_pct / 100), spot * (1 + req.up_pct / 100)
-        strikes = sorted({i.strike for i in inst})
+        strikes = sorted({i.strike for i in inst if not i.is_future})
         self.R = np.array(sorted({a, b} | {k for k in strikes if a < k < b}))
         if naked:
             wlo, whi = spot * 0.90, spot * 1.10
@@ -149,14 +180,17 @@ class _Model:
             CB = np.zeros((n, len(points)))
             CS = np.zeros((n, len(points)))
             for k, it in enumerate(inst):
-                v = intrinsic(points, it.strike, it.right)
+                v = intrinsic(points, it.strike, it.right) + it.basis_add
+                reg_k, stt_k, stamp_k = rates(c, it.is_future)
+                reg_k *= g
                 if c.close_mode == "settle":
-                    close_long, close_short = c.stt_exercise_rate * U * v, 0.0
+                    close_long = 0.0 if it.is_future else c.stt_exercise_rate * U * v
+                    close_short = 0.0
                 else:
-                    close_long = U * v * (reg + c.stt_sell_rate)
-                    close_short = U * v * (reg + c.stamp_buy_rate)
-                CB[k] = U * (v - it.buy) - U * it.buy * (reg + c.stamp_buy_rate) - close_long
-                CS[k] = U * (it.sell - v) - U * it.sell * (reg + c.stt_sell_rate) - close_short
+                    close_long = U * v * (reg_k + stt_k)
+                    close_short = U * v * (reg_k + stamp_k)
+                CB[k] = U * (v - it.buy) - U * it.buy * (reg_k + stamp_k) - close_long
+                CS[k] = U * (it.sell - v) - U * it.sell * (reg_k + stt_k) - close_short
             return CB, CS
 
         self.CBr, self.CSr = coef(self.R)
@@ -213,12 +247,21 @@ class _Model:
             for i, it in enumerate(self.inst):
                 if it.right == right:
                     r[i] = 1; r[n + i] = -1
+                elif it.is_future:   # long future = upside exposure (+), downside exposure (-)
+                    sgn = 1 if right == "C" else -1
+                    r[i] = sgn; r[n + i] = -sgn
             if self.naked:   # e >= net short lots  ->  net_long + e >= 0
                 r[ev] = 1
             A.append(r); lb.append(0); ub.append(np.inf)
         if self.naked and req.capital is not None:   # margin proxy: scan loss + exposure margin
             r = row(); r[4 * n + 1] = 1; r[4 * n + 2] = self.exposure_per_lot; r[4 * n + 3] = self.exposure_per_lot
             A.append(r); lb.append(-np.inf); ub.append(req.capital)
+        if self.require_future:   # the futures-based plan: the index future must be one of the legs
+            r = row()
+            for i, it in enumerate(self.inst):
+                if it.is_future:
+                    r[2 * n + i] = 1; r[3 * n + i] = 1
+            A.append(r); lb.append(1); ub.append(np.inf)
         for cut in self.cuts:
             r = row(); r[cut] = 1; A.append(r); lb.append(-np.inf); ub.append(len(cut) - 1)
         return LinearConstraint(np.array(A), np.array(lb), np.array(ub))
@@ -253,6 +296,11 @@ class _Model:
                 continue
             price = it.buy if lots > 0 else it.sell
             basis = it.buy_basis if lots > 0 else it.sell_basis
+            if it.is_future:
+                legs.append(Leg(expiry=it.fut_expiry or it.expiry, strike=0.0, right="F", lots=lots,
+                                entry_price=round(price, 4), price_basis=PriceBasis(basis), quote_bid=it.bid,
+                                quote_ask=it.ask, quote_ltp=it.ltp))
+                continue
             legs.append(Leg(expiry=it.expiry, strike=it.strike, right=it.right, lots=lots, entry_price=round(price, 4),
                             price_basis=PriceBasis(basis), iv=it.iv, quote_bid=it.bid, quote_ask=it.ask,
                             quote_ltp=it.ltp))
@@ -260,6 +308,14 @@ class _Model:
         self.cuts.append(active)
         return {"legs": legs, "milp_min_profit": float(res.x[4 * n]), "milp_worst_loss": float(res.x[4 * n + 1]),
                 "status": res.message}
+
+
+def _atm_iv(ch: OptionChain, spot: float) -> float | None:
+    near = [q.iv for q in ch.quotes if q.iv and abs(q.strike / spot - 1) < 0.03]
+    if not near:
+        return None
+    m = sum(near) / len(near)
+    return m / 100.0 if m > 3 else m
 
 
 def _pct_rank(vals: list[float]) -> list[float]:
@@ -270,7 +326,7 @@ def _pct_rank(vals: list[float]) -> list[float]:
 
 
 def optimize(chains: dict[date, OptionChain], spot: float, req: OptimizeRequest, lot_size: int,
-             data_status: str | None = None) -> dict:
+             data_status: str | None = None, hedge_ctx: dict | None = None) -> dict:
     t0 = _time.time()
     notes: list[str] = []
     expiries = req.expiries or sorted(chains)[: req.auto_expiries]
@@ -297,39 +353,53 @@ def optimize(chains: dict[date, OptionChain], spot: float, req: OptimizeRequest,
             "consistent": milp_t is None or abs(a["min_profit_in_range"] - milp_t) < 1.0,
         }
         a["shape"] = shape_signature(legs)
+        # Naked strategies are shown even past the capital or max-loss limits: taking that risk is the
+        # trader's decision. The limit is reported on the strategy instead of hiding it.
+        warn = []
         if req.capital is not None and a["margin"]["estimate"] > req.capital:
-            a["excluded"] = "estimated capital/margin exceeds available capital"
+            warn.append("estimated capital/margin exceeds available capital")
         if req.max_loss is not None and (a["max_loss_unlimited"] or (a["max_loss"] is not None and -a["max_loss"] > req.max_loss)):
-            a["excluded"] = "maximum loss exceeds your limit"
+            warn.append("maximum loss exceeds your limit")
+        if warn and not a["naked"]:
+            a["excluded"] = warn[-1]
+        a["limit_warnings"] = warn if a["naked"] else []
         candidates[sig] = a
 
     # 1) price universes per expiry
     tasks = []
+    extra = max(0, req.num_strategies - 5)
+    more = (extra + 2) // 3          # extra solves per plan when more than five strategies are asked for
     for e in expiries:
         ch = chains.get(e)
         if ch is None:
             notes.append(f"No chain for {e}.")
             continue
-        inst, n2 = build_universe(ch, spot, req)
+        inst, n2 = build_universe(ch, spot, req, (hedge_ctx or {}).get("futures"))
         notes += n2
         if len(inst) < 2:
             notes.append(f"{e}: not enough priced instruments to optimise.")
             continue
-        plans = [(req, False, "min_risk", True, 3, "defined/min_risk"),
-                 (req, False, "efficiency", True, 2, "defined/efficiency"),
-                 (req, False, "max_min_profit", True, 1, "defined/max_profit"),
+        plans = [(req, False, "min_risk", True, 3 + more, "defined/min_risk"),
+                 (req, False, "efficiency", True, 2 + more, "defined/efficiency"),
+                 (req, False, "max_min_profit", True, 1 + more, "defined/max_profit"),
                  (req, False, "max_min_profit", False, 2, "defined/closest")]
         if req.max_legs > 2:  # classic 2-leg spreads get a fair chance in the rankings
             plans.append((req.model_copy(update={"max_legs": 2}), False, "min_risk", True, 2, "defined/2-leg"))
         if not req.defined_risk_only:
-            plans.append((req, True, "min_risk", True, 2, "naked/min_risk"))
+            free = req.model_copy(update={"capital": None, "max_loss": None})
+            plans.append((req, True, "min_risk", True, 2 + more, "naked/min_risk"))
+            plans.append((free, True, "efficiency", True, 2 + more, "naked/max_return"))
+            plans.append((free, True, "max_min_profit", False, 1, "naked/closest"))
+        if any(i.is_future for i in inst):   # futures-based alternatives (future covered by long options)
+            plans.append((req, False, "min_risk", True, 1, "futures/min_risk"))
+            plans.append((req, False, "max_min_profit", False, 1, "futures/closest"))
         tasks += [(e, inst, p) for p in plans]
 
     # 2) each plan = one model + k solves with no-good cuts; plans run in parallel (HiGHS releases the GIL)
     def run_plan(task):
         e, inst, (r_, naked, obj, use_target, k, label) = task
         found, cnt = [], 0
-        m = _Model(inst, spot, r_, lot_size, naked)
+        m = _Model(inst, spot, r_, lot_size, naked, require_future=label.startswith("futures/"))
         for _ in range(k):
             cnt += 1
             sol = m.solve(obj, req.target_profit if use_target else None)
@@ -359,8 +429,13 @@ def optimize(chains: dict[date, OptionChain], spot: float, req: OptimizeRequest,
 
     def decorate(c: dict) -> None:
         lg = legs_from_analysis(c)
+        ctx = dict(hedge_ctx or {})
+        if not ctx.get("later_expiries"):
+            ctx["later_expiries"] = sorted(chains)
+        if not ctx.get("iv_by_expiry"):
+            ctx["iv_by_expiry"] = {e: _atm_iv(ch, spot) for e, ch in chains.items()}
         c["hedges"] = suggest_hedges(lg, lot_size, req.costs, spot, req.down_pct, req.up_pct, quote,
-                                     req.max_lots_per_strike)
+                                     req.max_lots_per_strike, **ctx)
         c["repairs"] = suggest_repairs(lg, lot_size, req.costs, spot, req.down_pct, req.up_pct, req.target_profit,
                                        side_quote, req.max_lots_per_strike,
                                        levels=stress_levels(req.down_pct, req.up_pct, req.stress_points),
@@ -387,6 +462,15 @@ def optimize(chains: dict[date, OptionChain], spot: float, req: OptimizeRequest,
         for x in [c] + alts:
             decorate(x)
         c["combos"] = [dict(x, combos=None) for x in alts]
+    # Best strategy that uses the index future (shown next to the ranked slots, never replacing them)
+    with_f = [c for c in ok_all if any(l.get("instrument") == "FUT" for l in c["legs"])]
+    with_f.sort(key=lambda x: (not x["meets_target"], -(x["max_loss"] or -1e18), -x["min_profit_in_range"]))
+    fa = with_f[0] if with_f else None
+    if fa:
+        decorate(fa)
+    ranked["futures_alternative"] = fa
+    ranked["futures_alternative_note"] = (None if fa else
+                                          "No futures-based strategy could be built within your limits.")
     ranked["notes"] = notes
     ranked["stats"] = {"candidates_validated": len(candidates), "milp_solves": solves,
                        "expiries_searched": [str(e) for e in expiries], "seconds": round(_time.time() - t0, 2)}
@@ -449,13 +533,35 @@ def rank(cands: list[dict], req: OptimizeRequest) -> dict:
         c4 = pick(not_met, key=lambda c: -c["min_profit_in_range"])
         slot(4, "Closest alternative (target NOT met)", c4, "No further distinct strategy.",
              flag="TARGET_NOT_MET" if c4 else None)
+    def ret(c):
+        return c["return_on_margin"] or 0
+
     if req.defined_risk_only:
         slot(5, "Naked / uncovered", None, "Excluded: you chose defined-risk only.")
     else:
-        naked_ok = [c for c in ok if c["naked"] and c["meets_target"]]
-        c5 = pick(naked_ok, key=lambda c: -(c["return_on_margin"] or 0))
-        slot(5, "Naked / uncovered - HIGH RISK", c5,
-             "No uncovered strategy meets the target within your capital/limits.", flag="HIGH_RISK" if c5 else None)
+        naked_all = [c for c in ok if c["naked"]]
+        within = [c for c in naked_all if c["meets_target"] and not c.get("limit_warnings")]
+        c5 = (pick(within, key=lambda c: -ret(c))
+              or pick([c for c in naked_all if c["meets_target"]], key=lambda c: -ret(c)))
+        title = "Naked / uncovered - HIGH RISK"
+        if c5 is None:
+            c5 = pick(naked_all, key=lambda c: -c["min_profit_in_range"])
+            title = "Naked / uncovered - HIGH RISK, target NOT met"
+        slot(5, title, c5, "No uncovered strategy could be priced.", flag="HIGH_RISK" if c5 else None)
+    # 6 and beyond: the next best by return, naked included (unless the user chose defined-risk only)
+    rank_no = 6
+    while rank_no <= req.num_strategies:
+        pool = [c for c in ok if not (req.defined_risk_only and c["naked"])]
+        met = [c for c in pool if c["meets_target"]]
+        c = pick(met, key=lambda c: (-ret(c), -c["min_profit_in_range"]))
+        if c is None:
+            c = pick(pool, key=lambda c: -c["min_profit_in_range"])
+        if c is None:
+            break
+        flag = "HIGH_RISK" if c["naked"] else ("TARGET_NOT_MET" if not c["meets_target"] else None)
+        slot(rank_no, ("Next best return" + (" - HIGH RISK" if c["naked"] else "")
+                       + ("" if c["meets_target"] else ", target NOT met")), c, "", flag=flag)
+        rank_no += 1
     found = any(s["strategy"] and s["strategy"]["meets_target"] for s in slots)
     return {
         "found_qualifying": found,

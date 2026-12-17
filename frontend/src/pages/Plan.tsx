@@ -15,10 +15,10 @@ import ViewBar from "../components/plan/ViewBar";
 import EmptySlotsNote from "../components/plan/EmptySlotsNote";
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from "@/components/shadcn/sheet";
 import OptimizeProgress from "../components/plan/OptimizeProgress";
-import { inr, lvl, pct } from "../lib/format";
+import { inr, lvl, pct, legAction, mergeLeg } from "../lib/format";
 
 const PROFILE_DEFAULTS: Record<Exclude<Profile, "custom">, { down: number; up: number; definedOnly: boolean; legs: number; coverage: number }> = {
-  conservative: { down: -3, up: 3, definedOnly: true, legs: 4, coverage: 85 },
+  conservative: { down: -3, up: 3, definedOnly: false, legs: 4, coverage: 85 },
   balanced: { down: -2, up: 2, definedOnly: false, legs: 4, coverage: 70 },
   aggressive: { down: -1.5, up: 1.5, definedOnly: false, legs: 6, coverage: 60 },
 };
@@ -26,12 +26,19 @@ const PROFILE_DEFAULTS: Record<Exclude<Profile, "custom">, { down: number; up: n
 const DEFAULT_REQ: OptimizeRequest = {
   down_pct: -2, up_pct: 2, target_profit: 10000, capital: 500000, max_lots_per_strike: 3, limit_scope: "instrument",
   max_total_lots: null, max_legs: 4, expiries: null, auto_expiries: 3, risk_profile: "balanced", max_loss: null,
-  defined_risk_only: false, require_bid_ask: true, max_spread_pct: 0.35, stress_points: [],
+  defined_risk_only: false, require_bid_ask: true, max_spread_pct: 0.35, stress_points: [], num_strategies: 5,
   underlying: "NIFTY", lot_size: null,
 };
 
 const STORE = "qd_plan_v1";
-const loadSaved = (): { req?: Partial<OptimizeRequest>; profile?: Profile } => { try { return JSON.parse(localStorage.getItem(STORE) || "{}"); } catch { return {}; } };
+const loadSaved = (): { req?: Partial<OptimizeRequest>; profile?: Profile } => {
+  try {
+    const v = JSON.parse(localStorage.getItem(STORE) || "{}");
+    // One-time reset: naked strategies are now shown by default (older saved settings hid them).
+    if (v.req && !localStorage.getItem("qd_plan_naked_shown")) { v.req.defined_risk_only = false; localStorage.setItem("qd_plan_naked_shown", "1"); }
+    return v;
+  } catch { return {}; }
+};
 
 export default function Plan() {
   const { status, planRange, setPlanRange, mapToBuilder, go, capital, setCapital, quotes, planIndex, setPlanIndex } = useApp();
@@ -78,7 +85,7 @@ export default function Plan() {
     }));
   };
 
-  // the best strategy on risk among the five shown (uses the combo currently selected in each slot)
+  // the best strategy on risk among the strategies shown (uses the combo currently selected in each slot)
   const shown = res ? res.slots.filter((s) => s.strategy).map((s) => {
     const list = [s.strategy!, ...(s.strategy!.combos ?? [])];
     return { rank: s.rank, a: list[Math.min(comboSel[s.rank] ?? 0, list.length - 1)] };
@@ -194,12 +201,31 @@ export default function Plan() {
             best={sel.sl.rank === bestRank ? bestPick!.reason : undefined}
             combos={sel.lst} comboIdx={sel.idx} all={shown.map((x) => ({ rank: x.rank, title: slotAt(x.rank)!.title, a: x.a }))} onPick={setSelected} onCombo={(i) => setComboSel((c) => ({ ...c, [sel.sl.rank]: i }))}
             onEdit={() => mapToBuilder(toLegs(cur), "plan", meta)}
-            onApplyHedge={(h) => mapToBuilder([...toLegs(cur), { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }], "plan",
-              { ...meta, appliedLabel: `Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E` })}
+            onApplyHedge={(h) => mapToBuilder(mergeLeg(toLegs(cur), { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }), "plan",
+              { ...meta, appliedLabel: `Add hedge: ${legAction(h)}` })}
             onMap={(add, title) => mapToBuilder([...toLegs(cur), ...add.map((n) => ({ expiry: n.expiry, strike: n.strike, right: n.right, lots: n.lots }))], "plan",
               { ...meta, appliedLabel: `Suggestion: ${title ?? "added legs"}` })} />
         );
       })()}
+      {!busy && res && (res.futures_alternative ? (() => {
+        const fa = res.futures_alternative!;
+        const meta = {
+          original: toLegs(fa), originalLabel: `Original: futures-based ${fa.name} from Plan`,
+          params: { down: req.down_pct, up: req.up_pct, target: req.target_profit, maxLots: req.max_lots_per_strike },
+        };
+        return (
+          <section className="flex flex-col gap-4 border-t border-[var(--line)] pt-8" aria-label="Futures-based alternative">
+            <div>
+              <h3 className="t-title">Futures-based alternative</h3>
+              <p className="t-small muted mt-1">The best strategy that holds the index future, with long options covering it. Shown next to the ranked strategies, never instead of them.{fa.meets_target ? "" : " It does not meet your target."}</p>
+            </div>
+            <StrategyView key={`fut-${fa.name}`} a={fa} rank={(res?.slots.length ?? 5) + 1} title="Futures-based alternative" combos={[fa]} comboIdx={0} onCombo={() => undefined}
+              onEdit={() => mapToBuilder(toLegs(fa), "plan", meta)}
+              onApplyHedge={(h) => mapToBuilder(mergeLeg(toLegs(fa), { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }), "plan", { ...meta, appliedLabel: `Add hedge: ${legAction(h)}` })}
+              onMap={(add, title) => mapToBuilder([...toLegs(fa), ...add.map((n) => ({ expiry: n.expiry, strike: n.strike, right: n.right, lots: n.lots }))], "plan", { ...meta, appliedLabel: `Suggestion: ${title ?? "added legs"}` })} />
+          </section>
+        );
+      })() : res.futures_alternative_note ? <p className="t-small muted">{res.futures_alternative_note}</p> : null)}
       {res && res.notes.length > 0 && <details className="t-small muted"><summary className="cursor-pointer">Data notes ({res.notes.length})</summary><ul className="mt-1 list-disc pl-5">{res.notes.map((n, i) => <li key={i}>{n}</li>)}</ul></details>}
       {res && <p className="t-caption">Target {inr(req.target_profit)} minimum profit after costs. {res.disclaimer}</p>}
     </div>

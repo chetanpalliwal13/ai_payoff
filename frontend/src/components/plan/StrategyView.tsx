@@ -4,7 +4,7 @@ import { toneStyle, type Tone } from "./RangeInput";
 import { Copy, Download, Pencil, Save, Star } from "lucide-react";
 import { useApp } from "../../App";
 import { api, toPricedLegs, type Analysis, type RepairLeg } from "../../api";
-import { inr, lvl, pct } from "../../lib/format";
+import { inr, lvl, pct, legName } from "../../lib/format";
 import Explorer from "../Explorer";
 import { UnderlyingCtx } from "../../lib/underlying";
 import { MaxLossSugs } from "../Repairs";
@@ -15,6 +15,7 @@ import StickyBar, { type NavSection } from "./StickyBar";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/shadcn/tabs";
 import { CountUp, Reveal } from "../../lib/motion";
 import { cn } from "@/lib/utils";
+import RightTag, { strikeText } from "../RightTag";
 
 export type { CompareRow };
 
@@ -72,7 +73,7 @@ function Panel({ title, right, children, className = "", icon, tone = "accent" }
 /** Orders as a plain table: hairline rows, right-aligned numbers, totals row. */
 function OrdersTable({ a }: { a: Analysis }) {
   const [copied, setCopied] = useState(false);
-  const text = a.legs.map((l) => `${l.side} ${l.lots} lot (${l.quantity} qty) ${a.underlying ?? "NIFTY"} ${l.expiry} ${l.strike} ${l.right}E @ limit ${l.entry_price.toFixed(2)}`).join("\n");
+  const text = a.legs.map((l) => `${l.side} ${l.lots} lot (${l.quantity} qty) ${a.underlying ?? "NIFTY"} ${l.expiry} ${legName(l)} @ limit ${l.entry_price.toFixed(2)}`).join("\n");
   const charges = Object.values(a.costs.entry).reduce((s, v) => s + (typeof v === "number" ? v : 0), 0);
   const credit = a.net_premium >= 0;
   const th = "";
@@ -92,7 +93,7 @@ function OrdersTable({ a }: { a: Analysis }) {
             {a.legs.map((l, i) => (
               <tr key={i}>
                 <td><span className={cn("inline-flex h-7 min-w-[52px] items-center justify-center rounded-md px-2.5 text-[12.5px] font-bold", l.side === "BUY" ? "bg-[var(--accent)] text-white" : "bg-[var(--bad)] text-white")}>{l.side === "BUY" ? "BUY" : "SELL"}</span></td>
-                <td className="font-semibold"><span className="mr-2">{a.underlying ?? "NIFTY"} {l.strike}</span><span className={cn("mr-2 inline-flex h-5 items-center rounded px-1.5 text-[11.5px] font-bold", l.right === "C" ? "bg-[var(--good-soft)] text-[var(--good-ink)]" : "bg-[var(--bad-soft)] text-[var(--bad-ink)]")}>{l.right === "C" ? "CE" : "PE"}</span><span className="font-normal text-[var(--ink-2)]">{l.expiry}</span></td>
+                <td className="font-semibold"><span className="mr-2">{a.underlying ?? "NIFTY"} {strikeText(l)}</span><RightTag right={l.right} className="mr-2" /><span className="font-normal text-[var(--ink-2)]">{l.expiry}</span></td>
                 <td className={r}>{l.lots}</td>
                 <td className={r}>{l.quantity}</td>
                 <td className={cn("text-[var(--ink-2)]", r)}>{l.bid?.toFixed(2) ?? "—"} / {l.ask?.toFixed(2) ?? "—"}</td>

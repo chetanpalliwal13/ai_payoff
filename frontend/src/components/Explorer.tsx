@@ -3,7 +3,7 @@ import { api, type Analysis, type Curve, type PricedLeg } from "../api";
 import NumberFlow from "@number-flow/react";
 import { GreekTiles } from "./Live";
 import { useUnderlying } from "../lib/underlying";
-import { daysTo, inr, lvl, pct } from "../lib/format";
+import { daysTo, inr, lvl, pct, legName } from "../lib/format";
 import { interp, snapPct } from "../lib/interp";
 import PayoffChart, { type Series } from "./PayoffChart";
 import { Chip, ErrorNote, Spinner } from "./ui";
@@ -132,7 +132,7 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
     if (showMtm && curve.mtm) s.push({ name: mtmDays ? `Est. MTM in ${mtmDays}d` : "Est. MTM today", x: curve.x, y: curve.mtm, color: "var(--accent)", width: 2 });
     if (showLegs && curve.legs.length === legs.length) curve.legs.forEach((ys, i) => {
       const l = legs[i];
-      s.push({ name: `${l.lots > 0 ? "Buy" : "Sell"} ${Math.abs(l.lots)}× ${l.strike} ${l.right}E`, x: curve.x, y: ys, color: LEG_COLORS[i % LEG_COLORS.length], width: 1, faint: true });
+      s.push({ name: `${l.lots > 0 ? "Buy" : "Sell"} ${Math.abs(l.lots)}× ${legName(l)}`, x: curve.x, y: ys, color: LEG_COLORS[i % LEG_COLORS.length], width: 1, faint: true });
     });
     return s;
   }, [curve, showMtm, showLegs, mtmDays, legsKey]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -333,7 +333,7 @@ export default function Explorer({ legs, reference, range, sigma, compact, lotSi
                 const v = curve.legs[i] ? interp(curve.x, curve.legs[i], level) : NaN;
                 return (
                   <tr key={i}>
-                    <td><span className={l.lots > 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}>{l.lots > 0 ? "BUY" : "SELL"}</span> {Math.abs(l.lots)} lot{Math.abs(l.lots) > 1 ? "s" : ""} · {l.strike} {l.right}E · {l.expiry}</td>
+                    <td><span className={l.lots > 0 ? "text-[var(--good-ink)]" : "text-[var(--bad-ink)]"}>{l.lots > 0 ? "BUY" : "SELL"}</span> {Math.abs(l.lots)} lot{Math.abs(l.lots) > 1 ? "s" : ""} · {legName(l)} · {l.expiry}</td>
                     <td>₹{l.entry_price.toFixed(2)}</td>
                     <td className={`text-right ${tone(v)}`}>{inr(v, { sign: true })}</td>
                   </tr>

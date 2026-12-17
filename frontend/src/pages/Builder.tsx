@@ -2,7 +2,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import { Fragment, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { toast } from "sonner";
-import { api, summaryOf, type Analysis, type IndexInfo, type IndexQuote, type LegIn, type OptionChain, type OptionQuote, type Right } from "../api";
+import { api, summaryOf, type Analysis, type IndexInfo, type IndexQuote, type LegIn, type OptionChain, type OptionQuote, type Right, type FutureQuote } from "../api";
 import { useApp } from "../App";
 import VersionHistory from "../components/VersionHistory";
 import { useVersions } from "../hooks/useVersions";
@@ -15,7 +15,9 @@ import Explorer from "../components/Explorer";
 import { UnderlyingCtx } from "../lib/underlying";
 import { Button, Card, Chip, DataBadge, ErrorNote, Field, NumberInput, Spinner } from "../components/ui";
 import { useMarket } from "../hooks/useMarket";
-import { ago, daysTo, fmtDate, inr, lvl, pct } from "../lib/format";
+import { ago, daysTo, fmtDate, inr, lvl, pct, legName, legAction, mergeLeg } from "../lib/format";
+import FuturesStrip from "../components/builder/FuturesStrip";
+import RightTag, { strikeText } from "../components/RightTag";
 import DeleteButton from "../components/builder/ConfirmDelete";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "../components/shadcn/dropdown-menu";
 import { cn } from "@/lib/utils";
@@ -275,6 +277,14 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
   /** each index has its own workspace, so switching keeps every strategy and brings the other index's back */
   const switchIndex = (c: string) => { if (c !== index) setIndex(c); };
   useEffect(() => { api.indices().then((r) => setInfos(r.indices)).catch(() => undefined); }, []);
+  const [futs, setFuts] = useState<FutureQuote[]>([]);
+  useEffect(() => {
+    let live = true;
+    const load = () => api.futures(index).then((r) => live && setFuts(r.futures)).catch(() => live && setFuts([]));
+    load();
+    const t = setInterval(load, 10000);
+    return () => { live = false; clearInterval(t); };
+  }, [status?.adapter, index]);
 
   useEffect(() => {
     api.expiries(index).then((e) => { setExpiries(e.expiries); setExpiry((x) => x ?? e.expiries[0] ?? null); setErr(null); }).catch((e) => setErr(String(e.message)));
@@ -355,7 +365,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
   }, [chain]);
   const q = (k: number, r: Right) => chain?.quotes.find((x) => x.strike === k && x.right === r);
   const maxOI = useMemo(() => {
-    const m = { C: 1, P: 1 };
+    const m: Record<string, number> = { C: 1, P: 1 };
     chain?.quotes.forEach((x) => { m[x.right] = Math.max(m[x.right], x.open_interest ?? 0); });
     return m;
   }, [chain]);
@@ -482,8 +492,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
 
   const mapLegs = (add: { expiry: string; strike: number; right: Right; lots: number }[], title?: string) => {
     ver.setNote(`Suggestion: ${title ?? "added legs"}`);
-    setLegs((ls) => [...ls, ...add.filter((n) => !ls.some((l) => l.expiry === n.expiry && l.strike === n.strike && l.right === n.right))
-      .map((n) => ({ expiry: n.expiry, strike: n.strike, right: n.right, lots: n.lots }))]);
+    setLegs((ls) => add.reduce((acc, n) => mergeLeg(acc, { expiry: n.expiry, strike: n.right === "F" ? 0 : n.strike, right: n.right, lots: n.lots }), ls));
   };
 
   const lot = analysis?.lot_size ?? chain?.lot_size ?? 0;
@@ -491,7 +500,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
     const pl = analysis?.priced_legs?.find((x) => x.strike === l.strike && x.right === l.right && x.expiry === l.expiry);
     return { l, pl, px: l.price ?? pl?.entry_price ?? null };
   });
-  const usedPriced = pricedLegs.filter((p) => !p.l.off);
+  const usedPriced = pricedLegs.filter((p) => !p.l.off && p.l.right !== "F");   // option premium only: a future has no premium
   const netPerUnit = usedPriced.length && usedPriced.every((p) => p.px !== null)
     ? usedPriced.reduce((s, p) => s + (p.l.lots < 0 ? 1 : -1) * (p.px as number) * Math.abs(p.l.lots), 0) : null;
   const netPrem = analysis?.net_premium ?? (netPerUnit !== null && lot ? netPerUnit * lot : null);
@@ -506,12 +515,12 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
   // "Adjust all": whole-strategy edits, like TradingView's Adjust and Sensibull's Shift
   const step = info?.strike_step ?? 50;
   const flipAll = () => { touch(...legs.map(legKey)); ver.setNote("Flipped every leg"); setLegs((ls) => ls.map((l) => ({ ...l, lots: -l.lots }))); setAdjOpen(false); };
-  const canShift = (d: 1 | -1) => legs.length > 0 && legs.every((l) => !strikes.length || l.expiry !== expiry || strikes.includes(l.strike + d * step));
+  const canShift = (d: 1 | -1) => legs.some((l) => l.right !== "F") && legs.every((l) => l.right === "F" || !strikes.length || l.expiry !== expiry || strikes.includes(l.strike + d * step));
   const shiftAll = (d: 1 | -1) => {
     if (!canShift(d)) return;
     touch(...legs.map(legKey));
     ver.setNote(`Shifted every strike ${d > 0 ? "up" : "down"} ${step}`);
-    setLegs((ls) => ls.map((l) => ({ ...l, strike: l.strike + d * step, price: null })));
+    setLegs((ls) => ls.map((l) => (l.right === "F" ? l : { ...l, strike: l.strike + d * step, price: null })));
   };
   const useLivePrices = () => { ver.setNote("Back to live prices"); setLegs((ls) => ls.map((l) => ({ ...l, price: null }))); setAdjOpen(false); };
   const lowTabs: { id: "chain" | "ready" | "saved"; label: string; icon: ReactNode }[] = [
@@ -616,9 +625,9 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                   return (
                     <motion.tr key={`${l.expiry}${l.strike}${l.right}`} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -12 }} transition={spring} className={cn(l.off && "opacity-50")}>
                       <td className="!pl-4">
-                        <button type="button" onClick={() => { ver.setNote(`${l.off ? "Switched on" : "Switched off"} ${l.strike} ${l.right}E`); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, off: !x.off } : x))); }}
+                        <button type="button" onClick={() => { ver.setNote(`${l.off ? "Switched on" : "Switched off"} ${legName(l)}`); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, off: !x.off } : x))); }}
                           className="inline-flex size-7 items-center justify-center rounded-[5px] text-[var(--ink-2)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--ink)]" aria-pressed={!l.off}
-                          title={l.off ? "Switched off: left out of the numbers and the chart. Click to include it." : "Included. Click to leave it out without deleting it."} aria-label={`${l.off ? "Include" : "Leave out"} ${l.strike} ${l.right === "C" ? "call" : "put"}`}>
+                          title={l.off ? "Switched off: left out of the numbers and the chart. Click to include it." : "Included. Click to leave it out without deleting it."} aria-label={`${l.off ? "Include" : "Leave out"} ${legName(l)}`}>
                           {l.off ? <EyeSlash className="size-4" aria-hidden /> : <Eye className="size-4" aria-hidden />}
                         </button>
                       </td>
@@ -629,8 +638,8 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                         </button>
                       </td>
                       <td className="num whitespace-nowrap text-[12.5px] !font-normal" title={`${dte} day${dte === 1 ? "" : "s"} left${iv ? `, IV ${iv.toFixed(1)}%` : ""}`}>{fmtDate(l.expiry)}</td>
-                      <td className="num !font-semibold">{l.strike}</td>
-                      <td className="!font-normal text-[var(--ink-2)]">{l.right}E</td>
+                      <td className={cn("num !font-semibold", l.right === "F" && "!font-normal text-[var(--ink-2)]")}>{strikeText(l)}</td>
+                      <td className="!font-normal"><RightTag right={l.right} /></td>
                       <td>
                         <div className="inline-flex h-7 items-center overflow-hidden rounded-[6px] bg-[var(--sunken)]">
                           <button className="h-full w-6 transition-colors hover:bg-[var(--hover)] disabled:opacity-30" aria-label="One lot fewer" disabled={Math.abs(l.lots) <= 1} onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.max(1, Math.abs(x.lots) - 1) } : x))); }}>−</button>
@@ -642,14 +651,14 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                         <span className="inline-flex items-center justify-end gap-1.5">
                           {isManual && <span className="order-2 size-1.5 shrink-0 rounded-full bg-[var(--warn)]" title="Added or changed by you" aria-label="Added or changed by you" />}
                           <label className="inline-block">
-                            <span className="sr-only">Price override for {l.strike} {l.right}E</span>
+                            <span className="sr-only">Price override for {legName(l)}</span>
                             <input className="num h-7 w-20 rounded-[6px] border border-transparent bg-[var(--sunken)] px-2 text-right text-[13px] !font-normal placeholder:text-[var(--ink-3)] focus:border-[var(--accent)] focus:bg-[var(--surface)] focus:outline-none" inputMode="decimal" placeholder={px !== null ? px.toFixed(2) : "auto"} title="Manual price override (marks the result indicative); empty = live bid/ask"
                               value={l.price ?? ""} onChange={(e) => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, price: e.target.value === "" ? null : Number(e.target.value) } : x))); }} />
                           </label>
                         </span>
                       </td>
                       <td className="!pr-4 text-right">
-                        <DeleteButton label={`Delete ${l.strike} ${l.right === "C" ? "call" : "put"} leg`} onDelete={() => setLegs((ls) => ls.filter((_, j) => j !== i))} />
+                        <DeleteButton label={`Delete ${legName(l)} leg`} onDelete={() => setLegs((ls) => ls.filter((_, j) => j !== i))} />
                       </td>
                     </motion.tr>
                   );
@@ -691,7 +700,8 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
         )}
         {addOpen && <div className="border-t border-[var(--line-soft)] px-4 py-3">
           <ManualLegForm expiries={expiries} defaultExpiry={expiry} defaultStrike={atmStrike} maxLots={maxLots} existing={legs}
-            onAdd={(leg) => { touch(legKey(leg)); ver.setNote(`Manual leg: ${leg.lots > 0 ? "BUY" : "SELL"} ${Math.abs(leg.lots)} lot${Math.abs(leg.lots) > 1 ? "s" : ""} ${leg.strike} ${leg.right}E`); setLegs((ls) => [...ls, leg]); }} />
+            futureExpiries={futs.map((f) => f.expiry)}
+            onAdd={(leg) => { touch(legKey(leg)); ver.setNote(`Manual leg: ${legAction(leg)}`); setLegs((ls) => [...ls, leg]); }} />
         </div>}
         {setOpen && <div className="border-t border-[var(--line-soft)] px-4 py-3">
           <p className="mb-3 text-[12.5px] text-[var(--ink-3)]">Range {pct(down)} to {pct(up)}, target {target === null ? "none" : inr(target)}, max {maxLots} lots per strike, capital {capital ? inr(capital) : "no limit"}</p>
@@ -750,6 +760,9 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
               </div>
               {chainError && <ErrorNote>{chainError}</ErrorNote>}
               {chain && chain.notes.length > 0 && <p className="t-caption mb-1">{chain.notes.join(" ")}</p>}
+              <div className="mb-4"><FuturesStrip futures={futs} lot={chain?.lot_size ?? lot}
+                held={Object.fromEntries(legs.filter((l) => l.right === "F" && !l.off).map((l) => [l.expiry, l.lots]))}
+                onAdd={(e, dir) => { const leg = { expiry: e, strike: 0, right: "F" as Right, lots: dir }; touch(legKey(leg)); ver.setNote(`Futures: ${legAction(leg)}`); setLegs((ls) => mergeLeg(ls, leg)); }} /></div>
               <p className="t-caption mb-3">Click a <b className="text-[var(--bad-ink)]">bid</b> to sell or an <b className="text-[var(--accent)]">ask</b> to buy 1 lot. Click again to add lots (max {maxLots} per strike).</p>
               <div ref={chainBox} className="no-scrollbar relative max-h-[22rem] overflow-auto rounded-[6px] xl:max-h-[560px] border border-[var(--line)]">
                 <table className="w-full text-sm max-sm:text-[13px]" aria-label={`${index} option chain`}>
@@ -806,7 +819,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                 describe={(st: BState) => `${st.legs.length} legs, ${st.down}% to +${st.up}%, target ${st.target ?? "none"}, max ${st.maxLots} lots`}
                 detail={(st: BState, prev: BState | null) => ({
                   changes: prev ? [...describeLegs(prev.legs, st.legs), ...describeParams([["Range down", prev.down, st.down], ["Range up", prev.up, st.up], ["Target", prev.target, st.target], ["Max lots", prev.maxLots, st.maxLots]])] : [],
-                  legs: st.legs.map((l) => ({ buy: l.lots > 0, lots: Math.abs(l.lots), text: `${l.strike} ${l.right}E, ${fmtDate(l.expiry)}`, price: l.price })),
+                  legs: st.legs.map((l) => ({ buy: l.lots > 0, lots: Math.abs(l.lots), text: `${legName(l)}, ${fmtDate(l.expiry)}`, price: l.price })),
                   params: `Range ${st.down}% to +${st.up}%, target ${st.target === null ? "none" : inr(st.target)}, max ${st.maxLots} lots per strike`,
                 })} />)}
             </motion.div>
@@ -843,7 +856,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
         )}
       </div>
     </div>
-    {analysis && <StrategyDetail key={tick} hideChart a={analysis} onMap={mapLegs} onApplyHedge={(h) => { ver.setNote(`Add hedge: BUY ${h.lots} lot${h.lots > 1 ? "s" : ""} ${h.strike} ${h.right}E`); setLegs((ls) => [...ls, { expiry: h.expiry, strike: h.strike, right: h.right, lots: h.lots }]); }} />}
+    {analysis && <StrategyDetail key={tick} hideChart a={analysis} onMap={mapLegs} onApplyHedge={(h) => { ver.setNote(`Add hedge: ${legAction(h)}`); setLegs((ls) => mergeLeg(ls, { expiry: h.expiry, strike: h.right === "F" ? 0 : h.strike, right: h.right, lots: h.lots })); }} />}
     </div>
     </UnderlyingCtx.Provider>
   );

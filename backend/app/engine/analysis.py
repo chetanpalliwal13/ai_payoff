@@ -12,6 +12,38 @@ def _fmt_inr(x: float) -> str:
 
 
 def classify(legs: list[Leg]) -> str:
+    futs = [l for l in legs if l.is_future]
+    opts = [l for l in legs if not l.is_future]
+    if not futs:
+        return _classify_options(opts)
+    net_f = sum(l.lots for l in futs)
+    if not opts:
+        return ("Long future" if net_f > 0 else "Short future") if len(futs) == 1 else "Futures calendar spread"
+    calls = [l for l in opts if l.right == "C"]
+    puts = [l for l in opts if l.right == "P"]
+    if len(futs) == 1 and len(opts) <= 2:
+        lc = [l for l in calls if l.lots > 0]; sc = [l for l in calls if l.lots < 0]
+        lp = [l for l in puts if l.lots > 0]; sp = [l for l in puts if l.lots < 0]
+        if net_f > 0:
+            if len(opts) == 1 and lp:
+                return "Protective put (long future)"
+            if len(opts) == 1 and sc:
+                return "Covered call (long future)"
+            if len(opts) == 2 and lp and sc:
+                return "Collar (long future)"
+        else:
+            if len(opts) == 1 and lc:
+                return "Protective call (short future)"
+            if len(opts) == 1 and sp:
+                return "Covered put (short future)"
+            if len(opts) == 2 and lc and sp:
+                return "Collar (short future)"
+    return f"{_classify_options(opts)} + {'long' if net_f > 0 else 'short'} future hedge"
+
+
+def _classify_options(legs: list[Leg]) -> str:
+    if not legs:
+        return "Empty"
     calls = sorted([l for l in legs if l.right == "C"], key=lambda l: l.strike)
     puts = sorted([l for l in legs if l.right == "P"], key=lambda l: l.strike)
     n = len(legs)
@@ -99,9 +131,11 @@ def analyze(eng: PayoffEngine, ref_spot: float, down_pct: float, up_pct: float,
             "side": "BUY" if lg.lots > 0 else "SELL", "lots": abs(lg.lots), "quantity": abs(q),
             "bid": lg.quote_bid, "ask": lg.quote_ask, "ltp": lg.quote_ltp,
             "entry_price": round(lg.entry_price, 2), "price_basis": lg.price_basis.value,
-            "premium_cashflow": round(-q * lg.entry_price, 2),
+            "premium_cashflow": 0.0 if lg.is_future else round(-q * lg.entry_price, 2),
             "entry_costs": round(eng._entry[i]["total"], 2),
             "iv": lg.iv,
+            "instrument": "FUT" if lg.is_future else "OPT",
+            "notional": round(abs(q) * lg.entry_price, 2) if lg.is_future else None,
         })
 
     def pct(x):
@@ -135,6 +169,13 @@ def analyze(eng: PayoffEngine, ref_spot: float, down_pct: float, up_pct: float,
         "legs": legs_out,
         "expiries": [str(e) for e in eng.expiries],
         "valuation": "EXACT_EXPIRY" if eng.exact else "MODEL_FIRST_EXPIRY",
+        "has_futures": eng.has_futures,
+        "futures_note": (None if not eng.has_futures else
+                         ("A future that expires after the options is valued at the option expiry as the index plus "
+                          f"the modelled futures gap ({eng.costs.fut_basis_start:.0f} points after the last expiry, "
+                          f"{eng.costs.fut_basis_end:.0f} in the final week): MODEL, the real gap can differ."
+                          if eng.futures_carry_model else
+                          "Futures settle in cash at the index level on their expiry: their P&L is exact.")),
         "reference_spot": ref_spot,
         "range": {"down_pct": down_pct, "up_pct": up_pct, "low": round(a, 2), "high": round(b, 2)},
         "min_profit_in_range": round(rng["min"], 2),
@@ -173,7 +214,8 @@ def analyze(eng: PayoffEngine, ref_spot: float, down_pct: float, up_pct: float,
             m = eng.margin_estimate(ref_spot * (1 + p / 100))
             stressed.append({"pct": p, "margin_estimate": m["estimate"]})
         out["naked_safety"] = {
-            "warning": "Uncovered short options. Losses can far exceed the premium received. "
+            "warning": ("Uncovered short options or futures. " if eng.has_futures else "Uncovered short options. ")
+                       + "Losses can far exceed the premium received. "
                        + ("Upside loss is unlimited. " if ext["max_loss_unlimited"] else "")
                        + "Margin can rise sharply on adverse moves or volatility spikes. Interim MTM losses "
                          "can be larger than expiry P&L suggests.",

@@ -5,11 +5,13 @@ import { Check, Coins, Copy as CopyIcon, Crosshair, Lightning, ListChecks, Recei
 import InsightSection, { type InsightTone } from "./InsightSection";
 import { TOOL_BTN } from "./builder/buttons";
 import { useApp } from "../App";
-import { api, toPricedLegs, type Analysis, type RepairLeg } from "../api";
-import { inr, lvl, pct } from "../lib/format";
+import { api, toPricedLegs, type Analysis, type RepairLeg, type Right } from "../api";
+import { inr, lvl, pct, legName } from "../lib/format";
 import Explorer from "./Explorer";
 import { bestRepair, FloatingPanel, MaxLossSugs, RepairList, useRowPopover } from "./Repairs";
 import { Button, CountUp, DataBadge, Segmented, Stat } from "./ui";
+import RightTag, { strikeText } from "./RightTag";
+import { FuturesHedgePanel, TimeHedgePanel } from "./HedgePlus";
 
 /** Quiet outlined 8px tag (status), not a coloured pill. */
 function Tag({ children, tone, title }: { children: React.ReactNode; tone?: "bad" | "warn"; title?: string }) {
@@ -23,7 +25,7 @@ export function NakedWarning({ a }: { a: Analysis }) {
   const ns = a.naked_safety;
   return (
     <div role="alert" className="rounded-md border-2 border-[var(--bad)] bg-[var(--bad-fill)] p-4">
-      <div className="t-body mb-1 font-semibold text-[var(--bad-ink)]">⚠ HIGH RISK: uncovered (naked) short options</div>
+      <div className="t-body mb-1 font-semibold text-[var(--bad-ink)]">⚠ HIGH RISK: uncovered (naked) {a.has_futures ? "position" : "short options"}</div>
       <p className="t-body mb-3">{ns.warning}</p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <Stat label="Loss starts below" value={a.loss_start.lower ? lvl(a.loss_start.lower) : "—"} sub={a.loss_start.lower_pct !== null ? pct(a.loss_start.lower_pct) + " from spot" : undefined} />
@@ -39,7 +41,7 @@ export function NakedWarning({ a }: { a: Analysis }) {
 
 export function LegTable({ a }: { a: Analysis }) {
   const [copied, setCopied] = useState(false);
-  const text = a.legs.map((l) => `${l.side} ${l.lots} lot (${l.quantity} qty) ${a.underlying ?? "NIFTY"} ${l.expiry} ${l.strike} ${l.right}E @ limit ${l.entry_price.toFixed(2)}`).join("\n");
+  const text = a.legs.map((l) => `${l.side} ${l.lots} lot (${l.quantity} qty) ${a.underlying ?? "NIFTY"} ${l.expiry} ${legName(l)} @ limit ${l.entry_price.toFixed(2)}`).join("\n");
   return (
     <div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
@@ -61,7 +63,7 @@ export function LegTable({ a }: { a: Analysis }) {
               {a.legs.map((l, i) => (
                 <tr key={i}>
                   <td className="!pl-4"><span className={`inline-flex h-7 min-w-[52px] items-center justify-center rounded-md px-2.5 text-[12.5px] font-bold text-white ${l.side === "BUY" ? "bg-[var(--accent)]" : "bg-[var(--bad)]"}`}>{l.side === "BUY" ? "BUY" : "SELL"}</span></td>
-                  <td className="font-semibold"><span className="mr-2">{a.underlying ?? "NIFTY"} {l.strike}</span><span className={`mr-2 inline-flex h-5 items-center rounded px-1.5 text-[11.5px] font-bold ${l.right === "C" ? "bg-[var(--good-soft)] text-[var(--good-ink)]" : "bg-[var(--bad-soft)] text-[var(--bad-ink)]"}`}>{l.right === "C" ? "CE" : "PE"}</span><span className="font-normal text-[var(--ink-2)]">{l.expiry}</span></td>
+                  <td className="font-semibold"><span className="mr-2">{a.underlying ?? "NIFTY"} {strikeText(l)}</span><RightTag right={l.right} className="mr-2" /><span className="font-normal text-[var(--ink-2)]">{l.expiry}</span></td>
                   <td className="num text-right">{l.lots}</td><td className="num text-right">{l.quantity}</td>
                   <td className="num text-right text-[var(--ink-2)]">{l.bid?.toFixed(2) ?? "—"} / {l.ask?.toFixed(2) ?? "—"}</td>
                   <td className="num text-right font-medium">₹{l.entry_price.toFixed(2)}<span className={`block text-[12px] font-normal ${l.price_basis === "BID_ASK" ? "text-[var(--ink-3)]" : "text-[var(--warn-ink)]"}`}>{l.price_basis === "BID_ASK" ? (l.side === "BUY" ? "ask plus slippage" : "bid minus slippage") : l.price_basis}</span></td>
@@ -233,7 +235,7 @@ export function StressTable({ a, onMap, onHover }: { a: Analysis; onMap?: (add: 
   );
 }
 
-export interface HedgeLeg { expiry: string; strike: number; right: "C" | "P"; lots: number; price: number; price_basis: string }
+export interface HedgeLeg { expiry: string; strike: number; right: Right; lots: number; price: number | null; price_basis: string }
 
 type HedgeSug = NonNullable<Analysis["hedges"]>["suggestions"][number];
 
@@ -300,7 +302,7 @@ function HedgeCard({ s, band, underlying, best, defaultOpen, onApply }: { s: Hed
               </div>
               <div className="flex flex-wrap items-center gap-x-4 gap-y-1 rounded-md bg-[var(--surface-2)] px-3.5 py-2.5 text-[13px]">
                 <span className={`inline-flex h-6 items-center rounded-md px-2 text-xs font-semibold ${buy ? "bg-[var(--accent-soft)] text-[var(--accent)]" : "bg-[var(--bad-fill)] text-[var(--bad-ink)]"}`}>{buy ? "Buy" : "Sell"} {Math.abs(s.add_leg.lots)} lot{Math.abs(s.add_leg.lots) > 1 ? "s" : ""}</span>
-                <span className="num font-medium">{s.add_leg.strike} {s.add_leg.right}E</span>
+                <span className="num font-medium">{legName(s.add_leg)}</span>
                 <span className="num text-[var(--ink-2)]">{s.add_leg.expiry}</span>
                 <span className="num text-[var(--ink-2)]">@ ₹{s.add_leg.price.toFixed(2)}</span>
                 <span className="text-[var(--ink-2)]">{s.pricing}</span>
@@ -337,7 +339,7 @@ function HedgeCompare({ list, band, onApply }: { list: HedgeSug[]; band: number;
               <tr key={s.title}>
                 <td><span className="flex items-center gap-2">
                   {up ? <TrendUp weight="fill" className="size-4 text-[var(--good-ink)]" /> : <TrendDown weight="fill" className="size-4 text-[var(--bad-ink)]" />}
-                  <span className="font-medium">{buy ? "Buy" : "Sell"} {Math.abs(s.add_leg.lots)} × {s.add_leg.strike} {s.add_leg.right}E</span>
+                  <span className="font-medium">{buy ? "Buy" : "Sell"} {Math.abs(s.add_leg.lots)} × {legName(s.add_leg)}</span>
                 </span></td>
                 <td className="text-right">{inr(s.hedge_cost)}</td>
                 <td className="text-right"><span className="text-[var(--ink-2)]">{inr(s.worst_before)}</span> → <span className="font-semibold text-[var(--good-ink)]">{inr(s.worst_after)}</span></td>
@@ -362,6 +364,7 @@ export function HedgePanel({ a, onApply }: { a: Analysis; onApply?: (leg: HedgeL
   const sorted = [...h.suggestions].sort((x, y) => (Math.abs(y.worst_after - x.worst_after) > 100 ? y.worst_after - x.worst_after : y.after.min_profit_in_range - x.after.min_profit_in_range));
   return (
     <div className="flex flex-col gap-3">
+      <h5 className="text-[15px] font-semibold">Hedge with an option in the same expiry</h5>
       {h.suggestions.length === 0 && h.no_hedge_reason && <p className="t-body text-[var(--ink-2)]">✓ {h.no_hedge_reason}</p>}
       {h.suggestions.length > 0 && (
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -389,6 +392,8 @@ export function HedgePanel({ a, onApply }: { a: Analysis; onApply?: (leg: HedgeL
         </details>
       )}
       <p className="t-caption">{h.note}</p>
+      {h.futures && <div className="mt-4 border-t border-[var(--line)] pt-5"><FuturesHedgePanel a={a} onApply={onApply} /></div>}
+      {h.time_hedges && <div className="mt-4 border-t border-[var(--line)] pt-5"><TimeHedgePanel a={a} onApply={onApply} /></div>}
     </div>
   );
 }
@@ -446,10 +451,11 @@ export function StrategySection({ a, rank, title, flag, onEdit, onApplyHedge, on
         <div className="min-w-0 flex-1">
           {title && <div className="t-label">{best && <span className="t-caption mr-2 rounded-lg border border-[var(--good)] px-1.5 py-0.5 font-medium normal-case !text-[var(--good-ink)]">Best on risk</span>}{title}</div>}
           <h2 className="t-heading">{a.name}</h2>
-          <div className="num t-small text-[var(--ink-2)]">{a.legs.length} legs · expiry {a.expiries.join(", ")} · spot {lvl(a.reference_spot)}</div>
+          <div className="num t-small text-[var(--ink-2)]">{a.legs.length} legs, expiry {a.expiries.join(", ")}, spot {lvl(a.reference_spot)}</div>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {naked ? <Tag tone="bad">High risk, uncovered</Tag> : <Tag>Defined risk</Tag>}
+          {naked ? <Tag tone="bad">High risk, undefined loss</Tag> : <Tag>Defined risk</Tag>}
+          {!!a.limit_warnings?.length && <Tag tone="warn" title={a.limit_warnings.join(", ")}>Over your limits: {a.limit_warnings.map((w) => (w.startsWith("estimated") ? "capital" : "max loss")).join(", ")}</Tag>}
           {a.target !== null && (a.meets_target ? <Tag>Meets target</Tag> : <Tag tone="warn">Target not met</Tag>)}
           {flag === "TARGET_NOT_MET" && !a.target && <Tag tone="warn">Target not met</Tag>}
           <DataBadge status={a.data_status?.split("/")[0]} className="t-caption rounded-lg px-2 font-medium tracking-normal" />

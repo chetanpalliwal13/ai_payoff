@@ -116,3 +116,29 @@ def test_repairs_and_combos(result):
                 assert r["pool"][i]["after"]["levels"][k] > r["before"]["levels"][k]
         for x in c.get("combos") or []:
             assert x["name"] == c["name"] and x["meets_target"] == c["meets_target"]
+
+
+def test_more_strategies_and_naked_past_limits(chains):
+    # Tight capital: naked strategies are still shown (flagged), and up to 8 ranked strategies come back.
+    r = optimize(chains, 26000.0, OptimizeRequest(num_strategies=8, capital=150000, max_loss=20000), 65)
+    slots = r["slots"]
+    assert [s["rank"] for s in slots][:5] == [1, 2, 3, 4, 5]
+    assert len(slots) > 5 and len(slots) <= 8
+    s5 = slots[4]["strategy"]
+    assert s5 is not None and s5["naked"] and slots[4]["flag"] == "HIGH_RISK"
+    assert s5["limit_warnings"], "naked past capital/max loss carries a warning instead of being hidden"
+    sigs = [tuple(sorted((l["expiry"], l["strike"], l["right"], l["side"], l["lots"]) for l in s["strategy"]["legs"]))
+            for s in slots if s["strategy"]]
+    assert len(sigs) == len(set(sigs))
+    for s in slots[5:]:
+        assert s["strategy"] and (s["flag"] == "HIGH_RISK") == s["strategy"]["naked"]
+
+
+def test_defined_risk_only_hides_naked_everywhere(chains):
+    r = optimize(chains, 26000.0, OptimizeRequest(num_strategies=7, defined_risk_only=True), 65)
+    assert all(not s["strategy"]["naked"] for s in r["slots"] if s["strategy"])
+
+
+def test_num_strategies_bounds():
+    with pytest.raises(Exception):
+        OptimizeRequest(num_strategies=21)

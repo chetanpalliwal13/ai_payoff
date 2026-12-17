@@ -8,7 +8,7 @@ from datetime import date, datetime
 from pathlib import Path
 
 from app.adapters.base import AdapterStatus, MarketDataAdapter
-from app.core.models import DataStatus, OptionChain
+from app.core.models import DataStatus, FutureQuote, OptionChain
 
 
 class ReplayAdapter(MarketDataAdapter):
@@ -60,10 +60,27 @@ class ReplayAdapter(MarketDataAdapter):
                 return ch
         raise ValueError(f"No recorded chain for {expiry}")
 
+    async def get_futures(self, underlying: str = "NIFTY", n: int = 3) -> list[FutureQuote]:
+        """Recorded futures quotes when the snapshot has them; otherwise fair-value MODEL quotes from the
+        recorded spot (older recordings have no futures)."""
+        self.require_supported(underlying)
+        rec = (self.data or {}).get("futures") or []
+        if rec:
+            out = []
+            for f in rec[:n]:
+                q = FutureQuote.model_validate(f)
+                q.status = DataStatus.REPLAY
+                q.note = f"REPLAY: recorded {self.data['recorded_at']}"
+                out.append(q)
+            return out
+        return await super().get_futures(underlying, n)
 
-def record_snapshot(path: str, source: str, spot: float, chains: list[OptionChain]) -> dict:
+
+def record_snapshot(path: str, source: str, spot: float, chains: list[OptionChain],
+                    futures: list[FutureQuote] | None = None) -> dict:
     payload = {"recorded_at": datetime.now().astimezone().isoformat(), "source": source, "spot": spot,
-               "chains": [json.loads(c.model_dump_json()) for c in chains]}
+               "chains": [json.loads(c.model_dump_json()) for c in chains],
+               "futures": [json.loads(f.model_dump_json()) for f in (futures or [])]}
     p = Path(path)
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(json.dumps(payload))

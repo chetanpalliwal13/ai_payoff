@@ -197,6 +197,17 @@ export default function Connect() {
               </div>
             </Section>
 
+            <Section title="Index futures" desc="Charged on the full futures value (notional), per order. Defaults: STT 0.05% on the sell side (from 1 Apr 2026), NSE 0.00173%, stamp 0.002% on buys. The gap model sets how far the future trades above the index: the start gap the day after the previous monthly expiry (typically 130 to 220 points), falling each week to the final-week gap (0 to 50), and 0 at expiry.">
+              <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                <Field label="Futures STT (sell)"><NumberInput suffix="%" step={0.005} value={+(costs.fut_stt_sell_rate * 100).toFixed(4)} onChange={(v) => setC("fut_stt_sell_rate", (v ?? 0) / 100)} /></Field>
+                <Field label="Futures exchange charge"><NumberInput suffix="%" step={0.0001} value={+(costs.fut_exchange_txn_rate * 100).toFixed(5)} onChange={(v) => setC("fut_exchange_txn_rate", (v ?? 0) / 100)} /></Field>
+                <Field label="Futures stamp duty (buy)"><NumberInput suffix="%" step={0.001} value={+(costs.fut_stamp_buy_rate * 100).toFixed(4)} onChange={(v) => setC("fut_stamp_buy_rate", (v ?? 0) / 100)} /></Field>
+                <Field label="Futures slippage per unit" hint="index points"><NumberInput step={0.05} value={costs.fut_slippage_per_unit} onChange={(v) => setC("fut_slippage_per_unit", v ?? 0)} /></Field>
+                <Field label="Gap after the last expiry" hint="points, typical 130 to 220"><NumberInput step={10} value={costs.fut_basis_start} onChange={(v) => setC("fut_basis_start", v ?? 200)} /></Field>
+                <Field label="Gap in the final week" hint="points, typical 0 to 50"><NumberInput step={5} value={costs.fut_basis_end} onChange={(v) => setC("fut_basis_end", v ?? 25)} /></Field>
+              </div>
+            </Section>
+
             <section className="grid gap-4 py-6 md:grid-cols-[260px_1fr] md:gap-8">
               <div />
               <div><Button kind="primary" onClick={() => costs && api.saveCosts(costs).then(() => setMsg("Cost settings saved"))}>Save cost settings</Button></div>

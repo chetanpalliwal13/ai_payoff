@@ -186,7 +186,7 @@ def render_report(a: dict[str, Any], title: str, curve: dict[str, Any] | None, g
         bid = f"{l['bid']:.2f}" if l.get('bid') else '&ndash;'
         ask = f"{l['ask']:.2f}" if l.get('ask') else '&ndash;'
         leg_rows += (f"<tr><td><span class='tag {'buy' if buy else 'sell'}'>{e(l['side'])}</span></td>"
-                     f"<td class='strong'>{l['strike']:g} {e(l['right'])}E</td><td>{e(l['expiry'])}</td>"
+                     f"<td class='strong'>{'Index future (FUT)' if l['right'] == 'F' else str(format(l['strike'], 'g')) + ' ' + e(l['right']) + 'E'}</td><td>{e(l['expiry'])}</td>"
                      f"<td class='r'>{l['lots']}</td><td class='r'>{l['quantity']}</td>"
                      f"<td class='r'>{bid}</td><td class='r'>{ask}</td>"
                      f"<td class='r strong'>{l['entry_price']:.2f}</td><td>{e(l['price_basis'])}</td>"
@@ -241,8 +241,40 @@ def render_report(a: dict[str, Any], title: str, curve: dict[str, Any] | None, g
                       f"<div class='hrow'><span>Worst case</span><span><s class='lossc'>{inr(h['worst_before'])}</s> &rarr; <b class='{tone(h['worst_after'])}c'>{inr(h['worst_after'])}</b></span></div>"
                       f"<div class='hrow'><span>Hedge cost</span><b>{inr(h['hedge_cost'])}</b></div>"
                       f"<div class='hrow'><span>Loss reduced by</span><b class='gainc'>{inr(h['stress_loss_reduced_by'])}</b></div>"
-                      f"<div class='mut small'>{al['lots']} lot &times; {al['strike']:g} {e(al['right'])}E @ &#8377;{al['price']:.2f} ({e(al['price_basis'])})</div></div>")
+                      f"<div class='mut small'>{al['lots']} lot &times; {'FUT ' + e(al['expiry']) if al['right'] == 'F' else format(al['strike'], 'g') + ' ' + e(al['right']) + 'E'} @ &#8377;{al['price']:.2f} ({e(al['price_basis'])})</div></div>")
         hedge_html = f"<section class='card'><h2>Hedge suggestions</h2><div class='hgrid'>{cards}</div></section>"
+    fh = hd.get("futures") or {}
+    if fh:
+        rec = fh.get("recommended")
+        c = fh.get("contract") or {}
+        gm = fh.get("gap_model") or {}
+        head = (f"<p class='mut small'>{e(c.get('name') or '')}: gap model {gm.get('start', 0):.0f} points after the last "
+                f"expiry down to {gm.get('end', 0):.0f} in the final week, today {gm.get('gap_today', 0):.0f}. Charges about "
+                f"{inr(fh.get('charges_per_lot'))} per lot, open and close.</p>")
+        if not rec:
+            body = f"<p class='mut small'>{e(fh.get('no_hedge_reason') or '')}</p>"
+        else:
+            sc = fh.get("scenarios") or []
+            ths = "".join(f"<th class='r'>{s_['level']:,.0f}<br><span class='mut'>{s_['pct']:+.1f}%</span></th>" for s_ in sc)
+            trs = ""
+            for w in fh.get("weeks") or []:
+                tds = "".join(f"<td class='r {tone(v)}c'>{inr(v, True)}<br><span class='mut'>without {inr(w0, True)}</span></td>"
+                              for v, w0 in zip(w["with"], w["without"]))
+                trs += f"<tr><td>{e(w['date'])}<br><span class='mut'>{e(w.get('event') or '')}</span></td><td class='r'>{w['gap']:.0f}</td>{tds}</tr>"
+            body = (f"<div class='htitle'>{e(rec['title'])}</div><p class='small'>{e(rec['verdict'])} {e(rec['close_note'])}</p>"
+                    f"<table><thead><tr><th>Date</th><th class='r'>Gap</th>{ths}</tr></thead><tbody>{trs}</tbody></table>")
+        hedge_html += f"<section class='card'><h2>Futures hedge, week by week</h2>{head}{body}</section>"
+    th = (hd.get("time_hedges") or {}).get("suggestions") or []
+    if th:
+        cards = ""
+        for t in th:
+            cards += (f"<div class='hcard'><div class='hside'>{'If NIFTY falls' if t['side'] == 'downside' else 'If NIFTY rallies'}</div>"
+                      f"<div class='htitle'>{e(t['title'])}</div>"
+                      f"<div class='hrow'><span>Worst case</span><span><s class='lossc'>{inr(t['worst_before'])}</s> &rarr; <b class='{tone(t['worst_after'])}c'>{inr(t['worst_after'])}</b></span></div>"
+                      f"<div class='hrow'><span>Hedge cost</span><b>{inr(t['hedge_cost'])}</b></div>"
+                      f"<div class='hrow'><span>Value left at near expiry</span><b>{inr(t['residual_value_at_near_expiry'])}</b></div>"
+                      f"<div class='mut small'>{e(t['roll_plan'])}</div></div>")
+        hedge_html += f"<section class='card'><h2>Next-expiry hedges</h2><div class='hgrid'>{cards}</div></section>"
 
     notes = "".join(f"<li>{e(n)}</li>" for n in (a.get("notes") or []))
     cs = a["costs"]

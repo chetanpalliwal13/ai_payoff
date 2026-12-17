@@ -215,7 +215,11 @@ export default function PlanForm({ req, set, profile, applyProfile, setProfile, 
           <Field label="Max lots per strike" tip="Most lots you will hold on any single strike (per CE or PE, depending on the limit scope in Advanced)." presets={<Presets values={LOT_PRESETS} current={req.max_lots_per_strike} fmt={String} onPick={(v) => set("max_lots_per_strike", v)} />}><NumberInput className={CONTROL} value={req.max_lots_per_strike} min={1} onChange={(v) => set("max_lots_per_strike", Math.max(1, v ?? 1))} /></Field>
           <Field label="Max legs (orders)" tip="Most option orders (legs) in one strategy. More legs can shape the payoff better but cost more in fees and slippage."><NumberInput className={CONTROL} value={req.max_legs} min={1} max={8} onChange={(v) => set("max_legs", Math.min(8, Math.max(1, v ?? 1)))} /></Field>
         </div>
-        <Toggle checked={req.defined_risk_only} onChange={(v) => set("defined_risk_only", v)} label="Defined-risk only (no naked)" />
+        <div className={FIELDS}>
+          <Field label="Strategies to show" hint="Ranked strategies in the results, 1 to 20. More takes longer to search."><NumberInput className={CONTROL} value={req.num_strategies ?? 5} min={1} max={20} onChange={(v) => set("num_strategies", Math.min(20, Math.max(1, v ?? 5)))} /></Field>
+        </div>
+        <Toggle checked={req.defined_risk_only} onChange={(v) => set("defined_risk_only", v)} label="Hide naked strategies (defined risk only)" />
+        <p className="t-caption">Naked strategies are shown by default, marked high risk, even when they go past your capital or max loss. Whether to take that risk is your call.</p>
         <div>
           <button type="button" className="flex items-center gap-1 text-[12.5px] font-medium text-[var(--accent)] hover:underline" aria-expanded={advanced} onClick={() => setAdvanced((a) => !a)}>
             Advanced limits <CaretDown className={cn("size-4 transition-transform", advanced && "rotate-180")} />

@@ -1,6 +1,7 @@
+import { legName } from "./format";
 interface L { expiry?: string; strike: number; right: string; lots: number }
 
-const name = (l: L) => `${l.lots > 0 ? "BUY" : "SELL"} ${Math.abs(l.lots)} lot${Math.abs(l.lots) > 1 ? "s" : ""} ${l.strike} ${l.right}E`;
+const name = (l: L) => `${l.lots > 0 ? "BUY" : "SELL"} ${Math.abs(l.lots)} lot${Math.abs(l.lots) > 1 ? "s" : ""} ${legName(l)}`;
 const key = (l: L) => `${l.expiry ?? ""}|${l.strike}|${l.right}`;
 
 /** Plain-English name for what changed between two leg lists. */
@@ -10,7 +11,7 @@ export function describeLegs(prev: L[], next: L[]): string[] {
   for (const [k, l] of n) {
     const o = p.get(k);
     if (!o) out.push(`Added ${name(l)}`);
-    else if (o.lots !== l.lots) out.push(`${l.strike} ${l.right}E: ${o.lots > 0 ? "+" : ""}${o.lots} → ${l.lots > 0 ? "+" : ""}${l.lots} lots`);
+    else if (o.lots !== l.lots) out.push(`${legName(l)}: ${o.lots > 0 ? "+" : ""}${o.lots} → ${l.lots > 0 ? "+" : ""}${l.lots} lots`);
   }
   for (const [k, l] of p) if (!n.has(k)) out.push(`Removed ${name(l)}`);
   return out;

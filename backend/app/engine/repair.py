@@ -41,7 +41,7 @@ def suggest_repairs(legs: list[Leg], lot_size: int, costs: CostConfig, spot: flo
     levels = sorted(set(levels or STRESS_PCTS))
     a, b = spot * (1 + down_pct / 100), spot * (1 + up_pct / 100)
     base_eng = PayoffEngine(legs, lot_size, costs, spot, r)
-    expiry = min(l.expiry for l in legs)
+    expiry = PayoffEngine(legs, lot_size, costs, spot, r).first_expiry   # options' first expiry
     held = {l.key for l in legs}
     T = years_to_expiry(expiry, datetime.now(IST))
     ivs = [l.iv for l in legs if l.iv]
@@ -81,8 +81,8 @@ def suggest_repairs(legs: list[Leg], lot_size: int, costs: CostConfig, spot: flo
                     bases.append(basis)
 
     stress_S = [spot * (1 + p / 100) for p in levels]
-    dom_lo = min(spot * (1 - EXTREME_DOMAIN), min(base_eng.strikes))
-    dom_hi = max(spot * (1 + EXTREME_DOMAIN), max(base_eng.strikes))
+    dom_lo = min(spot * (1 - EXTREME_DOMAIN), min(base_eng._kpts))
+    dom_hi = max(spot * (1 + EXTREME_DOMAIN), max(base_eng._kpts))
     grid = sorted({round(x, 4) for x in [a, b, dom_lo, dom_hi, *stress_S, *base_eng.strikes, *strikes]
                    if dom_lo <= x <= dom_hi})
     G = np.array(grid)
@@ -130,13 +130,13 @@ def suggest_repairs(legs: list[Leg], lot_size: int, costs: CostConfig, spot: flo
     def collect(i_idx: np.ndarray, j_idx: np.ndarray, V: np.ndarray, net_c: np.ndarray, tot_lots: np.ndarray,
                 debit: np.ndarray):
         mins = V[:, in_range].min(axis=1)
-        unl_all = (base_net["calls"] + net_c) < 0
+        unl_all = (base_net["upside"] + net_c) < 0
         # never worsen the worst case, never turn a defined loss into an unlimited one, keep the debit sane
         ok = (mins >= floor - 0.5) & (V.min(axis=1) >= ml_base - max(1000.0, 0.04 * abs(ml_base))) & (debit <= max_debit) & (~unl_all | base_unl)
         if not ok.any():
             return
         V = V[ok]
-        unl = (base_net["calls"] + net_c[ok]) < 0
+        unl = (base_net["upside"] + net_c[ok]) < 0
         f = np.column_stack([mins[ok], V.min(axis=1), V[:, lvl_idx], tot_lots[ok], unl.astype(float), debit[ok]])
         cand_i.append(i_idx[ok]); cand_j.append(j_idx[ok]); feats.append(f)
 
