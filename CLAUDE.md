@@ -12,7 +12,7 @@ Decision support only: it never places orders. Data is MOCK by default (syntheti
 ## Commands
 
 - Backend (from `backend/`): `.venv/Scripts/python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000`. Tests: `.venv/Scripts/python.exe -m pytest tests/test_api.py -q`. `test_history.py` can be slow.
-- Frontend (from `frontend/`): `npm run dev` (port 5173), `npx tsc --noEmit -p .` before finishing any UI change, `npm test` (vitest).
+- Frontend (from `frontend/`): `pnpm dev` (port 5173), `pnpm exec tsc --noEmit -p .` before finishing any UI change, `pnpm test` (vitest). The package manager is pnpm; do not use npm or commit a package-lock.json.
 - The backend does not auto-reload. Restart it after backend edits. If the UI hangs on "Recalculating" or shows no expiries, restart uvicorn and reload the page.
 
 ## Conventions

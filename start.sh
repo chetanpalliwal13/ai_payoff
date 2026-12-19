@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# QuantDrift - one-command start on Linux/macOS without Docker (Python 3.11+, Node 20+).
+# QuantDrift - one-command start on Linux/macOS without Docker (Python 3.11+, Node 20+, pnpm).
 set -euo pipefail
 root="$(cd "$(dirname "$0")" && pwd)"
-(cd "$root/frontend" && { [ -d node_modules ] || npm install; } && npm run build)
+(cd "$root/frontend" && { [ -d node_modules ] || pnpm install; } && pnpm run build)
 cd "$root/backend"
 [ -d .venv ] || python3 -m venv .venv
 .venv/bin/pip install -q -r requirements.txt

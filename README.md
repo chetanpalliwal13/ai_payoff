@@ -45,13 +45,13 @@ TWS runs on the host; the container reaches it at `host.docker.internal`. In TWS
 ```bash
 cd backend && python -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt
 cp .env.example .env && uvicorn app.main:app --reload            # http://127.0.0.1:8000/docs
-cd frontend && npm install && npm run dev                        # http://127.0.0.1:5173
+cd frontend && pnpm install && pnpm dev                        # http://127.0.0.1:5173
 ```
 
 ### Tests
 ```bash
 cd backend && pytest -q      # 20 tests: hand-calculated payoffs, costs, limits, optimizer, history, API
-cd frontend && npm test      # interpolation exactness
+cd frontend && pnpm test     # interpolation exactness
 ```
 
 ## Data modes (always labelled on screen)

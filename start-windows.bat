@@ -43,7 +43,7 @@ if defined PY (
 )
 
 REM --- 2. web app: use the prebuilt copy, rebuild only if Node.js is installed --------
-where npm >nul 2>&1
+where pnpm >nul 2>&1
 if errorlevel 1 (
   if not exist "%ROOT%\frontend\dist\index.html" goto :fail_node
   echo [2/5] Node.js not installed - using the prebuilt web app ^(fine for normal use^)
@@ -52,11 +52,11 @@ if errorlevel 1 (
 for /f "delims=" %%v in ('node -v') do echo [2/5] Node %%v found
 pushd "%ROOT%\frontend"
 if not exist "node_modules" (
-  echo [3/5] Installing web app packages ^(npm install, first run only^)...
-  call npm install || (popd & goto :fail_step)
+  echo [3/5] Installing web app packages ^(pnpm install, first run only^)...
+  call pnpm install || (popd & goto :fail_step)
 )
 echo [3/5] Building web app...
-call npm run build || (popd & goto :fail_step)
+call pnpm run build || (popd & goto :fail_step)
 popd
 
 :python_env
