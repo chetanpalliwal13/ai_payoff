@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import type { Analysis } from "../../api";
-import { inr, lvl } from "../../lib/format";
+import { daysTo, inr, lvl } from "../../lib/format";
 import { cn } from "@/lib/utils";
 
 const toneOf = (n: number): "good" | "bad" | undefined => (n > 0 ? "good" : n < 0 ? "bad" : undefined);
@@ -8,7 +8,7 @@ const signed = (n: number) => `${n >= 0 ? "+" : "−"}${inr(Math.abs(n))}`;
 
 function Tile({ label, tone, hint, children }: { label: string; tone?: "good" | "bad"; hint?: string; children: ReactNode }) {
   return (
-    <div title={hint} className={cn("min-w-0 flex-1 basis-[8.5rem] px-3.5 py-3", tone === "good" ? "bg-[var(--good-soft)]" : tone === "bad" ? "bg-[var(--bad-soft)]" : "bg-[var(--surface)]")}>
+    <div title={hint} className={cn("min-w-0 px-3.5 py-3", tone === "good" ? "bg-[var(--good-soft)]" : tone === "bad" ? "bg-[var(--bad-soft)]" : "bg-[var(--surface)]")}>
       <div className="text-[13px] font-medium text-[var(--ink-2)]">{label}</div>
       <div className={cn("num mt-1 whitespace-nowrap text-[20px] font-semibold leading-tight", tone === "good" && "text-[var(--good-ink)]", tone === "bad" && "text-[var(--bad-ink)]")}>{children}</div>
     </div>
@@ -19,8 +19,9 @@ function Tile({ label, tone, hint, children }: { label: string; tone?: "good" | 
 export function KpiStrip({ a }: { a: Analysis }) {
   const mp = a.max_profit_unlimited ? null : a.max_profit, ml = a.max_loss_unlimited || a.max_loss === null ? null : Math.abs(a.max_loss);
   const ratio = mp !== null && ml !== null && ml > 0 ? (Math.abs(mp) / ml).toFixed(2) : null;
+  const dte = a.priced_legs?.length ? Math.max(0, Math.round(Math.min(...a.priced_legs.map((l) => daysTo(l.expiry))))) : null;
   return (
-    <div className="mb-2 flex flex-wrap gap-px overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--line)]" aria-label="Key numbers">
+    <div className="mb-2 grid grid-cols-2 gap-px overflow-hidden rounded-[10px] border border-[var(--line)] bg-[var(--line)] sm:grid-cols-4" aria-label="Key numbers">
       <Tile label="Max profit" tone="good">{a.max_profit_unlimited ? "Unlimited" : inr(a.max_profit ?? a.max_profit_in_range, { sign: true })}</Tile>
       <Tile label="Max loss" tone="bad">{ml === null ? "Unlimited" : inr(-ml)}</Tile>
       <Tile label="Risk / reward" hint="Max profit divided by max loss">{ratio ?? "—"}</Tile>
@@ -34,6 +35,9 @@ export function KpiStrip({ a }: { a: Analysis }) {
         ) : "—"}
       </Tile>
       <Tile label={a.net_premium >= 0 ? "Net credit" : "Net debit"} tone={toneOf(a.net_premium)}>{inr(Math.abs(a.net_premium))}</Tile>
+      <Tile label="Margin (est.)" hint="Estimate, not your broker's figure">{inr(a.margin.estimate)}</Tile>
+      <Tile label="Worst case on margin" tone={a.return_on_margin !== null && a.return_on_margin < 0 ? "bad" : undefined} hint="Worst result inside the range, divided by the estimated margin">{a.return_on_margin === null ? "—" : `${a.return_on_margin < 0 ? "−" : "+"}${Math.abs(a.return_on_margin * 100).toFixed(1)}%`}</Tile>
+      <Tile label="Days to expiry" hint="Nearest expiry among the legs">{dte === null ? "—" : dte}</Tile>
     </div>
   );
 }

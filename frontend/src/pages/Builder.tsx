@@ -568,7 +568,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
     )}
     {tip && createPortal(<TipCard tip={tip} a={tipA} base={legs.length ? analysis : null} />, document.body)}
     <IndexBar infos={infos} quotes={quotes} value={index} onChange={switchIndex} chain={chain} spot={spot} info={info} />
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]">
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,6fr)_minmax(0,7fr)]">
       {/* ---------- left: the strategy being built ---------- */}
       <section className="card min-w-0 overflow-hidden p-0 xl:sticky xl:top-[calc(var(--header-h,56px)+12px)] xl:max-h-[calc(100vh-var(--header-h,56px)-24px)] xl:overflow-y-auto no-scrollbar" aria-label={slot.name}>
         <header className="relative px-4 pb-3 pt-3.5">
@@ -615,17 +615,17 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
             <p className="mx-auto mt-1 max-w-xs text-[13px] text-[var(--ink-3)]">Click a bid or ask in the option chain below, or pick an idea under Ready-made.</p>
           </div>
         ) : <div className="overflow-x-auto">
-          <table className="tbl tbl-premium min-w-[460px] text-[13px]" aria-label="Strategy legs">
+          <table className="tbl tbl-premium tbl-legs min-w-[460px] text-[13px]" aria-label="Strategy legs">
             <thead>
               <tr>
-                <th className="w-9 !pl-4"><span className="sr-only">Include in the calculation</span></th>
+                <th className="w-9"><span className="sr-only">Include in the calculation</span></th>
                 <th className="w-10">B/S</th>
                 <th>Expiry</th>
                 <th>Strike</th>
                 <th>Type</th>
                 <th>Lots</th>
                 <th className="text-right">Price</th>
-                <th className="w-10 !pr-4"><span className="sr-only">Remove</span></th>
+                <th className="w-10"><span className="sr-only">Remove</span></th>
               </tr>
             </thead>
             <tbody>
@@ -638,7 +638,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                   const isManual = manual.includes(legKey(l));
                   return (
                     <motion.tr key={`${l.expiry}${l.strike}${l.right}`} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -12 }} transition={spring} className={cn(l.off && "opacity-50")}>
-                      <td className="!pl-4">
+                      <td>
                         <button type="button" onClick={() => { ver.setNote(`${l.off ? "Switched on" : "Switched off"} ${legName(l)}`); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, off: !x.off } : x))); }}
                           className="inline-flex size-7 items-center justify-center rounded-[5px] text-[var(--ink-2)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--ink)]" aria-pressed={!l.off}
                           title={l.off ? "Switched off: left out of the numbers and the chart. Click to include it." : "Included. Click to leave it out without deleting it."} aria-label={`${l.off ? "Include" : "Leave out"} ${legName(l)}`}>
@@ -666,12 +666,12 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                           {isManual && <span className="order-2 size-1.5 shrink-0 rounded-full bg-[var(--warn)]" title="Added or changed by you" aria-label="Added or changed by you" />}
                           <label className="inline-block">
                             <span className="sr-only">Price override for {legName(l)}</span>
-                            <input className="num h-7 w-20 rounded-[6px] border border-transparent bg-[var(--sunken)] px-2 text-right text-[13px] !font-normal placeholder:text-[var(--ink-3)] focus:border-[var(--accent)] focus:bg-[var(--surface)] focus:outline-none" inputMode="decimal" placeholder={px !== null ? px.toFixed(2) : "auto"} title="Manual price override (marks the result indicative); empty = live bid/ask"
+                            <input className="num h-7 w-[4.5rem] rounded-[6px] border border-transparent bg-[var(--sunken)] px-2 text-right text-[13px] !font-normal placeholder:text-[var(--ink-3)] focus:border-[var(--accent)] focus:bg-[var(--surface)] focus:outline-none" inputMode="decimal" placeholder={px !== null ? px.toFixed(2) : "auto"} title="Manual price override (marks the result indicative); empty = live bid/ask"
                               value={l.price ?? ""} onChange={(e) => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, price: e.target.value === "" ? null : Number(e.target.value) } : x))); }} />
                           </label>
                         </span>
                       </td>
-                      <td className="!pr-4 text-right">
+                      <td className="text-right">
                         <DeleteButton label={`Delete ${legName(l)} leg`} onDelete={() => setLegs((ls) => ls.filter((_, j) => j !== i))} />
                       </td>
                     </motion.tr>
@@ -843,7 +843,6 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
 
       {/* ---------- right: what the position looks like ---------- */}
       <div className="flex min-w-0 flex-col gap-4">
-        <StrategyTable wsApi={wsApi} index={index} />
         <div id="payoff-card" className="scroll-mt-20">
         {analysis?.priced_legs?.length ? (
           <Card icon={<ChartLineUp weight="fill" />} title={<span className="flex items-center gap-2 text-[16px]">Payoff of {slot.name} {busy && <Spinner />}</span>} right={<span className="num t-caption">{analysis.lot_size ? `lot ${analysis.lot_size}` : ""}</span>}>
@@ -855,6 +854,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
           <Card title="Payoff">{busy && legs.length > 0 ? <div className="grid min-h-[22rem] gap-3 p-2" aria-busy="true" aria-label="Pricing the strategy"><Skeleton className="h-6 w-1/3" /><Skeleton className="min-h-[16rem] w-full" /><Skeleton className="h-4 w-2/3" /></div> : <div className="grid min-h-[22rem] place-items-center text-center"><div><div className="t-title">Your payoff appears here</div><p className="t-body muted mt-1 max-w-xs">Click a bid or ask in the option chain, or pick an idea under Ready-made.</p></div></div>}</Card>
         )}
         </div>
+        <StrategyTable wsApi={wsApi} index={index} />
         {legs.length > 0 && (
           <div className="card p-4">
             <div className="mb-3 flex items-center gap-2.5">

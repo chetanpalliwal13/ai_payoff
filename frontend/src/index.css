@@ -222,6 +222,10 @@ html::-webkit-scrollbar { display: none; }
 @layer components {
   .tbl-premium thead th { background: linear-gradient(180deg, var(--sunken), color-mix(in srgb, var(--sunken) 55%, var(--surface))); border-bottom: 2px solid var(--line); padding: 12px 10px; font-size: 13.5px; font-weight: 600; letter-spacing: .01em; color: var(--ink); }
   .tbl-premium thead th:first-child { border-top-left-radius: 9px; }
+  /* leg table: tight cell padding so eight columns fit the builder pane without a sideways scrollbar */
+  .tbl-legs thead th, .tbl-legs tbody td { padding-inline: 6px; }
+  .tbl-legs thead th:first-child, .tbl-legs tbody td:first-child { padding-left: 12px; }
+  .tbl-legs thead th:last-child, .tbl-legs tbody td:last-child { padding-right: 10px; }
   .tbl-premium thead th:last-child { border-top-right-radius: 9px; }
   .tbl.is-num :is(th, td):not(:first-child) { text-align: right; }
 }
