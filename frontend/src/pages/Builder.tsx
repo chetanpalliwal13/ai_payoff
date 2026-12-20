@@ -25,8 +25,9 @@ import { cn } from "@/lib/utils";
 import { Change, Level, Px } from "../components/Live";
 import { fadeSwap, spring } from "../lib/motion";
 import { indexLook } from "../components/plan/IndexPicker";
-import { ArrowCounterClockwise, ArrowsClockwise, CaretUp, ChartLineUp, ChatText, CheckCircle, ClockCounterClockwise, FloppyDisk, Lightbulb, ListBullets, Plus, Eye, EyeSlash, PencilSimple, SlidersHorizontal, Stack, WarningCircle } from "@phosphor-icons/react";
-import { PRIMARY_BTN, TOOL_BTN } from "../components/builder/buttons";
+import { ArrowsClockwise, FlagBanner, ArrowUUpLeft, ArrowUUpRight, CaretDown, CaretUp, ChartLineUp, ChatText, CheckCircle, ClockCounterClockwise, FloppyDisk, Lightbulb, ListBullets, Plus, Eye, EyeSlash, PencilSimple, SlidersHorizontal, Stack, WarningCircle } from "@phosphor-icons/react";
+import { PRIMARY_BTN, TOOL_BTN, TOOL_ICON_BTN } from "../components/builder/buttons";
+import { Popover, PopoverContent, PopoverTrigger } from "../components/shadcn/popover";
 import Hint from "../components/builder/Tip";
 import { Skeleton } from "../components/shadcn/skeleton";
 import { GreeksStrip, KpiStrip } from "../components/builder/KeyStrip";
@@ -35,7 +36,8 @@ import { toneStyle, type Tone } from "../components/plan/RangeInput";
 import { useWorkspace, type WorkspaceApi } from "../hooks/useWorkspace";
 import { MAX_SLOTS, onLegs, type StrategySlot } from "../lib/slots";
 import { plainSummary } from "../lib/plainSummary";
-import StrategyTable from "../components/builder/StrategyTable";
+import CompareRail from "../components/builder/CompareRail";
+import { useCompareModel, type CompareModel } from "../hooks/useCompareModel";
 
 
 const fmtOI = (x: number | null) => (x === null ? "—" : x >= 1e5 ? `${(x / 1e5).toFixed(1)}L` : x.toLocaleString("en-IN"));
@@ -202,6 +204,8 @@ export default function Builder() {
   const [index, setIndexState] = useState<string>(() => localStorage.getItem("qd_live_index") ?? planIndex);
   const setIndex = (c: string) => { setIndexState(c); localStorage.setItem("qd_live_index", c); };
   const wsApi = useWorkspace(index);
+  const model = useCompareModel(wsApi, index);
+  const [railOpen, setRailOpen] = useState(false);
   const handoffs = useRef(new Map<string, Handoff>());
   const [pending, setPending] = useState<{ legs: LegIn[]; meta: typeof builderMeta } | null>(null);
 
@@ -226,10 +230,10 @@ export default function Builder() {
     setPending(null);
   }, [pending, index]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return <SlotBuilder key={`${index}:${wsApi.active.id}`} slot={wsApi.active} wsApi={wsApi} index={index} setIndex={setIndex} handoff={handoffs.current.get(wsApi.active.id)} onHandoffUsed={() => handoffs.current.delete(wsApi.active.id)} />;
+  return <SlotBuilder key={`${index}:${wsApi.active.id}`} slot={wsApi.active} wsApi={wsApi} model={model} railOpen={railOpen} setRailOpen={setRailOpen} index={index} setIndex={setIndex} handoff={handoffs.current.get(wsApi.active.id)} onHandoffUsed={() => handoffs.current.delete(wsApi.active.id)} />;
 }
 
-function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: { slot: StrategySlot; wsApi: WorkspaceApi; index: string; setIndex: (c: string) => void; handoff?: Handoff; onHandoffUsed: () => void }) {
+function SlotBuilder({ slot, wsApi, model, railOpen, setRailOpen, index, setIndex, handoff, onHandoffUsed }: { slot: StrategySlot; wsApi: WorkspaceApi; model: CompareModel; railOpen: boolean; setRailOpen: (v: boolean) => void; index: string; setIndex: (c: string) => void; handoff?: Handoff; onHandoffUsed: () => void }) {
   const { backTo, goBack, capital, setCapital, quotes } = useApp();
   const [adjOpen, setAdjOpen] = useState(false);
   const [renaming, setRenaming] = useState(false);
@@ -260,7 +264,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
   const [saveOpen, setSaveOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
   const [setOpen, setSetOpen] = useState(false);
-  const [lowTab, setLowTab] = useState<"chain" | "ready" | "saved">("chain");
+  const [lowTab, setLowTab] = useState<"chain" | "ready">("chain");
   /** open interest and IV columns are off by default so Bid and Ask read clearly */
   const [showOiIv, setShowOiIv] = useState(false);
   /** on phones the chain drops its LTP columns so Calls, Strike and Puts fit without sideways scrolling */
@@ -323,7 +327,6 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
   // no legs: back to the option chain; otherwise the last chosen tab stays
   useEffect(() => { if (!legs.length) setLowTab("chain"); }, [legs.length]);
   const originalItem = ver.items.find((v) => v.original) ?? null;
-  const isOriginalShown = originalItem !== null && ver.currentId === originalItem.id;
   const fromPlan = !!originalItem?.label.includes("from Plan");
   const recalc = () => { force.current = true; setTick((t) => t + 1); };
   // the strategy's own name is the saved name once you have given it one
@@ -537,8 +540,68 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
     setLegs((ls) => ls.map((l) => (l.right === "F" ? l : { ...l, strike: l.strike + d * step, price: null })));
   };
   const useLivePrices = () => { ver.setNote("Back to live prices"); setLegs((ls) => ls.map((l) => ({ ...l, price: null }))); setAdjOpen(false); };
-  const lowTabs: { id: "chain" | "ready" | "saved"; label: string; icon: ReactNode }[] = [
-    { id: "chain", label: "Option chain", icon: <ListBullets weight="bold" /> }, { id: "ready", label: "Ready-made ideas", icon: <Lightbulb weight="bold" /> }, { id: "saved", label: `Edit history (${ver.items.length})`, icon: <ClockCounterClockwise weight="bold" /> },
+  // per-leg edits: step the strike or move the expiry without deleting and re-adding the leg
+  const strikeFree = (l: LegIn, strike: number, expiryTo: string) => !legs.some((x) => legKey(x) === legKey({ ...l, strike, expiry: expiryTo }));
+  const canStepLeg = (l: LegIn, d: 1 | -1) => l.right !== "F" && (!strikes.length || l.expiry !== expiry || strikes.includes(l.strike + d * step)) && strikeFree(l, l.strike + d * step, l.expiry);
+  const stepLeg = (i: number, d: 1 | -1) => {
+    const l = legs[i];
+    if (!l || !canStepLeg(l, d)) return;
+    const next = { ...l, strike: l.strike + d * step, price: null };
+    touch(legKey(next)); ver.setNote(`Moved ${legName(l)} to ${next.strike}`);
+    setLegs((ls) => ls.map((x, j) => (j === i ? next : x)));
+  };
+  const moveLegExpiry = (i: number, to: string) => {
+    const l = legs[i];
+    if (!l || to === l.expiry || !strikeFree(l, l.strike, to)) return;
+    const next = { ...l, expiry: to, price: null };
+    touch(legKey(next)); ver.setNote(`Moved ${legName(l)} to expiry ${fmtDate(to)}`);
+    setLegs((ls) => ls.map((x, j) => (j === i ? next : x)));
+  };
+  const flipLeg = (i: number) => { const l = legs[i]; if (!l) return; touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: -x.lots } : x))); };
+  const onRowKey = (e: React.KeyboardEvent<HTMLTableRowElement>, i: number) => {
+    if (e.target !== e.currentTarget || e.metaKey || e.ctrlKey || e.altKey) return;
+    const k = e.key.toLowerCase();
+    if (k === "arrowup" || k === "arrowdown") { e.preventDefault(); stepLeg(i, k === "arrowup" ? 1 : -1); }
+    else if (k === "b" || k === "s") { e.preventDefault(); flipLeg(i); }
+  };
+  // undo and redo walk the version list one step at a time
+  const verIdx = ver.items.findIndex((v) => v.id === ver.currentId);
+  const undoItem = verIdx > 0 ? ver.items[verIdx - 1] : null;
+  const redoItem = verIdx >= 0 && verIdx < ver.items.length - 1 ? ver.items[verIdx + 1] : null;
+  const restorePoints = [...ver.items.filter((v) => v.original), ...ver.items.filter((v) => v.point).reverse()];
+  const setRestorePoint = () => {
+    if (ver.items.find((v) => v.id === ver.currentId)?.original) { toast("This is already the original", { description: "The original is always kept. Change something, then set a restore point." }); return; }
+    const n = ver.items.filter((v) => v.point).length + 1;
+    ver.mark(bstate, `Restore point ${n}`);
+    toast(`Restore point ${n} set`, { description: "Find it under Restore in the strategy header." });
+  };
+  const undoRef = useRef<() => void>(() => {}), redoRef = useRef<() => void>(() => {});
+  undoRef.current = () => { if (undoItem) restore(undoItem.id); };
+  redoRef.current = () => { if (redoItem) restore(redoItem.id); };
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z") return;
+      const t = e.target as HTMLElement | null;
+      if (t && (t.tagName === "INPUT" || t.tagName === "TEXTAREA" || t.tagName === "SELECT" || t.isContentEditable)) return;
+      e.preventDefault();
+      (e.shiftKey ? redoRef : undoRef).current();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+  const historyPanel = (
+    ver.items.length === 0 ? <p className="px-4 py-8 text-center text-[13px] text-[var(--ink-3)]">Steps appear here as you build. You can restore any of them.</p> : (
+      
+              <VersionHistory embedded items={ver.items} currentId={ver.currentId} onRestore={restore} onClear={ver.clear}
+                describe={(st: BState) => `${st.legs.length} legs, ${st.down}% to +${st.up}%, target ${st.target ?? "none"}, max ${st.maxLots} lots`}
+                detail={(st: BState, prev: BState | null) => ({
+                  changes: prev ? [...describeLegs(prev.legs, st.legs), ...describeParams([["Range down", prev.down, st.down], ["Range up", prev.up, st.up], ["Target", prev.target, st.target], ["Max lots", prev.maxLots, st.maxLots]])] : [],
+                  legs: st.legs.map((l) => ({ buy: l.lots > 0, lots: Math.abs(l.lots), text: `${legName(l)}, ${fmtDate(l.expiry)}`, price: l.price })),
+                  params: `Range ${st.down}% to +${st.up}%, target ${st.target === null ? "none" : inr(st.target)}, max ${st.maxLots} lots per strike`,
+                })} />)
+  );
+  const lowTabs: { id: "chain" | "ready"; label: string; icon: ReactNode }[] = [
+    { id: "chain", label: "Option chain", icon: <ListBullets weight="bold" /> }, { id: "ready", label: "Ready-made ideas", icon: <Lightbulb weight="bold" /> },
   ];
   const statItems = (a: Analysis) => {
     const mp = a.max_profit_unlimited ? null : a.max_profit, ml = a.max_loss_unlimited || a.max_loss === null ? null : Math.abs(a.max_loss);
@@ -568,7 +631,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
     )}
     {tip && createPortal(<TipCard tip={tip} a={tipA} base={legs.length ? analysis : null} />, document.body)}
     <IndexBar infos={infos} quotes={quotes} value={index} onChange={switchIndex} chain={chain} spot={spot} info={info} />
-    <div className="grid items-start gap-4 xl:grid-cols-[minmax(0,6fr)_minmax(0,7fr)]">
+    <div className="grid items-start gap-4 xl:grid-cols-[minmax(35.5rem,6fr)_minmax(0,7fr)_auto]">
       {/* ---------- left: the strategy being built ---------- */}
       <section className="card min-w-0 overflow-hidden p-0 xl:sticky xl:top-[calc(var(--header-h,56px)+12px)] xl:max-h-[calc(100vh-var(--header-h,56px)-24px)] xl:overflow-y-auto no-scrollbar" aria-label={slot.name}>
         <header className="relative px-4 pb-3 pt-3.5">
@@ -587,6 +650,12 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
             )}
             <span className="num text-[12.5px] text-[var(--ink-3)]">{legs.length} leg{legs.length === 1 ? "" : "s"}{legs.some((l) => l.off) ? `, ${legs.filter((l) => l.off).length} off` : ""}</span>
             <div className="ml-auto flex flex-wrap items-center gap-2">
+              <Hint label={undoItem ? `Undo: ${undoItem.label}` : "Nothing to undo"}><button type="button" className={TOOL_ICON_BTN} onClick={() => undoItem && restore(undoItem.id)} disabled={!undoItem} aria-label="Undo"><ArrowUUpLeft className="size-4" aria-hidden /></button></Hint>
+              <Hint label={redoItem ? `Redo: ${redoItem.label}` : "Nothing to redo"}><button type="button" className={TOOL_ICON_BTN} onClick={() => redoItem && restore(redoItem.id)} disabled={!redoItem} aria-label="Redo"><ArrowUUpRight className="size-4" aria-hidden /></button></Hint>
+              <Popover>
+                <PopoverTrigger asChild><button type="button" className={TOOL_BTN} title="Every step you took, with numbers. Click one to go back to it."><ClockCounterClockwise className="size-4" aria-hidden />History<span className="num text-[var(--ink-3)]">{ver.items.length}</span></button></PopoverTrigger>
+                <PopoverContent align="end" className="max-h-[70vh] w-[min(30rem,92vw)] overflow-y-auto p-0">{historyPanel}</PopoverContent>
+              </Popover>
               <DropdownMenu open={adjOpen} onOpenChange={setAdjOpen}>
                 <DropdownMenuTrigger asChild>
                   <button type="button" className={cn(TOOL_BTN, !legs.length && "!hidden")} disabled={!legs.length} title="Change every leg at once"><SlidersHorizontal className="size-4" aria-hidden />Adjust all</button>
@@ -603,7 +672,22 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                   <DropdownMenuItem onSelect={() => setLegs([])}><span className="font-medium text-[var(--bad-ink)]">Clear all legs</span><span className="text-[12px] text-[var(--ink-3)]">Remove every leg from this strategy</span></DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              {originalItem && <Hint label="Load the strategy exactly as we gave it to you, without your additions"><button type="button" className={TOOL_BTN} onClick={() => restore(originalItem.id)} disabled={isOriginalShown}><ArrowCounterClockwise className="size-4" aria-hidden />{fromPlan ? "Reset to ours" : "Reset"}</button></Hint>}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button type="button" className={TOOL_BTN} title="Go back to the original or to a point you set"><FlagBanner className="size-4" aria-hidden />Restore{restorePoints.length > 0 && <span className="num text-[var(--ink-3)]">{restorePoints.length}</span>}</button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end" className="w-80">
+                  <DropdownMenuLabel>Restore points</DropdownMenuLabel>
+                  <DropdownMenuItem disabled={!legs.length} onSelect={setRestorePoint}><span className="font-medium">Set a restore point here</span><span className="text-[12px] text-[var(--ink-3)]">Keeps this exact strategy so you can come back to it later</span></DropdownMenuItem>
+                  {restorePoints.length > 0 && <DropdownMenuSeparator />}
+                  {restorePoints.map((v) => (
+                    <DropdownMenuItem key={v.id} disabled={v.id === ver.currentId} onSelect={() => { restore(v.id); toast(`Restored: ${v.label}`, { action: { label: "Undo", onClick: () => undoRef.current() } }); }}>
+                      <span className="font-medium">{v.original ? (fromPlan ? "Ours, as we gave it" : "Original") : v.label}{v.id === ver.currentId ? ", shown now" : ""}</span>
+                      <span className="num text-[12px] text-[var(--ink-3)]">{new Date(v.at).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}, {v.state.legs.length} leg{v.state.legs.length === 1 ? "" : "s"}{v.summary?.maxLoss != null ? `, max loss ${inr(v.summary.maxLoss)}` : v.summary?.unlimited ? ", loss unlimited" : ""}</span>
+                    </DropdownMenuItem>
+                  ))}
+                </DropdownMenuContent>
+              </DropdownMenu>
             </div>
           </div>
           <button type="button" onClick={() => document.getElementById("payoff-card")?.scrollIntoView({ behavior: "smooth", block: "start" })}
@@ -637,7 +721,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                   const iv = ivRaw ? (ivRaw < 3 ? ivRaw * 100 : ivRaw) : null;
                   const isManual = manual.includes(legKey(l));
                   return (
-                    <motion.tr key={`${l.expiry}${l.strike}${l.right}`} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -12 }} transition={spring} className={cn(l.off && "opacity-50")}>
+                    <motion.tr key={`${l.expiry}${l.strike}${l.right}`} layout initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, x: -12 }} transition={spring} tabIndex={0} onKeyDown={(e) => onRowKey(e, i)} className={cn(l.off && "opacity-50")}>
                       <td>
                         <button type="button" onClick={() => { ver.setNote(`${l.off ? "Switched on" : "Switched off"} ${legName(l)}`); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, off: !x.off } : x))); }}
                           className="inline-flex size-7 items-center justify-center rounded-[5px] text-[var(--ink-2)] transition-colors hover:bg-[var(--hover)] hover:text-[var(--ink)]" aria-pressed={!l.off}
@@ -651,14 +735,29 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                           <SideBadge buy={buy} />
                         </button>
                       </td>
-                      <td className="num whitespace-nowrap text-[12.5px] !font-normal" title={`${dte} day${dte === 1 ? "" : "s"} left${iv ? `, IV ${iv.toFixed(1)}%` : ""}`}>{fmtDate(l.expiry)}</td>
-                      <td className={cn("num !font-semibold", l.right === "F" && "!font-normal text-[var(--ink-2)]")}>{strikeText(l)}</td>
+                      <td className="num whitespace-nowrap text-[12.5px] !font-normal" title={`${dte} day${dte === 1 ? "" : "s"} left${iv ? `, IV ${iv.toFixed(1)}%` : ""}`}>
+                        {l.right === "F" ? fmtDate(l.expiry) : (
+                          <select value={l.expiry} onChange={(e) => moveLegExpiry(i, e.target.value)} aria-label={`Expiry of ${legName(l)}`}
+                            className="num h-7 w-[6rem] cursor-pointer rounded-[6px] border border-transparent bg-transparent px-0.5 text-[12.5px] hover:bg-[var(--hover)] focus:border-[var(--accent)] focus:outline-none">
+                            {(expiries.includes(l.expiry) ? expiries : [l.expiry, ...expiries]).map((e) => <option key={e} value={e}>{fmtDate(e).replace(/^\w+, /, "")}</option>)}
+                          </select>
+                        )}
+                      </td>
+                      <td className={cn("num !font-semibold", l.right === "F" && "!font-normal text-[var(--ink-2)]")}>
+                        {l.right === "F" ? strikeText(l) : (
+                          <span className="inline-flex items-center">
+                            <button type="button" className="inline-flex size-5 items-center justify-center rounded-[5px] text-[var(--ink-3)] hover:bg-[var(--hover)] hover:text-[var(--ink)] disabled:opacity-30" disabled={!canStepLeg(l, -1)} onClick={() => stepLeg(i, -1)} aria-label={`Strike down one step for ${legName(l)}`} title="Strike down (or press the down arrow on the row)"><CaretDown className="size-3.5" aria-hidden /></button>
+                            <span className="min-w-[2.7rem] text-center">{strikeText(l)}</span>
+                            <button type="button" className="inline-flex size-5 items-center justify-center rounded-[5px] text-[var(--ink-3)] hover:bg-[var(--hover)] hover:text-[var(--ink)] disabled:opacity-30" disabled={!canStepLeg(l, 1)} onClick={() => stepLeg(i, 1)} aria-label={`Strike up one step for ${legName(l)}`} title="Strike up (or press the up arrow on the row)"><CaretUp className="size-3.5" aria-hidden /></button>
+                          </span>
+                        )}
+                      </td>
                       <td className="!font-normal"><RightTag right={l.right} /></td>
                       <td>
                         <div className="inline-flex h-7 items-center overflow-hidden rounded-[6px] bg-[var(--sunken)]">
-                          <button className="h-full w-6 transition-colors hover:bg-[var(--hover)] disabled:opacity-30" aria-label="One lot fewer" disabled={Math.abs(l.lots) <= 1} onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.max(1, Math.abs(x.lots) - 1) } : x))); }}>−</button>
+                          <button className="h-full w-5 transition-colors hover:bg-[var(--hover)] disabled:opacity-30" aria-label="One lot fewer" disabled={Math.abs(l.lots) <= 1} onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.max(1, Math.abs(x.lots) - 1) } : x))); }}>−</button>
                           <span className="num w-6 text-center text-[12.5px] font-medium" aria-label={`${Math.abs(l.lots)} lot${Math.abs(l.lots) > 1 ? "s" : ""}`}>{Math.abs(l.lots)}</span>
-                          <button className="h-full w-6 transition-colors hover:bg-[var(--hover)] disabled:opacity-30" aria-label="One lot more" disabled={Math.abs(l.lots) >= maxLots} onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.abs(x.lots) + 1) } : x))); }}>+</button>
+                          <button className="h-full w-5 transition-colors hover:bg-[var(--hover)] disabled:opacity-30" aria-label="One lot more" disabled={Math.abs(l.lots) >= maxLots} onClick={() => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, lots: Math.sign(x.lots) * Math.min(maxLots, Math.abs(x.lots) + 1) } : x))); }}>+</button>
                         </div>
                       </td>
                       <td className="text-right">
@@ -666,7 +765,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
                           {isManual && <span className="order-2 size-1.5 shrink-0 rounded-full bg-[var(--warn)]" title="Added or changed by you" aria-label="Added or changed by you" />}
                           <label className="inline-block">
                             <span className="sr-only">Price override for {legName(l)}</span>
-                            <input className="num h-7 w-[4.5rem] rounded-[6px] border border-transparent bg-[var(--sunken)] px-2 text-right text-[13px] !font-normal placeholder:text-[var(--ink-3)] focus:border-[var(--accent)] focus:bg-[var(--surface)] focus:outline-none" inputMode="decimal" placeholder={px !== null ? px.toFixed(2) : "auto"} title="Manual price override (marks the result indicative); empty = live bid/ask"
+                            <input className="num h-7 w-[4rem] rounded-[6px] border border-transparent bg-[var(--sunken)] px-2 text-right text-[13px] !font-normal placeholder:text-[var(--ink-2)] focus:border-[var(--accent)] focus:bg-[var(--surface)] focus:outline-none" inputMode="decimal" placeholder={px !== null ? px.toFixed(2) : "auto"} title="Manual price override (marks the result indicative); empty = live bid/ask"
                               value={l.price ?? ""} onChange={(e) => { touch(legKey(l)); setLegs((ls) => ls.map((x, j) => (j === i ? { ...x, price: e.target.value === "" ? null : Number(e.target.value) } : x))); }} />
                           </label>
                         </span>
@@ -700,8 +799,8 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
         <div className="flex flex-wrap gap-2 px-4 pb-3 pt-1">
           <button type="button" className={OUTLINE_BTN} aria-expanded={addOpen} onClick={() => setAddOpen((v) => !v)}>{addOpen ? <CaretUp className="size-4" aria-hidden /> : <Plus className="size-4" aria-hidden />}{addOpen ? "Hide leg form" : "Add leg"}</button>
           <button type="button" className={OUTLINE_BTN} aria-expanded={setOpen} onClick={() => setSetOpen((v) => !v)} title={`ATM IV ${atmIv ? `${atmIv.toFixed(1)}%` : "—"}, lot ${lot || "—"}`}><SlidersHorizontal className="size-4" aria-hidden />Assumptions</button>
-          <Hint label="Keep this strategy on the Saved page"><button type="button" className={OUTLINE_BTN} onClick={startSave} disabled={!analysis?.priced_legs?.length || busy}><FloppyDisk className="size-4" aria-hidden />Save</button></Hint>
-          <Hint label="Re-run every section for the strategy as it is now"><button type="button" className={cn(PRIMARY_BTN, "min-w-[8rem] flex-1")} onClick={recalc} disabled={!legs.length || busy}>{busy ? <><Spinner /> Recalculating</> : <><ArrowsClockwise className="size-4" aria-hidden />Recalculate</>}</button></Hint>
+          <Hint label="Keep this strategy on the Saved page"><button type="button" className={cn(PRIMARY_BTN, "min-w-[8rem] flex-1")} onClick={startSave} disabled={!analysis?.priced_legs?.length || busy}><FloppyDisk className="size-4" aria-hidden />Save</button></Hint>
+          <Hint label="Numbers update as you edit. Use this to fetch fresh quotes and re-run every section."><button type="button" className={TOOL_BTN} onClick={recalc} disabled={!legs.length || busy} aria-label="Refresh quotes and recalculate">{busy ? <Spinner /> : <ArrowsClockwise className="size-4" aria-hidden />}Refresh</button></Hint>
         </div>
         {saveOpen && (
           <form onSubmit={(e) => { e.preventDefault(); void doSave(); }} className="mx-4 mb-3 flex flex-wrap items-center gap-2 rounded-[6px] bg-[var(--accent-soft)] p-2.5">
@@ -732,9 +831,9 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
             {busy ? <span className="inline-flex items-center gap-2 rounded-full bg-[var(--sunken)] px-3 py-1 text-[12.5px] font-medium text-[var(--ink-2)]"><Spinner /> Recalculating every section</span>
               : okAt && analysis ? <span className="inline-flex items-center gap-1.5 text-[12.5px] text-[var(--ink-3)]"><CheckCircle className="size-4" aria-hidden />Updated {new Date(okAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}{manual.length ? `, ${manual.length} manual change${manual.length > 1 ? "s" : ""}` : ""}</span> : null}
             {analysis && analysis.target !== null && (
-              <span className={cn("ml-auto inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12.5px] font-medium", analysis.meets_target ? "bg-[var(--good-soft)] text-[var(--good-ink)]" : "bg-[var(--bad-soft)] text-[var(--bad-ink)]")}>
+              <span className="ml-auto inline-flex items-center gap-1.5 rounded-full bg-[var(--sunken)] px-3 py-1 text-[12.5px] font-medium text-[var(--ink-2)]" title="The profit target carried over from the Plan page. Change it under Assumptions.">
                 {analysis.meets_target ? <CheckCircle weight="fill" className="size-4" aria-hidden /> : <WarningCircle weight="fill" className="size-4" aria-hidden />}
-                {analysis.meets_target ? "Meets your target" : "Misses your target"}
+                {analysis.meets_target ? `Target ${inr(analysis.target ?? 0)}: met across the range` : `Target ${inr(analysis.target ?? 0)}: not met across the range`}
               </span>
             )}
             {err && <div className="w-full"><ErrorNote>{err}</ErrorNote></div>}
@@ -746,7 +845,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
               const on = lowTab === t.id;
               return (
                 <button key={t.id} type="button" role="tab" aria-selected={on} onClick={() => setLowTab(t.id)}
-                  className={cn(t.id === "saved" && "ml-auto", "relative -mb-px h-10 shrink-0 whitespace-nowrap rounded-t-[8px] px-4 max-sm:px-3 text-[13.5px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)] after:absolute after:inset-x-3 after:bottom-0 after:h-[2.5px] after:rounded-full after:transition-colors", on ? "font-semibold text-[var(--ink)] after:bg-[var(--accent)]" : "font-medium text-[var(--ink-2)] after:bg-transparent hover:bg-[var(--hover)] hover:text-[var(--ink)]")}>
+                  className={cn("relative -mb-px h-10 shrink-0 whitespace-nowrap rounded-t-[8px] px-4 max-sm:px-3 text-[13.5px] transition-colors focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-[var(--accent)] after:absolute after:inset-x-3 after:bottom-0 after:h-[2.5px] after:rounded-full after:transition-colors", on ? "font-semibold text-[var(--ink)] after:bg-[var(--accent)]" : "font-medium text-[var(--ink-2)] after:bg-transparent hover:bg-[var(--hover)] hover:text-[var(--ink)]")}>
                   <span className="inline-flex items-center gap-2"><span aria-hidden className={cn("inline-flex max-sm:hidden [&_svg]:size-4", on ? "text-[var(--accent)]" : "text-[var(--ink-3)]")}>{t.icon}</span>{t.label}</span>
                 </button>
               );
@@ -826,18 +925,6 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
               <StrategyGallery onPick={(n) => template(n)} title="Start from an idea, or click prices in the chain" />
             </motion.div>
           )}
-          {lowTab === "saved" && (
-            <motion.div key="saved" {...fadeSwap} role="tabpanel">
-              {ver.items.length === 0 ? <p className="px-4 py-8 text-center text-[13px] text-[var(--ink-3)]">Steps appear here as you build. You can restore any of them.</p> : (
-              <VersionHistory embedded items={ver.items} currentId={ver.currentId} onRestore={restore} onClear={ver.clear}
-                describe={(st: BState) => `${st.legs.length} legs, ${st.down}% to +${st.up}%, target ${st.target ?? "none"}, max ${st.maxLots} lots`}
-                detail={(st: BState, prev: BState | null) => ({
-                  changes: prev ? [...describeLegs(prev.legs, st.legs), ...describeParams([["Range down", prev.down, st.down], ["Range up", prev.up, st.up], ["Target", prev.target, st.target], ["Max lots", prev.maxLots, st.maxLots]])] : [],
-                  legs: st.legs.map((l) => ({ buy: l.lots > 0, lots: Math.abs(l.lots), text: `${legName(l)}, ${fmtDate(l.expiry)}`, price: l.price })),
-                  params: `Range ${st.down}% to +${st.up}%, target ${st.target === null ? "none" : inr(st.target)}, max ${st.maxLots} lots per strike`,
-                })} />)}
-            </motion.div>
-          )}
         </AnimatePresence>
       </section>
 
@@ -854,7 +941,6 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
           <Card title="Payoff">{busy && legs.length > 0 ? <div className="grid min-h-[22rem] gap-3 p-2" aria-busy="true" aria-label="Pricing the strategy"><Skeleton className="h-6 w-1/3" /><Skeleton className="min-h-[16rem] w-full" /><Skeleton className="h-4 w-2/3" /></div> : <div className="grid min-h-[22rem] place-items-center text-center"><div><div className="t-title">Your payoff appears here</div><p className="t-body muted mt-1 max-w-xs">Click a bid or ask in the option chain, or pick an idea under Ready-made.</p></div></div>}</Card>
         )}
         </div>
-        <StrategyTable wsApi={wsApi} index={index} />
         {legs.length > 0 && (
           <div className="card p-4">
             <div className="mb-3 flex items-center gap-2.5">
@@ -869,6 +955,7 @@ function SlotBuilder({ slot, wsApi, index, setIndex, handoff, onHandoffUsed }: {
           </div>
         )}
       </div>
+      <CompareRail wsApi={wsApi} index={index} model={model} open={railOpen} onOpenChange={setRailOpen} />
     </div>
     {analysis && <RollHelper legs={legs} a={analysis} expiries={expiries} step={step}
       preview={(L) => api.evaluate({ legs: L, down_pct: down, up_pct: up, target_profit: target, max_lots_per_strike: Math.max(maxLots, ...L.map((l) => Math.abs(l.lots))), light: true, underlying: index })}

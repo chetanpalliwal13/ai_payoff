@@ -1,12 +1,12 @@
 import { CaretDown, ChartLineUp, CheckCircle, Copy, PencilSimple, Plus, SquaresFour, Stack, Table, WarningCircle } from "@phosphor-icons/react";
-import { useMemo, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import type { Analysis, LegIn } from "../../api";
-import { useSlotData } from "../../hooks/useSlotData";
+import type { CompareModel } from "../../hooks/useCompareModel";
 import type { WorkspaceApi } from "../../hooks/useWorkspace";
 import { daysTo, fmtDate, inr, lvl, legName } from "../../lib/format";
-import { MAX_SLOTS, mergeLegs, onLegs, type StrategySlot } from "../../lib/slots";
+import { MAX_SLOTS, onLegs, type StrategySlot } from "../../lib/slots";
 import PayoffChart, { type Series } from "../PayoffChart";
 import { Spinner } from "../ui";
 import { TOOL_BTN, TOOL_BTN_ACCENT, TOOL_ICON_BTN, TOOL_TOGGLE } from "./buttons";
@@ -52,18 +52,14 @@ function LegList({ legs, max }: { legs: LegIn[]; max?: number }) {
  * The strategies of this workspace as one table with one shared chart (the pattern of IBKR Option Strategy Lab,
  * thinkorswim Analyze and TradingView). Click a row to edit it, tick rows to draw them on the chart.
  */
-export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; index: string }) {
+export default function StrategyTable({ wsApi, index, model, compact = false, onWiden }: { wsApi: WorkspaceApi; index: string; model: CompareModel; compact?: boolean; onWiden?: () => void }) {
   const { slots, active, ws } = wsApi;
   const [zoom, setZoom] = useState(15);
   const [editing, setEditing] = useState<string | null>(null);
   const [draft, setDraft] = useState("");
   const full = slots.length >= MAX_SLOTS;
 
-  const live = slots.filter((s) => onLegs(s.legs).length > 0 && s.legs.every((l) => daysTo(l.expiry) >= 0));
-  const shown = live.filter((s) => s.includeInCompare);
-  const merged = useMemo(() => mergeLegs(shown), [shown.map((s) => `${s.id}${JSON.stringify(s.legs)}`).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
-  const wantCombined = ws.combinedOpen && shown.length >= 2 && merged.legs.length > 0;
-  const { data, comb, busy, err } = useSlotData(live, index, wantCombined ? merged : null);
+  const { live, shown, merged, wantCombined, data, comb, busy, err } = model;
 
   const ready = shown.filter((s) => data[s.id]);
   const spot = ready.length ? data[ready[0].id].a.reference_spot : null;
@@ -87,7 +83,8 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
   const mark = (on: boolean) => on && <><CheckCircle weight="fill" className="mt-0.5 size-3.5 shrink-0 text-[var(--good-ink)]" aria-hidden /><span className="sr-only">best of the ticked strategies</span></>;
 
   const done = () => { if (editing) wsApi.rename(editing, draft); setEditing(null); };
-  const [view, setViewState] = useState<"cards" | "table">(() => (localStorage.getItem("qd_cmp_view") === "table" ? "table" : "cards"));
+  const [storedView, setViewState] = useState<"cards" | "table">(() => (localStorage.getItem("qd_cmp_view") === "table" ? "table" : "cards"));
+  const view = compact ? "cards" : storedView;
   /** legs fold away per card in the card view, and as one row in the table view */
   const [shut, setShut] = useState<string[]>([]);
   const legsOpen = (id: string) => !shut.includes(id);
@@ -95,7 +92,7 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
   /** table rows whose legs are unfolded; folded by default so every strategy stays on one line */
   const [tOpen, setTOpen] = useState<string[]>([]);
   const toggleRowLegs = (id: string) => setTOpen((x) => (x.includes(id) ? x.filter((i) => i !== id) : [...x, id]));
-  const setView = (v: "cards" | "table") => { setViewState(v); localStorage.setItem("qd_cmp_view", v); };
+  const setView = (v: "cards" | "table") => { setViewState(v); localStorage.setItem("qd_cmp_view", v); if (v === "table") onWiden?.(); };
   /** which strategies are drawn on the chart: all, or none, in one click */
   const setAllOnChart = (on: boolean) => live.forEach((s) => { if (s.includeInCompare !== on) wsApi.toggleInclude(s.id); });
 
@@ -148,7 +145,7 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
   return (
     <section className="card overflow-hidden p-0" aria-label="Strategies in this workspace">
       <div className="flex flex-wrap items-center gap-2 px-4 pb-3 pt-3.5">
-        <div className="mr-auto min-w-0">
+        <div className={cn("mr-auto min-w-0", compact && "hidden")}>
           <h2 className="flex items-center gap-2.5 text-[16px] font-semibold"><span aria-hidden className="grid size-9 place-items-center rounded-[10px] bg-[var(--accent-soft)] text-[var(--accent)]"><Stack weight="fill" className="size-5" /></span>Compare strategies <span className="num font-normal text-[var(--ink-3)]">{slots.length} of {MAX_SLOTS}</span>{busy && <span className="inline-flex items-center gap-1.5 text-[12.5px] font-normal text-[var(--ink-3)]"><Spinner /> Updating</span>}</h2>
           <p className="text-[12.5px] text-[var(--ink-3)]">Click a name to edit that strategy. Tick Compare to draw it on the chart below.</p>
         </div>
@@ -184,7 +181,7 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
       </div>
 
       {view === "cards" ? (
-        <div className="grid max-h-[38rem] grid-cols-[repeat(auto-fill,minmax(21rem,1fr))] gap-4 overflow-y-auto border-t border-[var(--line-soft)] bg-[var(--sunken)] p-4 no-scrollbar" role="list" aria-label="Strategies">
+        <div className={cn("grid gap-4 border-t border-[var(--line-soft)] bg-[var(--sunken)] p-4", compact ? "grid-cols-1" : "max-h-[38rem] grid-cols-[repeat(auto-fill,minmax(21rem,1fr))] overflow-y-auto no-scrollbar")} role="list" aria-label="Strategies">
           {slots.map((s) => {
             const on = s.id === active.id;
             const d = data[s.id];
@@ -370,7 +367,7 @@ export default function StrategyTable({ wsApi, index }: { wsApi: WorkspaceApi; i
             ))}
             {wantCombined && comb && <li className="inline-flex items-center gap-2 rounded-full bg-[var(--sunken)] px-3 py-1 text-[13px] font-medium"><span className="w-5 border-t-[3px] border-dashed border-[var(--ink)]" aria-hidden />Combined book</li>}
           </ul>
-          <PayoffChart overlay series={series} reference={spot} domain={[spot * (1 - zoom / 100), spot * (1 + zoom / 100)]} breakevens={[]} height={300} label="Payoff of each ticked strategy at expiry" />
+          <PayoffChart overlay series={series} reference={spot} domain={[spot * (1 - zoom / 100), spot * (1 + zoom / 100)]} breakevens={[]} height={compact ? 240 : 340} label="Payoff of each ticked strategy at expiry" />
           <p className="t-caption mt-1.5">The thick line is the strategy you are editing. Hover to read every line at one level. Zoom in if one strategy's loss flattens the rest.{wantCombined && comb && merged.merged > 0 ? ` The combined book nets ${merged.merged} overlapping leg${merged.merged > 1 ? "s" : ""}.` : ""} A green check marks the best strategy in a row.</p>
         </div>
       )}

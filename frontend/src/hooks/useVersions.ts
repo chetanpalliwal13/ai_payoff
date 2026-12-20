@@ -2,9 +2,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { RiskMetrics } from "../lib/best";
 
 export interface VersionSummary extends RiskMetrics { legs: number }
-export interface Version<S> { id: number; at: number; label: string; state: S; original?: boolean; summary?: VersionSummary; failed?: boolean }
+export interface Version<S> { id: number; at: number; label: string; state: S; original?: boolean; /** a restore point the user set by hand; never trimmed */ point?: boolean; summary?: VersionSummary; failed?: boolean }
 
 const MAX_KEPT = 30;
+/** The Original and every restore point always stay; of the other steps only the newest MAX_KEPT do. */
+function trim<S>(its: Version<S>[]): Version<S>[] {
+  const orig = its.filter((v) => v.original);
+  const rest = its.filter((v) => !v.original);
+  const recent = new Set(rest.filter((v) => !v.point).slice(-MAX_KEPT).map((v) => v.id));
+  return [...orig, ...rest.filter((v) => v.point || recent.has(v.id))];
+}
 const SCORE_NEWEST = 8;       // only the newest unscored steps are scored
 const SCORE_IDLE_MS = 2500;   // wait for this much quiet before scoring anything   // the Original is always kept in addition
 
@@ -19,8 +26,7 @@ export function useVersions<S>(storageKey: string, fetchSummary?: (state: S) => 
   const [items, setItems] = useState<Version<S>[]>(() => {
     try {
       const all = JSON.parse(localStorage.getItem(storageKey) ?? "[]") as Version<S>[];
-      const orig = all.filter((v) => v.original);
-      return [...orig, ...all.filter((v) => !v.original).slice(-MAX_KEPT)];   // old, longer histories are trimmed
+      return trim(all);   // old, longer histories are trimmed
     } catch { return []; }
   });
   const [currentId, setCurrentId] = useState<number | null>(() => {
@@ -54,11 +60,25 @@ export function useVersions<S>(storageKey: string, fetchSummary?: (state: S) => 
       if (cur && JSON.stringify(normalize(cur.state)) === JSON.stringify(normalize(state))) return its;
       const label = note.current ?? (cur ? describe(cur.state, state) : "Original: starting point");
       note.current = null;
-      const v: Version<S> = { id: ++seq.current, at: Date.now(), label, state, original: cur ? undefined : true };
+      // the id comes from the list itself, so React running this updater twice (StrictMode) cannot make current and stored ids drift apart
+      const v: Version<S> = { id: its.reduce((m, x) => Math.max(m, x.id), 0) + 1, at: Date.now(), label, state, original: cur ? undefined : true };
+      seq.current = Math.max(seq.current, v.id);
       setCurrentId(v.id);
-      const original = its.filter((x) => x.original);
-      const rest = its.filter((x) => !x.original);
-      return [...original, ...rest, v].slice(-(MAX_KEPT + original.length));
+      return trim([...its, v]);
+    });
+  }, [currentId]);
+
+  /** Keep this exact state as a named restore point. Flags the current step when it already is this state. */
+  const mark = useCallback((state: S, label: string) => {
+    setItems((its) => {
+      const cur = its.find((v) => v.id === currentId) ?? its[its.length - 1] ?? null;
+      if (cur && JSON.stringify(normalize(cur.state)) === JSON.stringify(normalize(state))) {
+        return cur.original ? its : its.map((v) => (v.id === cur.id ? { ...v, point: true, label } : v));
+      }
+      const v: Version<S> = { id: its.reduce((m, x) => Math.max(m, x.id), 0) + 1, at: Date.now(), label, state, point: true };
+      seq.current = Math.max(seq.current, v.id);
+      setCurrentId(v.id);
+      return trim([...its, v]);
     });
   }, [currentId]);
 
@@ -104,8 +124,8 @@ export function useVersions<S>(storageKey: string, fetchSummary?: (state: S) => 
 
   /** Drop every step except the Original and the state currently shown. */
   const clear = useCallback(() => {
-    setItems((its) => its.filter((v) => v.original || v.id === currentId));
+    setItems((its) => its.filter((v) => v.original || v.point || v.id === currentId));
   }, [currentId]);
 
-  return { items, current, currentId, setCurrentId, setNote, reset, commit, restore, annotate, clear };
+  return { items, current, currentId, setCurrentId, setNote, reset, commit, mark, restore, annotate, clear };
 }
